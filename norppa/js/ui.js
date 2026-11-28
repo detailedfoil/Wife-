@@ -513,6 +513,7 @@
         + '<div class="row"><span class="ic-wrap rose">' + ic('close') + '</span><span class="txt"><b>' + tr('Start over') + '</b><span class="d">' + tr('Say goodbye to {0} and begin again with a new pup.', esc(st.name)) + '</span><span class="btn-row"><button class="btn small ghost" data-do="reset">' + tr('Start over') + '</button></span></span></div>'
         + '<a class="row" href="privacy.html" target="_blank" rel="noopener"><span class="ic-wrap">' + ic('book') + '</span><span class="txt"><b>' + tr('Privacy and credits') + '</b><span class="d">' + tr('What the game stores and sends, and who made the pieces it is built from.') + '</span></span></a>'
         + '<button class="row" data-do="update"><span class="ic-wrap">' + ic('refresh') + '</span><span class="txt"><b>' + tr('Check for updates') + '</b><span class="d">' + tr('Look for a newer version of the game and load it. Your seal stays exactly as it is.') + '</span></span></button>'
+        + '<button class="row" data-do="feedback"><span class="ic-wrap">' + ic('book') + '</span><span class="txt"><b>' + tr('Send feedback') + '</b><span class="d">' + tr('Found a bug or have an idea? Write it to the maker. No name or email is sent.') + '</span></span></button>'
         + '<button class="row online-row" data-do="online"><span class="ic-wrap">' + ic('globe') + '</span><span class="txt"><b>' + tr('Online trial') + '</b><span class="d">' + tr('Make or join a room with a friend: both seals on the shore, and games against each other. Still being tried out.') + '</span></span></button>'
         + (devShown(st) ? '<div class="row" data-do="devtoggle" role="button" tabindex="0"><span class="ic-wrap">' + ic('bolt') + '</span><span class="txt"><b>' + tr('Developer mode') + '</b><span class="d">' + tr('Everything in the shop and the games is free. Your save from before is kept, and Reset brings it back.') + '</span></span><span class="toggle' + (st.dev ? ' on' : '') + '"></span></div>' : '')
         + (st.dev ? '<label class="dev-find"><span class="ic-wrap">' + ic('search') + '</span><input type="search" class="dev-search" placeholder="' + tr('Search developer options') + '" aria-label="' + tr('Search developer options') + '"></label><p class="note dev-none" hidden>' + tr('No developer options match.') + '</p>'
@@ -575,6 +576,7 @@
     else if (act === 'devtap') game.devTap();
     else if (act === 'devtoggle') game.devToggle();
     else if (act === 'devreset') game.devReset();
+    else if (act === 'feedback') UI.feedback();
     else if (act === 'online') { UI.closeSheet(); if (PN.Online) PN.Online.open(); }
     else if (act === 'geezer') { PN.Audio.play('tap'); if (PN.Geezer) PN.Geezer.toggle(); }
     else if (act === 'devenergy') game.devEnergy();
@@ -635,6 +637,38 @@
     });
     modalBusy = modalBusy.then(run, run);
     return modalBusy;
+  };
+
+  /* Send feedback: a kind (bug, idea, other), up to 1000 letters, then a thank-you or a polite failure. */
+  UI.feedback = function () {
+    const kinds = [['bug', 'Bug'], ['idea', 'Idea'], ['other', 'Other']];
+    let kind = 'idea';
+    return UI.modal({
+      title: tr('Send feedback'),
+      html: '<p>' + tr('What works, what breaks, what you would love to see. The maker reads every one.') + '</p><span class="seg fb-kind">' + kinds.map((k) => '<button type="button" class="' + (k[0] === kind ? 'on' : '') + '" data-k="' + k[0] + '">' + tr(k[1]) + '</button>').join('') + '</span>'
+        + '<textarea class="field fb-text" id="fbText" maxlength="1000" placeholder="' + tr('Write here...') + '"></textarea><p class="means" id="fbCount">0 / 1000</p>',
+      actions: [{ label: tr('Send'), value: 'send' }, { label: tr('Cancel'), value: 'no' }],
+      onOpen(card) {
+        const t = card.querySelector('#fbText'), n = card.querySelector('#fbCount');
+        t.addEventListener('input', () => { n.textContent = t.value.length + ' / 1000'; });
+        card.querySelector('.fb-kind').addEventListener('click', (e) => {
+          const b = e.target.closest('[data-k]'); if (!b) return;
+          kind = b.dataset.k; card.querySelectorAll('.fb-kind button').forEach((x) => x.classList.toggle('on', x === b)); PN.Audio.play('tap');
+        });
+      },
+      result(v, card) { return v === 'send' ? card.querySelector('#fbText').value : null; },
+    }).then((text) => {
+      if (text == null) return;
+      return PN.Track.feedback(text, kind).then((r) => {
+        const msg = {
+          ok: ['Thank you!', 'Your note is on its way to the maker.'],
+          empty: ['Nothing to send', 'Write a few words first, then send.'],
+          slow: ['Thanks, that is plenty for now', 'You have sent a lot of notes lately. Try again a little later.'],
+          fail: ['Could not send it', 'The note did not get through. Check your connection and try again later.'],
+        }[r];
+        return UI.modal({ title: tr(msg[0]), html: '<p>' + tr(msg[1]) + '</p>', actions: [{ label: 'OK', value: 1 }] });
+      });
+    });
   };
 
   /* Ask for a name, with a dice for ideas. Resolves with the name, or null if cancelled. */
