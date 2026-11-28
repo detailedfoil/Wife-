@@ -15,24 +15,31 @@
   const mesh = (geo, m, x, y, z) => { const o = new T.Mesh(geo, m); o.position.set(x || 0, y || 0, z || 0); o.castShadow = true; return o; };
   const v1 = new T.Vector3();
 
+  const pitchTextures = [];
+  function paintTexture(width, height, draw) {
+    const texture = U.tex(width, height, draw);
+    pitchTextures.push(texture);
+    return texture;
+  }
+
   function pitchTexture() {
-    return U.tex(512, 512, (c, w, h) => {
-      c.fillStyle = '#4a7436'; c.fillRect(0, 0, w, h);
+    return paintTexture(1024, 1024, (c, w, h) => {
+      c.fillStyle = '#548149'; c.fillRect(0, 0, w, h);
       for (let i = 0; i < 8; i++) { c.fillStyle = i % 2 ? 'rgba(255,255,255,.04)' : 'rgba(0,0,0,.05)'; c.fillRect(0, i * h / 8, w, h / 8); }
       const r = U.rng(11);
-      for (let i = 0; i < 40; i++) {             // worn, muddy patches, thickest in the middle
-        const x = w * (0.2 + r() * 0.6), y = h * (0.25 + r() * 0.6), rad = 30 + r() * 80;
+      for (let i = 0; i < 32; i++) {             // worn, muddy patches, thickest in the middle
+        const x = w * (0.2 + r() * 0.6), y = h * (0.25 + r() * 0.6), rad = 26 + r() * 95;
         const gr = c.createRadialGradient(x, y, 4, x, y, rad); gr.addColorStop(0, 'rgba(78,54,32,.85)'); gr.addColorStop(0.6, 'rgba(78,54,32,.4)'); gr.addColorStop(1, 'rgba(78,54,32,0)');
         c.fillStyle = gr; c.fillRect(x - rad, y - rad, rad * 2, rad * 2);
       }
-      for (let i = 0; i < 700; i++) { c.fillStyle = r() < 0.5 ? 'rgba(52,36,20,.35)' : 'rgba(110,150,80,.25)'; c.fillRect(r() * w, r() * h, 1 + r() * 3, 1 + r() * 2); }
-      c.strokeStyle = 'rgba(240,240,240,.55)'; c.lineWidth = 6; c.strokeRect(10, 40, w - 20, h - 90);   // pitch lines, half rubbed away by the mud
+      for (let i = 0; i < 18000; i++) { c.fillStyle = r() < 0.5 ? 'rgba(52,36,20,.35)' : 'rgba(110,150,80,.25)'; c.fillRect(r() * w, r() * h, 0.7 + r() * 1.8, 1.5 + r() * 3); }
+      c.strokeStyle = 'rgba(240,240,240,.55)'; c.lineWidth = 3; c.strokeRect(10, 40, w - 20, h - 90);   // pitch lines, half rubbed away by the mud
       c.beginPath(); c.moveTo(10, h * 0.45); c.lineTo(w - 10, h * 0.45); c.stroke();
-      c.beginPath(); c.arc(w / 2, h * 0.45, 56, 0, TAU); c.stroke();
+      c.beginPath(); c.arc(w / 2, h * 0.45, 108, 0, TAU); c.stroke();
     });
   }
   function ballTexture() {
-    return U.tex(128, 64, (c, w, h) => {
+    return paintTexture(128, 64, (c, w, h) => {
       c.fillStyle = '#f4f2ea'; c.fillRect(0, 0, w, h); c.fillStyle = '#1c1c20';
       [[16, 14], [48, 40], [80, 14], [112, 40], [32, 56], [96, 56], [64, 8]].forEach(([x, y]) => { c.beginPath(); for (let i = 0; i < 5; i++) { const a = i / 5 * TAU - Math.PI / 2; c.lineTo(x + Math.cos(a) * 9, y + Math.sin(a) * 9); } c.closePath(); c.fill(); });
       const r = U.rng(5); for (let i = 0; i < 90; i++) { c.fillStyle = 'rgba(86,58,34,.5)'; c.fillRect(r() * w, r() * h, 1 + r() * 3, 1 + r() * 3); }
@@ -40,10 +47,10 @@
   }
 
   function makeRain() {
-    const N = 1000, pos = new Float32Array(N * 6), seed = new Float32Array(N * 3);
+    const N = 550, pos = new Float32Array(N * 6), seed = new Float32Array(N * 3);
     for (let i = 0; i < N; i++) { seed[i * 3] = (Math.random() - 0.5) * 26; seed[i * 3 + 1] = Math.random() * 14; seed[i * 3 + 2] = (Math.random() - 0.5) * 24; }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3));
-    const o = new T.LineSegments(g, new T.LineBasicMaterial({ color: 0xdfeaf4, transparent: true, opacity: 0.6, depthWrite: false, toneMapped: false }));
+    const o = new T.LineSegments(g, new T.LineBasicMaterial({ color: 0xdfeaf4, transparent: true, opacity: 0.32, depthWrite: false, toneMapped: false }));
     o.frustumCulled = false; o.renderOrder = 5; scene.add(o);
     rain = { o, pos, seed, N, t: 0 };
   }
@@ -53,39 +60,149 @@
     const { pos, seed, N } = rain;
     for (let i = 0; i < N; i++) {
       const y = ((seed[i * 3 + 1] - rain.t * 16) % 14 + 14) % 14 - 0.4, x = seed[i * 3] - y * 0.1, z = seed[i * 3 + 2] + 2;
-      pos.set([x, y, z, x - 0.03, y + 0.6, z], i * 6);
+      pos.set([x, y, z, x - 0.03, y + 0.32, z], i * 6);
     }
     rain.o.geometry.attributes.position.needsUpdate = true;
   }
 
+  // Paint the small details together so the whole terrace takes one draw call on phones.
+  function terraceTexture() {
+    return paintTexture(2048, 320, (c, w, h) => {
+      const r = U.rng(1877);
+      const rect = (x, y, width, height, colour) => {
+        c.fillStyle = colour; c.fillRect(x, y, width, height);
+      };
+      const oval = (x, y, rx, ry, colour) => {
+        c.fillStyle = colour; c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, TAU); c.fill();
+      };
+      rect(0, 0, w, h, '#374946');
+      for (let x = 0; x < w; x += 13) rect(x, 12, 3, 240, '#42544f');
+      rect(0, 95, w, 8, '#243b35');
+      rect(0, 218, w, 102, '#776655');
+      rect(0, 219, w, 6, '#ac9980');
+      const coats = ['#b46547', '#365773', '#9d8555', '#427468', '#954a46', '#687685'];
+      const faces = ['#d79c77', '#e9b68d', '#a6684b', '#81533e'];
+      const scarves = ['#e2b657', '#a34a46', '#d1d2b8'];
+      for (let x = 27; x < w - 20; x += 34 + r() * 54) {
+        const y = 166 + r() * 20, coat = coats[Math.floor(r() * coats.length)];
+        const skin = faces[Math.floor(r() * faces.length)];
+        oval(x, y + 52, 21, 42, coat);
+        oval(x - 17, y + 54, 7, 23, coat);
+        oval(x + 17, y + 54, 7, 23, coat);
+        oval(x, y + 5, 13, 17, skin);
+        oval(x, y - 7, 14, 10, '#384449');
+        rect(x - 15, y - 7, 29, 6, '#46575a');
+        const scarf = scarves[Math.floor(r() * scarves.length)];
+        rect(x - 12, y + 19, 25, 7, scarf);
+        rect(x + 4, y + 24, 6, 15, scarf);
+      }
+      rect(0, 248, w, 72, '#8c6451');
+      for (let y = 251; y < h; y += 16) {
+        rect(0, y, w, 2, '#706154');
+        for (let x = (y % 32 < 16 ? 0 : 24); x < w; x += 48) rect(x, y, 2, 16, '#706154');
+      }
+      rect(0, 243, w, 7, '#bbb39c');
+      for (let x = 96; x < w; x += 310) {
+        rect(x, 20, 9, 223, '#354b47'); rect(x, 21, 3, 222, '#869085');
+      }
+      rect(0, 0, w, 30, '#596c64');
+      for (let x = 0; x < w; x += 11) rect(x, 0, 3, 30, '#819087');
+      rect(0, 29, w, 7, '#293e38');
+    });
+  }
+
+  function buildGroundEnd() {
+    const stand = mesh(new T.PlaneGeometry(24, 3.75), mat(0xffffff, { map: terraceTexture() }), 0, 1.875, -20);
+    scene.add(stand);
+    const roof = mesh(new T.BoxGeometry(24.6, 0.13, 3), mat(0x53645d), 0, 3.79, -20.9);
+    roof.rotation.x = 0.055;
+    scene.add(roof);
+    // A line of terraces just beyond the ground, with paired chimney pots on the ridge.
+    const skyline = paintTexture(2048, 256, (c, w, h) => {
+      const random = U.rng(38);
+      function rect(x, y, width, height, fill) {
+        c.fillStyle = fill; c.fillRect(x, y, width, height);
+      }
+      for (let x = -24; x < w; x += 220) {
+        const y = 51 + random() * 52, width = 204;
+        rect(x, y + 26, width, h, '#9e8071');
+        c.fillStyle = '#65727a';
+        c.beginPath(); c.moveTo(x - 3, y + 28); c.lineTo(x + 13, y);
+        c.lineTo(x + width - 13, y); c.lineTo(x + width + 3, y + 28); c.fill();
+        for (let house = 0; house < 4; house++) {
+          const left = x + house * 51;
+          rect(left + 8, y - 12, 11, 14, '#936f63');
+          rect(left + 8, y - 16, 3, 5, '#96745f');
+          rect(left + 14, y - 16, 3, 5, '#96745f');
+          for (const offset of [9, 31]) {
+            rect(left + offset, y + 40, 11, 17, '#c4b6a4');
+            rect(left + offset + 2, y + 42, 7, 12, '#75838a');
+          }
+        }
+      }
+    });
+    const houses = mat(0xffffff, { map: skyline, transparent: true, depthWrite: false });
+    scene.add(mesh(new T.PlaneGeometry(78, 9), houses, 0, 4.5, -32));
+
+
+    // A rectangular cord net, bending back from the crossbar under its own weight.
+    const coords = [], cols = 30, rows = 12;
+    function knot(i, j) {
+      const u = i / cols, v = j / rows, sag = Math.sin(Math.PI * u) * Math.sin(Math.PI * v);
+      return [(u - 0.5) * 7.2, 2.6 * v - 0.11 * sag, -15 - (1 - v) * 1.5 - 0.32 * sag];
+    }
+    for (let j = 0; j <= rows; j++) {
+      for (let i = 0; i <= cols; i++) {
+        const a = knot(i, j);
+        if (i < cols) coords.push(...a, ...knot(i + 1, j));
+        if (j < rows) coords.push(...a, ...knot(i, j + 1));
+      }
+    }
+    const geometry = new T.BufferGeometry();
+    geometry.setAttribute('position', new T.Float32BufferAttribute(coords, 3));
+    scene.add(new T.LineSegments(geometry, new T.LineBasicMaterial({ color: 0xd1d3bb, transparent: true, opacity: 0.44 })));
+  }
+
   function build() {
     scene = new T.Scene();
-    scene.background = U.tex(4, 256, (c, w, h) => { const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#707c85'); g.addColorStop(1, '#aab4ba'); c.fillStyle = g; c.fillRect(0, 0, w, h); });
+    scene.background = paintTexture(1024, 512, (c, w, h) => {
+      const sky = c.createLinearGradient(0, 0, 0, h);
+      sky.addColorStop(0, '#71879a'); sky.addColorStop(0.55, '#c4cecd'); sky.addColorStop(1, '#e9d5bb');
+      c.fillStyle = sky; c.fillRect(0, 0, w, h);
+      const random = U.rng(17);
+      c.scale(1, 0.3);
+      for (let i = 0; i < 75; i++) {
+        const x = random() * w, y = random() * h * 1.9, radius = 50 + random() * 170;
+        const cloud = c.createRadialGradient(x, y, 0, x, y, radius);
+        cloud.addColorStop(0, 'rgba(79,94,110,0.20)'); cloud.addColorStop(1, 'rgba(79,94,110,0)');
+        c.fillStyle = cloud; c.fillRect(x - radius, y - radius, 2 * radius, 2 * radius);
+      }
+    });
     scene.fog = new T.Fog(0x9ba6ad, 20, 52);
     scene.add(new T.HemisphereLight(0xdfe6ea, 0x4a5a40, 1.6));
-    const sun = new T.DirectionalLight(0xffffff, 1.0); sun.position.set(-4, 9, 6); scene.add(sun);
+    const sun = new T.DirectionalLight(0xffffff, 1.0); sun.color.setHex(0xffedd4); sun.position.set(-4, 9, 6); scene.add(sun);
     camera = new T.PerspectiveCamera(40, 1, 0.1, 120);
     view = { scene, camera };
     // the pitch, with a few shiny puddles
     const pt = pitchTexture(); pt.wrapS = pt.wrapT = T.RepeatWrapping;
     const pitch = mesh(new T.PlaneGeometry(60, 44), mat(0xffffff, { map: pt, roughness: 0.95 }), 0, 0, -6); pitch.rotation.x = -Math.PI / 2; pitch.castShadow = false; pitch.receiveShadow = true; scene.add(pitch);
     [[-1.6, 0.4, 1.2], [1.8, -0.2, 0.9], [0.2, 1.2, 0.7], [-3.4, -1.5, 1.4], [3.6, 0.8, 1.1]].forEach(([x, z, r]) => {
-      const p = mesh(new T.CircleGeometry(r, 24), mat(0x6c5a42, { roughness: 0.06, metalness: 0.3, transparent: true, opacity: 0.75 }), x, 0.012, z);
-      p.rotation.x = -Math.PI / 2; p.scale.y = 0.55; p.castShadow = false; scene.add(p);
+      const shape = new T.Shape(), rgen = U.rng(Math.round((x + 8) * 100));
+      for (let i = 0; i < 32; i++) {
+        const a = i / 32 * TAU, edge = r * (0.83 + 0.10 * Math.sin(3 * a) + 0.10 * rgen());
+        const px = Math.cos(a) * edge, py = Math.sin(a) * edge * 0.46;
+        if (!i) shape.moveTo(px, py); else shape.lineTo(px, py);
+      }
+      shape.closePath();
+      const p = mesh(new T.ShapeGeometry(shape), mat(0x879996, { roughness: 0.25, transparent: true, opacity: 0.45 }), x, 0.012, z);
+      p.rotation.x = -Math.PI / 2; p.castShadow = false; scene.add(p);
     });
     // the goal, far back, with a net
     const post = mat(0xf4f4f4, { roughness: 0.4 });
     const gx = 3.6, gz = -15;
     [-gx, gx].forEach((x) => scene.add(mesh(new T.CylinderGeometry(0.07, 0.07, 2.6, 10), post, x, 1.3, gz)));
     const bar = mesh(new T.CylinderGeometry(0.07, 0.07, gx * 2, 10), post, 0, 2.6, gz); bar.rotation.z = Math.PI / 2; scene.add(bar);
-    const net = mesh(new T.PlaneGeometry(gx * 2, 2.6, 18, 8), mat(0xffffff, { wireframe: true, transparent: true, opacity: 0.55 }), 0, 1.3, gz - 1.3); net.castShadow = false; scene.add(net);
-    // a stand full of wet fans, and floodlights
-    scene.add(mesh(new T.BoxGeometry(34, 3.4, 1.4), mat(0x586068), 0, 1.7, -22));
-    scene.add(mesh(new T.BoxGeometry(34, 0.3, 6), mat(0x3a4048), 0, 3.6, -23));
-    const fans = new T.InstancedMesh(new T.SphereGeometry(0.2, 8, 6), mat(0xffffff), 160), m4 = new T.Matrix4(), col = new T.Color();
-    const cols = [0xc82a2a, 0xf4f4f4, 0x2a4aa0, 0xf2c418, 0x2a2a30];
-    for (let i = 0; i < 160; i++) { m4.makeTranslation(-14 + (i % 40) * 0.72 + (Math.random() - 0.5) * 0.2, 2.9 + Math.floor(i / 40) * 0.5, -21.1); fans.setMatrixAt(i, m4); fans.setColorAt(i, col.setHex(cols[i % cols.length])); }
-    scene.add(fans);
+    buildGroundEnd();
     [-11, 11].forEach((x) => { scene.add(mesh(new T.CylinderGeometry(0.12, 0.18, 9, 8), mat(0x6a7078), x, 4.5, -15)); scene.add(mesh(new T.BoxGeometry(2.2, 0.7, 0.3), mat(0xfff6d0, { emissive: 0xffeeb0, emissiveIntensity: 0.9 }), x, 9.2, -15)); });
     // a corner flag
     scene.add(mesh(new T.CylinderGeometry(0.02, 0.02, 1.5, 6), mat(0xf4f4f4), 6.5, 0.75, -6));
@@ -94,7 +211,12 @@
     // the ball, muddy
     ball = mesh(new T.SphereGeometry(R, 20, 14), mat(0xffffff, { map: ballTexture(), roughness: 0.55 }), 0, 4, 0); scene.add(ball);
     // Dave, in a footy shirt
-    player = PN.Avatar({ look: 'keepy', stand: true }); player.freeY = true; player.shadow.visible = true; player.shadow.scale.set(0.9, 0.9, 1);
+    player = PN.Avatar({ look: 'keepy', stand: true }); player.freeY = true; player.shadow.visible = true; player.shadow.scale.set(1.25, 0.87, 1);
+    player.shadow.material.map = paintTexture(64, 64, (c) => {
+      const shade = c.createRadialGradient(32, 32, 4, 32, 32, 32);
+      shade.addColorStop(0, '#fff'); shade.addColorStop(1, 'rgba(255,255,255,0)');
+      c.fillStyle = shade; c.fillRect(0, 0, 64, 64);
+    });
     player.heading = 0; player.g.rotation.y = 0; scene.add(player.g);
     // mud flicks
     mud = []; const mg = new T.SphereGeometry(1, 6, 5), mm = mat(0x4e3620, { roughness: 1 });
@@ -185,6 +307,7 @@
     stop() {
       view = null; rain = null; st = null; mud = [];
       scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
+      pitchTextures.splice(0).forEach((texture) => U.releaseTex(texture));
       scene = camera = ball = player = null;
     },
   };
