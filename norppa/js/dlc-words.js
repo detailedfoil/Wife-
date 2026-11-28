@@ -143,6 +143,11 @@
     'Sauna': ['Bath Time', 'Kylpyaika'],
   });
 
+  /* the end-of-game card */
+  Object.assign(PN.Theme.words, {
+    'Happy seal: +{0}% coins.': ['Happy Dave: +{0}% coins.', 'Iloinen Dave: +{0} % kolikoita.'],
+  });
+
   /* Bus Seat Shuffle */
   Object.assign(PN.Theme.words, {
     'Choose an empty seat as far away from others as possible, be quick.': ['Grab a seat as far from everyone else as you can. Quick, before the bus pulls off.', 'Nappaa penkki mahdollisimman kaukaa muista. Nopeasti, ennen kuin bussi lähtee.'],
