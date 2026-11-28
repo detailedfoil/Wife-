@@ -5,7 +5,8 @@
   'use strict';
 
   const H = 3600e3, DAY = 24 * H;
-  const KEY = 'pikkunorppa.save.v1';
+  const SEAL_KEY = 'pikkunorppa.save.v1';
+  const KEY = PN.Theme ? PN.Theme.saveKey(SEAL_KEY) : SEAL_KEY;   // Dave (British DLC) has his own slot, see theme.js
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   const pct = (v) => clamp(v, 0, 100);
 
@@ -1171,11 +1172,21 @@
   function load() {
     try {
       const raw = localStorage.getItem(KEY);
-      if (!raw) return null;
+      if (!raw) return KEY !== SEAL_KEY ? freshDave() : null;
       const obj = JSON.parse(raw);
       if (!obj || typeof obj !== 'object' || !obj.stats) return null;
       return migrate(obj);
     } catch (e) { return null; }
+  }
+  /* British DLC: Dave's first save. He arrives already named and settled in (no pup intro or seal tutorial), in developer
+     mode because the DLC is still being built, with the seal's language and sound settings. */
+  function freshDave() {
+    const now = Date.now(), s = newState(now);
+    let seal = null;
+    try { seal = JSON.parse(localStorage.getItem(SEAL_KEY) || 'null'); } catch (e) { /* no seal save: defaults */ }
+    if (seal && seal.settings) Object.assign(s.settings, seal.settings);
+    Object.assign(s, { theme: 'geezer', name: 'Dave', dev: true, tut: 6, lookChosen: true, pupPointsSeen: 1 });
+    return s;
   }
   /* Developer mode: everything is free. The save from just before it began is kept apart, so it can come back. */
   const DEV_KEY = KEY + '.beforedev';

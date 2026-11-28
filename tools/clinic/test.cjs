@@ -197,3 +197,17 @@ try{
  one.dispose();two.dispose();
  console.log('PASS: all age rigs, extreme sliders, outfit attachment, per-seal materials, texture reuse and deterministic context restoration.');
 }catch(e){if(e.code==='MODULE_NOT_FOUND')console.log('SKIP optional canvas checks: install @napi-rs/canvas.');else throw e;}
+
+/* British DLC: Dave has his own save slot and the seal's save is never touched. */
+{
+ const store=new Map([['pikkunorppa.theme','geezer'],['pikkunorppa.save.v1',JSON.stringify({...S.newState(now),name:'Pulla',coins:777,settings:{...S.newState(now).settings,lang:'fi'}})]]);
+ const c2=vm.createContext({console,Date,Math,localStorage:{getItem:k=>store.has(k)?store.get(k):null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)}});
+ c2.window=c2;
+ for(const p of ['js/data.js','js/theme.js','js/appearance.js','js/sim.js']) vm.runInContext(fs.readFileSync(path.join(root,p),'utf8'),c2,{filename:p});
+ const S2=c2.PN.Sim; assert.ok(c2.PN.Theme.geezer);
+ const dave=S2.load(); assert.equal(dave.name,'Dave'); assert.equal(dave.theme,'geezer'); assert.ok(dave.dev); assert.equal(dave.settings.lang,'fi'); assert.equal(dave.coins,40);
+ dave.coins=5; S2.save(dave); S2.wipe();
+ assert.equal(JSON.parse(store.get('pikkunorppa.save.v1')).coins,777,'seal save untouched by Dave saving or starting over');
+ assert.ok(!store.has('pikkunorppa.save.v1.geezer'));
+ console.log('PASS: British DLC save slot is separate from the seal.');
+}

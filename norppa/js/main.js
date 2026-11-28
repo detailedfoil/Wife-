@@ -1488,6 +1488,21 @@
     }
     save(); UI.renderSheet(); UI.refresh();
   };
+  /* British DLC on or off (developer mode for now, see theme.js). The save that is open now is kept, and the game starts again
+     with the other one: Dave's own save, or the seal's. */
+  G.themeToggle = async function () {
+    const toDave = !PN.Theme.geezer;
+    const v = await UI.modal(toDave
+      ? { title: tr('Switch to the British DLC?'), html: '<p>' + tr('The game starts again with Big Dave in his lounge. {0} is saved and waits for you here.', UI.esc(state.name || tr('Your seal'))) + '</p>',
+        actions: [{ label: tr('Switch'), value: 1 }, { label: tr('Not now'), value: 0 }] }
+      : { title: tr('Back to the seal?'), html: '<p>' + tr('Dave is saved, and the game starts again with your seal.') + '</p>',
+        actions: [{ label: tr('Switch'), value: 1 }, { label: tr('Stay with Dave'), value: 0 }] });
+    if (v !== 1) return;
+    if (!noSave) save();
+    if (!PN.Theme.set(toDave ? 'geezer' : 'seal')) { A.play('nope'); return; }
+    noSave = true;
+    location.reload();
+  };
   /* ---------- her daily medicine ---------- */
   let medBusy = false, medFound = false;
   const medEl = (id) => document.getElementById(id);
