@@ -3157,9 +3157,9 @@
   /* Use the game's actual seal models for passengers too. Freeze three coats
      into instanced batches so a wide bus does not need dozens of live rigs. */
   function makeTemplate(stage) {
-    const seal = new PN.Seal({ stage });
+    const seal = PN.Person ? PN.Avatar({ stage, look: stage }) : new PN.Seal({ stage });   // British DLC: a bloke instead of a seal
     seal.freeY = true; seal.shadow.visible = false; seal.heading = Math.PI;
-    seal.g.rotation.y = Math.PI; seal.g.scale.setScalar(0.29);
+    seal.g.rotation.y = Math.PI; seal.g.scale.setScalar(PN.Person ? 0.62 : 0.29);
     seal.update(0, 0, null); seal.g.updateMatrixWorld(true);
     const bounds = new T.Box3(), center = new T.Vector3();
     seal.g.traverseVisible(m => {
@@ -3201,10 +3201,19 @@
       }
     });
   }
+  function jackTex() {
+    return U.tex(128, 72, (c, w, h) => {
+      c.fillStyle = '#1f3f94'; c.fillRect(0, 0, w, h);
+      c.strokeStyle = '#fff'; c.lineWidth = 14; c.beginPath(); c.moveTo(0, 0); c.lineTo(w, h); c.moveTo(w, 0); c.lineTo(0, h); c.stroke();
+      c.strokeStyle = '#c8202e'; c.lineWidth = 5; c.beginPath(); c.moveTo(0, 0); c.lineTo(w, h); c.moveTo(w, 0); c.lineTo(0, h); c.stroke();
+      c.fillStyle = '#fff'; c.fillRect(w / 2 - 12, 0, 24, h); c.fillRect(0, h / 2 - 12, w, 24);
+      c.fillStyle = '#c8202e'; c.fillRect(w / 2 - 7, 0, 14, h); c.fillRect(0, h / 2 - 7, w, 14);
+    });
+  }
   function stopSign() {
     return U.tex(96, 112, (c, w, h) => {
-      c.fillStyle = '#f6d481'; c.fillRect(0, 0, w, h);
-      c.fillStyle = '#305674'; c.fillRect(10, 10, w - 20, h - 20);
+      c.fillStyle = PN.Person ? '#f2f2f2' : '#f6d481'; c.fillRect(0, 0, w, h);
+      c.fillStyle = PN.Person ? '#c82a2a' : '#305674'; c.fillRect(10, 10, w - 20, h - 20);
       c.fillStyle = '#fff2c9'; c.fillRect(24, 30, 48, 46);
       c.fillRect(29, 74, 8, 9); c.fillRect(59, 74, 8, 9);
       c.fillStyle = '#456b84'; c.fillRect(29, 35, 38, 19);
@@ -3248,16 +3257,16 @@
     materials = {
       sign: mat(0xffffff, { map: stopEnamel }),
       shade: mat(0xffffff, { map: chassisShade, transparent: true, depthWrite: false }), runner: mat(0x607f87),
-      paint: mat(0xf3bc42), trim: mat(0x28568a), cream: mat(0xf4eee0), floor: mat(0xe9d7b5),
+      paint: mat(PN.Person ? 0xd22f2f : 0xf3bc42), trim: mat(PN.Person ? 0x2c2c34 : 0x28568a), cream: mat(0xf4eee0), floor: mat(0xe9d7b5),
       seat: mat(0x6b9bdd), cushion: mat(0xffffff, { map: upholstery }), frame: mat(0x315584), tire: mat(0x334453), hub: mat(0xb6cbd0),
       glass: mat(0xa8def1, { roughness: 0.18, transparent: true, opacity: 0.20, depthWrite: false }), light: mat(0xffe4a2, { emissive: 0xffd388, emissiveIntensity: 0.35 }),
-      red: mat(0xdc807b), road: mat(0xffffff, { map: streetMap }), line: mat(0xeaf1e8), snow: mat(0xe6f1ed),
+      red: mat(0xdc807b), road: mat(0xffffff, { map: streetMap }), line: mat(0xeaf1e8), snow: mat(PN.Person ? 0xaab0b4 : 0xe6f1ed),
       green: mat(0x62a984), gold: mat(0xffd36b, { emissive: 0xffcc54, emissiveIntensity: 0.4 }),
       mint: mat(0xffffff, { emissive: 0xffffff, emissiveIntensity: 0.25 }), blue: mat(0x3975a1),
     };
     if (!templates) templates = [0, 1, 2].map(makeTemplate);
     if (!player) {
-      player = new PN.Seal({ stage: PN.Game.state.stage }); player.freeY = true; player.shadow.visible = false;
+      player = PN.Person ? PN.Avatar({ look: 'dave' }) : new PN.Seal({ stage: PN.Game.state.stage }); player.freeY = true; player.shadow.visible = false;
       playerRig = new T.Group(); playerRig.add(player.g);
     }
     playerRig.visible = false;
@@ -3335,10 +3344,12 @@
       box(bus, materials.light, 0.36, 0.22, 0.10, sign * (half - 0.40), 0.85, front(-5.88));
       box(bus, materials.red, 0.20, 0.22, 0.08, sign * (half - 0.25), 0.95, rear(5.68));
     });
-    // A little Finnish flag on the nose, constructed from solid geometry.
+    // A little Union Jack on the nose for the British DLC, else the Finnish flag, constructed from solid geometry.
+    if (PN.Person) { box(bus, materials.cream, 0.65, 0.04, 0.38, 0, 1.19, front(-5.65)); const jack = new T.Mesh(new T.PlaneGeometry(0.62, 0.34), new T.MeshBasicMaterial({ map: jackTex(), toneMapped: false })); jack.rotation.x = -Math.PI / 2; jack.position.set(0, 1.215, front(-5.65)); bus.add(jack); } else {
     box(bus, materials.cream, 0.65, 0.04, 0.38, 0, 1.19, front(-5.65));
     box(bus, materials.blue, 0.12, 0.015, 0.38, -0.1, 1.218, front(-5.65));
     box(bus, materials.blue, 0.65, 0.015, 0.10, 0, 1.22, front(-5.65));
+    }
     // Driver's cabin and steering wheel remain clear of the growing passenger cabin.
     const driverX = -half + 0.70;
     box(bus, materials.frame, 0.67, 0.15, 0.70, driverX, 0.83, front(-4.94));
