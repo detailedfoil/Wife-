@@ -21,13 +21,34 @@
   const need = () => U.clamp(Math.ceil((2 * halfW + 3.2 + 5) / spacing()) + 1, 5, N);
 
   /* ---- the sea ---- */
+  const sceneTextures = [];
+  function paintTexture(width, height, draw) {
+    const texture = U.tex(width, height, draw);
+    sceneTextures.push(texture);
+    return texture;
+  }
+
   function backdrop() {
-    const map = U.tex(1536, 384, (c, w, h) => {
+    const map = paintTexture(1536, 384, (c, w, h) => {
       const r = U.rng(311), sea = c.createLinearGradient(0, 0, 0, h);
       [[0, '#8fa79c'], [0.3, '#5f7d72'], [0.7, '#3a5650'], [1, '#22332f']].forEach(([s, col]) => sea.addColorStop(s, col));
       c.fillStyle = sea; c.fillRect(0, 0, w, h);
-      // far-off pier legs fading into the murk
-      for (let x = 20; x < w; x += 70 + r() * 30) { c.fillStyle = 'rgba(40,56,50,' + (0.25 + r() * 0.2) + ')'; c.fillRect(x, 0, 10 + r() * 6, h * (0.75 + r() * 0.1)); }
+      // Faded X-bracing and bolt plates belong to the distant pier, behind the swim lane.
+      for (let x = -45; x < w; x += 84) {
+        c.strokeStyle = 'rgba(43,72,68,.35)'; c.lineWidth = 5;
+        c.beginPath(); c.moveTo(x, 33); c.lineTo(x + 84, 129);
+        c.moveTo(x + 84, 33); c.lineTo(x, 129); c.stroke();
+        c.fillStyle = '#506f67'; c.fillRect(x - 4, 0, 9, h * 0.87);
+        for (const y of [32, 124]) {
+          c.fillStyle = '#71867b'; c.fillRect(x - 5, y, 11, 5);
+        }
+      }
+      // Broken streaks of light just below the surface.
+      for (let i = 0; i < 440; i++) {
+        const y = r() * r() * h * 0.36, x = r() * w;
+        c.fillStyle = 'rgba(193,217,190,.15)';
+        c.fillRect(x, y, 4 + r() * 20, 0.8 + r());
+      }
       // the seabed far away, with the odd lump of rubbish
       c.fillStyle = '#3d4a42'; c.beginPath(); c.moveTo(0, h);
       for (let x = 0; x <= w; x += 48) c.lineTo(x, h * 0.86 - r() * 18);
@@ -40,14 +61,14 @@
     return plane;
   }
   function shingle() {
-    return U.tex(256, 128, (c, w, h) => {
+    return paintTexture(256, 128, (c, w, h) => {
       c.fillStyle = '#6a685c'; c.fillRect(0, 0, w, h); const r = U.rng(9);
       for (let i = 0; i < 500; i++) { const g = 70 + r() * 90 | 0; c.fillStyle = `rgb(${g},${g - 4},${g - 14})`; c.beginPath(); c.ellipse(r() * w, r() * h, 2 + r() * 4, 1.5 + r() * 3, r() * 3, 0, PI * 2); c.fill(); }
     });
   }
   function build() {
     scene = new T.Scene();
-    scene.background = U.tex(4, 256, (c, w, h) => { const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#7f8c93'); g.addColorStop(0.12, '#7f8c93'); g.addColorStop(0.13, '#7a968c'); g.addColorStop(1, '#203330'); c.fillStyle = g; c.fillRect(0, 0, w, h); });
+    scene.background = paintTexture(4, 256, (c, w, h) => { const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#7f8c93'); g.addColorStop(0.12, '#7f8c93'); g.addColorStop(0.13, '#7a968c'); g.addColorStop(1, '#203330'); c.fillStyle = g; c.fillRect(0, 0, w, h); });
     scene.fog = new T.FogExp2(0x4d6a62, 0.025);
     scene.add(new T.HemisphereLight(0xd8e4dc, 0x2a3a32, 1.9));
     const sun = new T.DirectionalLight(0xffffff, 1.0); sun.position.set(3, 8, 5); scene.add(sun);
@@ -57,14 +78,30 @@
     scene.add(backdrop());
 
     // above the water: a grey sky strip, the pier deck and its railings, and the rain
-    scene.add(mesh(new T.PlaneGeometry(80, 4), new T.MeshBasicMaterial({ color: 0x8a959b, fog: false, toneMapped: false }), 0, CEIL + 2, -3.9));
+    const shore = paintTexture(1024, 192, (c, w, h) => {
+      const sky = c.createLinearGradient(0, 0, 0, h);
+      sky.addColorStop(0, '#91a5b0'); sky.addColorStop(0.65, '#c3ccc4'); sky.addColorStop(1, '#93b1a5');
+      c.fillStyle = sky; c.fillRect(0, 0, w, h);
+      const r = U.rng(56);
+      for (let x = 0; x < w; x += 19) {
+        const roof = 115 + r() * 18;
+        c.fillStyle = '#8a9c9a'; c.fillRect(x, roof, 16, 25);
+        c.beginPath(); c.moveTo(x - 1, roof); c.lineTo(x + 8, roof - 9);
+        c.lineTo(x + 17, roof); c.fill();
+      }
+      const sea = c.createLinearGradient(0, 143, 0, h);
+      sea.addColorStop(0, '#87aa9f'); sea.addColorStop(1, '#749589');
+      c.fillStyle = sea; c.fillRect(0, 143, w, h - 143);
+    });
+    shore.wrapS = T.RepeatWrapping; shore.repeat.x = 4;
+    scene.add(mesh(new T.PlaneGeometry(80, 4), new T.MeshBasicMaterial({ map: shore, fog: false, toneMapped: false }), 0, CEIL + 2, -3.9));
     const deck = mat(0x5a4636, { roughness: 1 });
     scene.add(mesh(new T.BoxGeometry(80, 0.3, 3), deck, 0, CEIL + 0.65, -0.6));
     for (let i = -40; i <= 40; i++) scene.add(mesh(new T.BoxGeometry(0.06, 0.5, 0.06), mat(0xe8e8e0), i * 0.9, CEIL + 1.05, 0.9));
     scene.add(mesh(new T.BoxGeometry(80, 0.06, 0.06), mat(0xe8e8e0), 0, CEIL + 1.3, 0.9));
     // the surface from below: a bright wobbly line with a shimmer just under it
-    const surf = mesh(new T.PlaneGeometry(80, 0.08), new T.MeshBasicMaterial({ color: 0xdfeee6, transparent: true, opacity: 0.85, fog: false, toneMapped: false }), 0, CEIL + 0.02, 0.5);
-    const shine = mesh(new T.PlaneGeometry(80, 0.7), new T.MeshBasicMaterial({ color: 0xb8d4c8, transparent: true, opacity: 0.22, depthWrite: false, fog: false, toneMapped: false }), 0, CEIL - 0.3, 0.45);
+    const surf = mesh(new T.PlaneGeometry(80, 0.035), new T.MeshBasicMaterial({ color: 0xdfeee6, transparent: true, opacity: 0.85, fog: false, toneMapped: false }), 0, CEIL + 0.02, 0.5);
+    const shine = mesh(new T.PlaneGeometry(80, 0.7), new T.MeshBasicMaterial({ color: 0xb8d4c8, transparent: true, opacity: 0.09, depthWrite: false, fog: false, toneMapped: false }), 0, CEIL - 0.3, 0.45);
     scene.add(surf, shine);
     const NR = 220, pos = new Float32Array(NR * 6), seed = new Float32Array(NR * 3);
     for (let i = 0; i < NR; i++) { seed[i * 3] = rs(14); seed[i * 3 + 1] = rnd() * 2; seed[i * 3 + 2] = -rnd() * 2.5 + 0.8; }
@@ -85,7 +122,7 @@
       o.userData.x = i * 2.1 + rs(0.6); scene.add(o); drift.push(o);
     }
     // a little murky daylight coming down from the surface
-    const rayMap = U.tex(64, 128, (c, w, h) => {
+    const rayMap = paintTexture(64, 128, (c, w, h) => {
       const e = c.createLinearGradient(0, 0, w, 0); e.addColorStop(0, 'transparent'); e.addColorStop(0.5, '#eef6e8'); e.addColorStop(1, 'transparent');
       c.fillStyle = e; c.fillRect(0, 0, w, h);
       const f = c.createLinearGradient(0, 0, 0, h); f.addColorStop(0, '#fff'); f.addColorStop(1, 'transparent');
@@ -95,7 +132,16 @@
     for (let i = 0; i < 4; i++) { const r = mesh(new T.PlaneGeometry(1 + rnd(), 9), rayM, -4 + i * 2.6, -0.6, -1.9); r.rotation.z = 0.25; r.userData.ph = rnd() * 6; scene.add(r); rays.push(r); }
 
     // the gaps: a pier leg coming down from above, a pile of dumped rubbish coming up from below, and sometimes a quid
-    const wood = mat(0x4a3a2c, { roughness: 1 }), weed = mat(0x3f6a34, { roughness: 1 }), barn = mat(0xc8c8bc, { roughness: 1 }), iron = mat(0x7a4a2a, { metalness: 0.4, roughness: 0.7 });
+    const grain = paintTexture(128, 512, (c, w, h) => {
+      const r = U.rng(83);
+      c.fillStyle = '#80644d'; c.fillRect(0, 0, w, h);
+      for (let i = 0; i < 330; i++) {
+        const x = r() * w, y = r() * h;
+        c.strokeStyle = i % 3 ? 'rgba(55,40,35,.32)' : 'rgba(203,181,137,.35)';
+        c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + 3, y + 19, x + 1, y + 15 + r() * 65); c.stroke();
+      }
+    });
+    const wood = mat(0xffffff, { map: grain, roughness: 1 }), weed = mat(0x3f6a34, { roughness: 1 }), barn = mat(0xc8c8bc, { roughness: 1 }), iron = mat(0x7a4a2a, { metalness: 0.4, roughness: 0.7 });
     const cone = mat(0xf06a1c, { roughness: 0.6 }), band = mat(0xf2f2f2), wire = mat(0xb8bcc4, { metalness: 0.7, roughness: 0.35 }), crate = mat(0x2a62b0, { roughness: 0.7 });
     const gold = mat(0xffc830, { metalness: 0.85, roughness: 0.25, emissive: 0x8a6008, emissiveIntensity: 0.5 });
     const tyreGeo = new T.TorusGeometry(0.33, 0.13, 8, 20);
@@ -281,6 +327,7 @@
     },
     peek: () => (view ? { y, vy, dead, live, score, go, avg, sx, obs: obs.slice(0, used).map((o) => [o.x, o.top, o.bot]) } : null),
     stop() {
+      sceneTextures.splice(0).forEach(texture => U.releaseTex(texture));
       if (player && player.goggles) { player.goggles.parent && player.goggles.parent.remove(player.goggles); player.goggles = null; }
       if (scene) scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
       view = null; scene = camera = rig = tip = player = rain = bubbles = null; obs = []; drift = []; rays = [];

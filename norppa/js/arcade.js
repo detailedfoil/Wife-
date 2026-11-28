@@ -3190,7 +3190,7 @@
     groups.forEach(({ part, transforms }) => instanced(bus, part.geometry, part.material, transforms));
   }
   // The same uncoloured upholstery takes the blue seat dye and each heat-map colour.
-  let upholstery, stopEnamel, streetMap, chassisShade;
+  let upholstery, stopEnamel, streetMap, chassisShade, britishPaving;
   function seatCloth() {
     return U.tex(128, 128, (c, w, h) => {
       c.fillStyle = '#fafafa'; c.fillRect(0, 0, w, h);
@@ -3288,12 +3288,45 @@
       green: mat(0x62a984), gold: mat(0xffd36b, { emissive: 0xffcc54, emissiveIntensity: 0.4 }),
       mint: mat(0xffffff, { emissive: 0xffffff, emissiveIntensity: 0.25 }), blue: mat(0x3975a1),
     };
+    if (PN.Theme && PN.Theme.geezer) {
+      if (!britishPaving) britishPaving = U.tex(128, 1024, (c, w, h) => {
+        c.fillStyle = '#a99587'; c.fillRect(0, 0, w, h);
+        const r = U.rng(84);
+        for (let y = -8; y < h; y += 16) {
+          for (let x = ((y + 8) % 32 ? -16 : 0); x < w; x += 32) {
+            c.fillStyle = ['#b3907a', '#bc9a83', '#a98772'][Math.floor(r() * 3)];
+            c.fillRect(x + 1, y + 1, 31, 15);
+          }
+        }
+      });
+      britishPaving.wrapT = T.RepeatWrapping; britishPaving.repeat.y = 5;
+      materials.paving = mat(0xffffff, { map: britishPaving });
+      materials.stopYellow = mat(0xf2c858);
+    }
     if (!templates) templates = [0, 1, 2].map(makeTemplate);
     if (!player) {
       player = PN.Person ? PN.Avatar({ look: 'dave' }) : new PN.Seal({ stage: PN.Game.state.stage }); player.freeY = true; player.shadow.visible = false;
       playerRig = new T.Group(); playerRig.add(player.g);
     }
     playerRig.visible = false;
+  }
+  function britishBusStop(half) {
+    const curb = half + 1.8, shelterX = curb + 0.95;
+    const brick = materials.paving, frame = materials.trim;
+    for (const side of [-1, 1]) {
+      box(scenery, brick, 2.6, 0.12, 120, side * (curb + 1.42), -0.44, 0);
+    }
+    for (let z = -3; z < 7; z += 1.1) {
+      box(scenery, materials.stopYellow, 0.13, 0.02, 0.73, curb - 0.23, -0.51, z);
+    }
+    for (const z of [1.6, 4.9]) {
+      box(scenery, frame, 0.09, 1.9, 0.09, shelterX + 0.45, 0.54, z);
+      box(scenery, materials.glass, 1.0, 1.35, 0.045, shelterX, 0.59, z);
+    }
+    box(scenery, materials.glass, 0.06, 1.48, 3.3, shelterX + 0.46, 0.61, 3.25);
+    box(scenery, materials.paint, 1.35, 0.13, 3.66, shelterX, 1.54, 3.25);
+    box(scenery, materials.cream, 0.42, 0.12, 2.4, shelterX + 0.1, 0.19, 3.25);
+    box(scenery, frame, 0.18, 0.54, 1.85, shelterX + 0.14, -0.1, 3.25);
   }
   function clearBus() {
     if (bus) view.scene.remove(bus);
@@ -3317,12 +3350,13 @@
       box(scenery, materials.cream, 0.23, 0.18, 150, x, -0.50, 0);
       for (let z = -25; z <= 25; z += 3.2) box(scenery, materials.line, 0.07, 0.015, 1.35, sign * (half + 1.1), -0.515, z);
       for (let i = 0; i < 5; i++) {
-        ball(scenery, materials.snow, sign * (half + 2.4 + i % 2), -0.50, -10 + i * 5, 0.8, 0.20, 1.4);
+        if (!PN.Person) ball(scenery, materials.snow, sign * (half + 2.4 + i % 2), -0.50, -10 + i * 5, 0.8, 0.20, 1.4);
         const bushX = sign * (half + 3.3 + 0.25 * (i % 2)), bushZ = -11 + i * 5;
         ball(scenery, materials.green, bushX, -0.30, bushZ, 0.65, 0.5, 0.65);
-        ball(scenery, materials.snow, bushX - 0.05, -0.07, bushZ + 0.04, 0.59, 0.34, 0.61);
+        ball(scenery, PN.Person ? materials.green : materials.snow, bushX - 0.05, -0.07, bushZ + 0.04, 0.59, 0.34, 0.61);
       }
     });
+    if (PN.Theme && PN.Theme.geezer) britishBusStop(half);
     // A ploughed verge and a small enamel stop marker alongside the passenger side.
     const verge = half + 2.28;
     box(scenery, materials.snow, 0.92, 0.17, 150, verge, -0.49, 0);
