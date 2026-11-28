@@ -11,6 +11,7 @@
   const SIT = [['LeftUpLeg', X, -1.25], ['RightUpLeg', X, -1.25], ['LeftUpLeg', Y, 0.3], ['RightUpLeg', Y, -0.3],
     ['LeftLeg', X, 1.05], ['RightLeg', X, 1.05], ['Spine', X, -0.12],
     ['LeftArm', Z, -0.55], ['RightArm', Z, 0.55], ['LeftForeArm', X, -1.4], ['RightForeArm', X, -1.4]];
+  const TRAY = [['LeftArm', Z, -0.3], ['RightArm', Z, 0.3], ['LeftArm', X, -1.05], ['RightArm', X, -1.05], ['LeftForeArm', X, -0.95], ['RightForeArm', X, -0.95]];
   const CHEER = [['Spine1', X, 0.13], ['Spine2', X, -0.2], ['LeftShoulder', Z, 0.4], ['RightShoulder', Z, -0.43], ['LeftArm', Z, 1.68], ['RightArm', Z, -1.76],
     ['LeftForeArm', X, -0.68], ['RightForeArm', X, -0.57]];
   let model = null, loading = null;
@@ -34,7 +35,7 @@
   class DaveActor {
     constructor(opts) {
       opts = opts || {};
-      this.isDave = true; this.stand = !!opts.stand; this.stage = 0; this.grow = 1; this.baseScale = 1; this.heading = 0; this.freeY = false; this.worn = {}; this.wornId = {};
+      this.isDave = true; this.stand = !!opts.stand; this.tray = opts.pose === 'tray'; this.stage = 0; this.grow = 1; this.baseScale = 1; this.heading = 0; this.freeY = false; this.worn = {}; this.wornId = {};
       this.g = new T.Group(); this.sq = new T.Group(); this.g.add(this.sq);
       this.shadow = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.3, depthWrite: false }));
       this.shadow.rotation.x = -Math.PI / 2; this.shadow.position.y = 0.01; this.shadow.scale.set(1, 1, 1); this.g.add(this.shadow);
@@ -49,7 +50,7 @@
     setStage() {} setAppearance() {} setWear() {} setDirt() {} setMood() {} applyScale() {} halt() {} dispose() {}
     place(x, y, z, h) { this.g.position.set(x, y, z); if (h != null) { this.heading = h; this.g.rotation.y = h; } }
     gesture(name, force) {
-      const dur = { header: 0.42, slip: 1.0, happy: 1.3, cheer: 1.3, nod: 0.7, no: 0.9, boop: 0.45, hop: 0.6, sad: 2.0 }[name] || 1;
+      const dur = { header: 0.42, slip: 1.0, bonk: 1.1, catch: 0.3, happy: 1.3, cheer: 1.3, nod: 0.7, no: 0.9, boop: 0.45, hop: 0.6, sad: 2.0 }[name] || 1;
       if (this.gest && !force) return;
       this.gest = { name, t: 0, dur };
     }
@@ -78,13 +79,15 @@
         if (g.name === 'header') {
           lean = k < 0.3 ? -0.32 * (k / 0.3) : 0.4 * Math.sin(Math.min(1, (k - 0.3) / 0.7) * Math.PI) - 0.32 * Math.max(0, 1 - (k - 0.3) / 0.25);
           hop = Math.sin(Math.min(1, k) * Math.PI) * 0.16; swing = e * 0.5;
-        } else if (g.name === 'slip') { roll = e * 0.7; lean = -e * 0.5; hop = e * 0.08; swing = e * 1.2; }
+        } else if (g.name === 'bonk') { roll = Math.sin(k * 9) * 0.28 * (1 - k); lean = -e * 0.35; hop = e * 0.05; swing = e * 0.4; }
+        else if (g.name === 'catch') { lean = e * 0.18; hop = e * 0.05; }
+        else if (g.name === 'slip') { roll = e * 0.7; lean = -e * 0.5; hop = e * 0.08; swing = e * 1.2; }
         else if (g.name === 'happy' || g.name === 'cheer') cheer = e;
         else if (g.name === 'nod') nod = e;
         else if (g.name === 'hop' || g.name === 'boop') hop = e * 0.08;
         g.t += dt; if (g.t >= g.dur) this.gest = null;
       }
-      this.pose(this.stand ? STAND : SIT, 1);
+      this.pose(this.stand ? (this.tray ? TRAY : STAND) : SIT, 1);
       const br = Math.sin(t * 1.7) * 0.02; this.turn('Spine2', X, br);
       if (lean) { this.turn('Spine', X, lean * 0.3); this.turn('Spine1', X, lean * 0.35); this.turn('Spine2', X, lean * 0.35); this.turn('Head', X, -lean * 0.3); }
       if (roll) this.turn('Spine1', Z, roll);

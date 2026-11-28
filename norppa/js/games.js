@@ -234,6 +234,7 @@
     hint(text) { $('gHint').textContent = text; },
     over(text) { if (g && g.phase === 'play') { g.phase = 'over'; g.clock = 0; big(text); } },
     keys: () => (g ? g.keyR - g.keyL : 0),
+    caught(id, n) { if (!g) return; g.caught[id] = (g.caught[id] || 0) + n; if (g.caught[id] <= 0) delete g.caught[id]; },   // what an arcade game caught, for the fish book and the pantry
     shown(n) { setScore(n); },                       // change the number on screen, not the result
     result(n) { if (g) g.score = n; },              // what the game will pay out for
     beat,                                            // the first-time tutorial: pause with a card, once
