@@ -43,11 +43,25 @@
     lohi: () => grp(cyl(0.3, 0.3, 0.05, STEEL(0xbcc0c6), 0, 0, 0), cyl(0.1, 0.1, 0.07, STEEL(0x8a8e96), 0, 0.02, 0), ...[0, 1, 2, 3, 4].map((i) => cyl(0.02, 0.02, 0.08, STEEL(0x6a6e76), Math.cos(i * 1.256) * 0.18, 0.02, Math.sin(i * 1.256) * 0.18))),   // hubcap
     kultamuikku: () => grp(cyl(0.08, 0.1, 0.06, STEEL(0xffc830), 0, -0.2, 0), cyl(0.025, 0.025, 0.2, STEEL(0xffc830), 0, -0.1, 0), cyl(0.17, 0.08, 0.26, mat(0xffc830, { emissive: 0xe8a010, emissiveIntensity: 0.6, metalness: 0.8, roughness: 0.2 }), 0, 0.1, 0), tor(0.17, 0.02, STEEL(0xffe27a), 0, 0.23, 0)),   // gold-plated trophy
   };
-  const slipper = () => grp(box(0.44, 0.3, 0.26, mat(0x2a2a30, { roughness: 0.6 }), 0, 0, 0), box(0.1, 0.05, 0.1, mat(0xc8ccd2, { metalness: 0.8 }), -0.12, 0.17, 0), box(0.1, 0.05, 0.1, mat(0xc82a2a), 0.12, 0.17, 0));   // an old car battery
+  const sceneTextures = [];
+  function paintTexture(width, height, draw) {
+    const texture = U.tex(width, height, draw);
+    sceneTextures.push(texture);
+    return texture;
+  }
+
+  function battery() {
+    const caseMat = mat(0x383e48), warning = mat(0xf1b637);
+    return grp(box(0.48, 0.29, 0.28, caseMat, 0, 0, 0),
+      box(0.5, 0.07, 0.30, warning, 0, 0.14, 0),
+      box(0.09, 0.08, 0.1, mat(0xc8ccd2), -0.15, 0.20, 0),
+      box(0.09, 0.08, 0.1, mat(0xcc4533), 0.15, 0.20, 0),
+      box(0.2, 0.1, 0.29, warning, 0, -0.01, 0));
+  }
 
   /* ---- the garden ---- */
   function yard() {
-    return U.tex(256, 256, (c, w, h) => {
+    return paintTexture(256, 256, (c, w, h) => {
       c.fillStyle = '#6a6254'; c.fillRect(0, 0, w, h); const r = U.rng(21);
       for (let i = 0; i < 600; i++) { c.fillStyle = r() < 0.5 ? 'rgba(30,26,20,.35)' : 'rgba(150,140,120,.25)'; c.fillRect(r() * w, r() * h, 1 + r() * 3, 1 + r() * 3); }
       for (let i = 0; i < 12; i++) { const x = r() * w, y = r() * h, rad = 12 + r() * 26, gr = c.createRadialGradient(x, y, 2, x, y, rad); gr.addColorStop(0, 'rgba(20,18,16,.6)'); gr.addColorStop(1, 'rgba(20,18,16,0)'); c.fillStyle = gr; c.fillRect(x - rad, y - rad, rad * 2, rad * 2); }
@@ -55,7 +69,7 @@
   }
   function build() {
     scene = new T.Scene();
-    scene.background = U.tex(4, 256, (c, w, h) => { const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#5a6570'); g.addColorStop(1, '#98a2a9'); c.fillStyle = g; c.fillRect(0, 0, w, h); });
+    scene.background = paintTexture(4, 256, (c, w, h) => { const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#5a6570'); g.addColorStop(1, '#98a2a9'); c.fillStyle = g; c.fillRect(0, 0, w, h); });
     scene.fog = new T.Fog(0x8f9aa2, 16, 40);
     scene.add(new T.HemisphereLight(0xdfe6ea, 0x4a4a40, 1.6));
     const sun = new T.DirectionalLight(0xffffff, 0.9); sun.position.set(-4, 9, 6); scene.add(sun);
@@ -65,24 +79,66 @@
     [[-1.7, 0.6, 1.1], [1.9, -0.3, 0.8], [0.3, 1.4, 0.6]].forEach(([x, z, r]) => { const p = mesh(new T.CircleGeometry(r, 20), mat(0x4a5058, { roughness: 0.05, metalness: 0.4, transparent: true, opacity: 0.75 }), x, 0.03, z); p.rotation.x = -Math.PI / 2; p.scale.y = 0.55; p.castShadow = false; scene.add(p); });
     // corrugated fence, stacked car wrecks, a hut and the crane
     const sheet = mat(0x7a8a90, { metalness: 0.5, roughness: 0.6 });
-    for (let i = -14; i <= 14; i++) scene.add(box(0.5, 3.0, 0.06, i % 2 ? sheet : mat(0x6a7a80, { metalness: 0.5, roughness: 0.6 }), i * 0.52, 1.5, -10));
-    const wreck = (x, y, z, c, ry) => { const g = grp(box(1.9, 0.5, 0.9, mat(c, { roughness: 0.7 }), 0, 0.5, 0), box(1.0, 0.4, 0.8, mat(c, { roughness: 0.7 }), -0.1, 0.9, 0), box(0.9, 0.3, 0.82, mat(0x9ab0bc, { roughness: 0.2 }), -0.1, 0.9, 0)); g.position.set(x, y, z); g.rotation.y = ry; scene.add(g); };
-    wreck(-5.5, 0, -7, 0xc83a2a, 0.1); wreck(-5.4, 1.0, -7, 0x2a5aa0, -0.15); wreck(5.6, 0, -6.5, 0xe0c030, -0.1); wreck(4.2, 0, -8, 0x3a8a4a, 0.3); wreck(-3, 0, -8.5, 0xd8d8d4, 0.05);
+    const fence = paintTexture(1024, 256, (c, w, h) => {
+      const r = U.rng(1962);
+      c.fillStyle = '#657e80'; c.fillRect(0, 0, w, h);
+      for (let x = 0; x < w; x += 8) {
+        c.fillStyle = '#536c70'; c.fillRect(x, 0, 3, h);
+        c.fillStyle = '#93a29c'; c.fillRect(x + 4, 0, 1, h);
+        if (x % 32 === 0) {
+          for (const y of [17, 120, 231]) {
+            c.fillStyle = '#455351'; c.fillRect(x + 2, y, 3, 3);
+            c.fillStyle = 'rgba(150,93,61,.65)'; c.fillRect(x + 2, y + 3, 2, 4 + r() * 35);
+          }
+        }
+      }
+      const rust = c.createLinearGradient(0, h * 0.58, 0, h);
+      rust.addColorStop(0, 'transparent'); rust.addColorStop(1, '#84614b');
+      c.fillStyle = rust; c.fillRect(0, 0, w, h);
+    });
+    scene.add(mesh(new T.PlaneGeometry(15, 3), mat(0xffffff, { map: fence }), 0, 1.5, -10));
+    const rubber = mat(0x24292c), glass = mat(0x6e9397), lamp = mat(0xe9d6a3);
+    function wreck(x, y, z, colour, angle) {
+      const paint = mat(colour), g = grp(
+        box(2.3, 0.42, 1, paint, 0, 0.46, 0),
+        box(1.36, 0.37, 0.83, glass, -0.12, 0.82, 0),
+        box(1.48, 0.09, 0.91, paint, -0.12, 1.04, 0),
+        box(0.07, 0.38, 0.86, paint, -0.17, 0.82, 0),
+        box(0.22, 0.12, 0.1, lamp, 0.98, 0.52, 0.51));
+      for (const wheelX of [-0.73, 0.72]) {
+        g.add(tor(0.23, 0.085, rubber, wheelX, 0.29, 0.47),
+          sph(0.13, sheet, wheelX, 0.29, 0.51, 1, 1, 0.32));
+      }
+      g.position.set(x, y, z); g.rotation.set(0, angle, angle * 0.27); scene.add(g);
+    }
+    wreck(-2.1, 0, -6.2, 0x963f34, -0.20); wreck(-2.0, 0.94, -6.2, 0x548a88, 0.24);
+    wreck(3.1, 0, -7.6, 0xbc913e, 0.28); wreck(5.4, 0, -6.8, 0x50746c, -0.18);
     scene.add(box(2.6, 2.0, 2.2, mat(0x5a6a76, { metalness: 0.4 }), 7.4, 1.0, -5), box(2.8, 0.1, 2.4, mat(0x3a4048), 7.4, 2.05, -5));
     // the crane: a tall mast, a long arm, and a cable with a magnet (the magnet is moved each frame)
     scene.add(box(0.35, 7.6, 0.35, mat(0xe0b020), 8.8, 3.8, -9), box(20, 0.3, 0.3, mat(0xe0b020), 0, 7.6, -9), box(0.9, 0.7, 0.7, mat(0x3a4048), 8.8, 7.6, -9));
     cable = box(0.03, 6, 0.03, mat(0x2a2a2e), 0, 8, -0.2); magnet = grp(cyl(0.34, 0.34, 0.14, mat(0x3a3a42, { metalness: 0.6 }), 0, 0, 0), tor(0.22, 0.03, mat(0xc82a2a), 0, 0.09, 0)); magnet.position.set(0, 6, -0.2);
     scene.add(cable, magnet);
+    const enamel = mat(0xc4943e), steel = mat(0x46535a);
+    scene.add(box(20, 0.13, 0.32, enamel, 0, 6.94, -9));
+    for (let x = -9.5; x < 10; x += 0.85) {
+      scene.add(rotz(box(0.09, 1.03, 0.12, enamel, x, 7.25, -8.84), Math.PI * 0.28));
+    }
+    magnet.add(tor(0.16, 0.046, steel, 0, 0.32, 0),
+      cyl(0.32, 0.37, 0.06, enamel, 0, -0.06, 0));
     // the rain
-    const N = 1000, pos = new Float32Array(N * 6), seed = new Float32Array(N * 3);
+    const N = 480, pos = new Float32Array(N * 6), seed = new Float32Array(N * 3);
     for (let i = 0; i < N; i++) { seed[i * 3] = (Math.random() - 0.5) * 26; seed[i * 3 + 1] = Math.random() * 14; seed[i * 3 + 2] = (Math.random() - 0.5) * 22; }
     const rg = new T.BufferGeometry(); rg.setAttribute('position', new T.BufferAttribute(pos, 3));
-    const ro = new T.LineSegments(rg, new T.LineBasicMaterial({ color: 0xdfeaf4, transparent: true, opacity: 0.6, depthWrite: false, toneMapped: false }));
+    const ro = new T.LineSegments(rg, new T.LineBasicMaterial({ color: 0xdfeaf4, transparent: true, opacity: 0.32, depthWrite: false, toneMapped: false }));
     ro.frustumCulled = false; ro.renderOrder = 5; scene.add(ro); rain = { o: ro, pos, seed, N, t: 0 };
     // Dave, holding a bin bag open
     player = PN.Avatar({ look: 'keepy', stand: true, pose: 'tray' }); player.freeY = true; player.shadow.scale.set(0.9, 0.9, 1);
+    player.shadow.material.map = paintTexture(64, 64, (c) => {
+      const fade = c.createRadialGradient(32, 32, 4, 32, 32, 32);
+      fade.addColorStop(0, '#fff'); fade.addColorStop(1, 'rgba(255,255,255,0)');
+      c.fillStyle = fade; c.fillRect(0, 0, 64, 64);
+    });
     player.heading = 0; player.g.rotation.y = 0; scene.add(player.g);
-    const black = mat(0x16161a, { roughness: 0.25, metalness: 0.1 });
     // a crinkly sack: flat shading on a low-poly lathe gives the plastic creases
     const sack = [[0.02, -0.66], [0.16, -0.64], [0.27, -0.55], [0.32, -0.38], [0.31, -0.18], [0.26, -0.02], [0.24, 0.06], [0.27, 0.1]].map(([r, y]) => new T.Vector2(r, y));
     const crinkle = new T.MeshStandardMaterial({ color: 0x1b1c22, roughness: 0.3, metalness: 0.15, flatShading: true, side: T.DoubleSide });
@@ -131,7 +187,7 @@
   function spawn() {
     const isSlipper = st.clock > 3 && G.rnd() < (0.37) * (G.mumMode ? 0.3 : 1);
     const holder = new T.Group(); let it;
-    if (isSlipper) { holder.add(slipper()); holder.scale.setScalar(1.15); it = { m: holder, ball: true, v: 8, spin: 3 }; }
+    if (isSlipper) { holder.add(battery()); holder.scale.setScalar(1.15); it = { m: holder, ball: true, v: 8, spin: 3 }; }
     else {
       const f = pickFish(), model = (FOODS[f.id] || FOODS.muikku)();
       holder.add(model); it = { m: holder, id: f.id, gold: f.rarity === 5, v: 7.4 + G.rnd() * 1.2, spin: rs(3), inner: model };
@@ -160,7 +216,7 @@
     update(dt, playing) {
       if (!view) return;
       clock += dt; if (shownW !== window.innerWidth + window.innerHeight * 1000) fit();
-      stepFx(dt); player.update(dt, clock, null); tray.position.x = player.g.position.x; tray.position.y = TRAY_Y + (player.sq.position.y || 0) * 0.5;
+      stepFx(dt); player.update(dt, clock, playing ? st.vx : 0); tray.position.x = player.g.position.x; tray.position.y = TRAY_Y + (player.sq.position.y || 0) * 0.5;
       st.wob = (st.wob || 0) * Math.max(0, 1 - dt * 4);
       const fill = Math.min(1, st.score / 30), wob = Math.sin(clock * 22) * st.wob;
       bag.scale.set(1 + fill * 0.35 + wob * 0.25, 1 + fill * 0.25 - wob * 0.2, 1 + fill * 0.3 + wob * 0.2);
@@ -207,6 +263,7 @@
     },
     peek: () => (st ? { score: st.score, time: st.time, items: items.length, px: player.g.position.x, stun: st.stun } : null),
     stop() {
+      sceneTextures.splice(0).forEach(texture => U.releaseTex(texture));
       view = null; rain = null; st = null; items = []; mud = [];
       scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
       scene = camera = player = tray = null;
