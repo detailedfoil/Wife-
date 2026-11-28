@@ -269,13 +269,14 @@
       if (!view) return;
       clock += dt;
       if (shownW !== window.innerWidth + window.innerHeight * 1000) fit();
-      stepRain(dt); stepMud(dt); player.update(dt, clock, null);
+      stepRain(dt); stepMud(dt);
       const b = st.b, p = player.g.position;
-      if (!playing) { ball.position.set(0, 4.5 + Math.sin(clock * 2) * 0.08, 0); return; }
+      if (!playing) { player.update(dt, clock); ball.position.set(0, 4.5 + Math.sin(clock * 2) * 0.08, 0); return; }
       const key = K.keys(); if (key) st.tx = U.clamp(st.tx + key * 7 * dt, -half, half);
       const px = p.x, want = U.damp(px, st.tx, 12, dt), step = U.clamp(want - px, -7.5 * dt, 7.5 * dt);
       p.x = px + step; st.vx = step / Math.max(dt, 0.001);
       player.g.rotation.y = U.clamp(st.vx * 0.04, -0.4, 0.4);
+      player.update(dt, clock, st.over ? 0 : st.vx);
       if (st.over) { ball.position.y = Math.max(R, ball.position.y); return; }
       b.vy -= grav(st.score) * dt; b.x += b.vx * dt; b.y += b.vy * dt;
       const wall = half + 0.3;
