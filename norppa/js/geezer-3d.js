@@ -188,6 +188,7 @@
     const frame = U.box(0.8, 0.62, 0.05, mat(0x6b4226), 0.85, 2.4, -2.57);
     const pic = U.mesh(new T.PlaneGeometry(0.68, 0.5), new T.MeshStandardMaterial({ map: t.picture, roughness: 1 }), 0.85, 2.4, -2.54);
     scene.add(flag, frame, pic);
+    G.backWall = back; G.busPic = [frame, pic];   // dlc-window.js cuts the big window into this wall and moves the picture
     const wood = new T.MeshStandardMaterial({ color: 0x8a5a34, roughness: 0.9, map: U.surfaceTex('wood') });
     const shelf = U.group(U.box(1.1, 0.05, 0.3, wood, 0, 0, 0), U.box(1.1, 0.05, 0.3, wood, 0, -0.6, 0), U.box(0.05, 1.6, 0.3, wood, -0.53, -0.5, 0), U.box(0.05, 1.6, 0.3, wood, 0.53, -0.5, 0));
     [[-0.38, 0xf4f1ea], [-0.16, 0xc8282e], [0.06, 0xf4f1ea]].forEach((m) => {
@@ -210,12 +211,14 @@
     win.add(U.rot(U.cyl(0.03, 0.03, 2.3, mat(0x7a5a32), 0, 0.78, 0.14), 0, 0, Math.PI / 2));
     win.position.set(2.5, 2.05, -2.58);
     scene.add(U.shadows(win, true, false));
+    G.win = win;
     const rad = U.group(U.box(1.3, 0.65, 0.08, mat(0xf1efe9), 0, 0, 0));
     for (let i = 0; i < 9; i++) rad.add(U.box(0.06, 0.62, 0.12, mat(0xe2ded5), -0.56 + i * 0.14, 0, 0.02));
     const sock = (x, c) => U.group(U.box(0.11, 0.34, 0.03, mat(c), x, 0.15, 0.09), U.box(0.18, 0.09, 0.03, mat(c), x - 0.04, -0.03, 0.09));
     rad.add(sock(-0.3, 0x4a4a52), sock(0.32, 0x5b5e6b));
     rad.position.set(2.5, 0.65, -2.5);
     scene.add(U.shadows(rad, true, true));
+    G.rad = rad;
 
     // laundry basket with a heap of clothes, chippy bag, lampshade
     const basket = U.group(U.box(0.85, 0.6, 0.55, mat(0xf2f2f0), 0, 0.3, 0));

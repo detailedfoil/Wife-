@@ -179,6 +179,7 @@
     if (!b) {
       if (!tray.hidden && !e.target.closest('.gz-tray')) { tray.hidden = true; return; }
       if (e.target === root && PN.Geezer3D.hitDave(e.clientX, e.clientY, innerWidth, innerHeight)) { tap(); patDave(); }
+      else if (e.target === root && PN.DaveWindow && PN.DaveWindow.hit(e.clientX, e.clientY, innerWidth, innerHeight)) { tap(); say(PN.DaveWindow.line()); }
       return;
     }
     if (b.id === 'gzSettings') { tap(); PN.UI.openSheet('settings'); return; }
