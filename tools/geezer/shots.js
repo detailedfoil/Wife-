@@ -11,7 +11,7 @@ const wait = (p, ms) => p.waitForTimeout(ms);
     stats: { food: 70, joy: 85, energy: 40, clean: 20 },
     settings: { sound: false, music: false, instrument: 'original', sky: 'day', haptics: false, lang: LANG } };
   const { browser, page, errors } = await launch({ width: W, height: H, save, dpr: 2, query: '?pr=1' });
-  await page.evaluate(() => localStorage.setItem('pikkunorppa.geezer', '1'));
+  await page.evaluate(() => localStorage.setItem('pikkunorppa.theme', 'geezer'));
   await enter(page);
   await page.evaluate(() => { PN.Game.state.dev = true; });
   await wait(page, 1500);

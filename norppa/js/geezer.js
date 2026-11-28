@@ -2,19 +2,24 @@
    A look-only test of a different main character: a big British bloke in his
    lounge instead of the seal on the shore. It lays its own home screen over the
    normal one; nothing in the save, the sim, the games or the shop changes.
-   Turn it on in Settings (developer mode) > Geezer home. The 3D lounge is in geezer-3d.js. */
+   Since 28 Nov it is the home of the British DLC theme (theme.js): Settings (developer mode) > British DLC, with Dave on his own save. The 3D lounge is in geezer-3d.js. */
 (function (PN) {
   'use strict';
 
-  const KEY = 'pikkunorppa.geezer';
   const tr = (s, a) => PN.L(s, a);
 
   Object.assign(PN.LANG.FI, {
-    'Geezer home (prototype)': 'Äijäkoti (prototyyppi)',
-    'Swap the seal and the shore for a big bloke in his lounge, to see how it looks. Only the look changes.': 'Vaihda norppa ja ranta isoon äijään olohuoneessaan, jotta näet miltä se näyttää. Vain ulkoasu muuttuu.',
+    'British DLC (in progress)': 'Brittiläinen lisäosa (kesken)',
+    'Big Dave in his lounge instead of the seal on the shore. He has his own save, so the seal stays exactly as it is.': 'Iso Dave olohuoneessaan norpan ja rannan sijaan. Hänellä on oma tallennus, joten norppa pysyy juuri sellaisena kuin se on.',
+    'Switch to the British DLC?': 'Vaihdetaanko brittiläiseen lisäosaan?',
+    'The game starts again with Big Dave in his lounge. {0} is saved and waits for you here.': 'Peli alkaa alusta Ison Daven olohuoneessa. {0} on tallessa ja odottaa sinua täällä.',
+    'Your seal': 'Norppasi',
+    'Back to the seal?': 'Takaisin norppaan?',
+    'Dave is saved, and the game starts again with your seal.': 'Dave on tallessa, ja peli alkaa alusta norppasi kanssa.',
+    'Switch': 'Vaihda', 'Stay with Dave': 'Pysy Daven luona',
+    'Back to the seal': 'Takaisin norppaan',
     'Big Dave': 'Iso Dave',
     'Proper geezer': 'Aito äijä',
-    'Prototype. Back to the seal': 'Prototyyppi. Takaisin norppaan',
     'Belly': 'Maha', 'Mood': 'Fiilis', 'Oomph': 'Puhti', 'Fresh': 'Raikas',
     'Scran': 'Safka', 'Telly': 'Telkkari', 'Bath': 'Kylpy', 'Corner shop': 'Kioski',
     'What are you having?': 'Mitä otat?',
@@ -43,7 +48,7 @@
   let root = null, bubbleT = 0, tray = null;
   const ORBIT_LIMIT = 22 * Math.PI / 180;
   let orbit = 0, drag = null, dragged = false;
-  const on = () => { try { return localStorage.getItem(KEY) === '1'; } catch (e) { return false; } };
+  const on = () => PN.Theme.geezer;
   const $ = (id) => document.getElementById(id);
   const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
@@ -62,7 +67,7 @@
       + '<div class="gz-top-r"><div class="gz-coins"><i></i><b id="gzCoins">0</b></div><button class="gz-round" id="gzSettings" aria-label="Settings" data-la="Settings">⚙</button></div></div>'
       + '<div class="gz-meters">' + [['food', 'Belly', '🥧'], ['joy', 'Mood', '🙂'], ['energy', 'Oomph', '⚡'], ['clean', 'Fresh', '🧼']]
         .map((m) => '<div class="gz-meter" data-stat="' + m[0] + '"><span class="gz-mi">' + m[2] + '</span><span class="gz-ml" data-l="' + m[1] + '">' + tr(m[1]) + '</span><span class="gz-bar"><i></i></span></div>').join('') + '</div>'
-      + '<button class="gz-back" id="gzBack" data-l="Prototype. Back to the seal">' + tr('Prototype. Back to the seal') + '</button>'
+      + '<button class="gz-back" id="gzBack" data-l="Back to the seal">' + tr('Back to the seal') + '</button>'
       + '<div class="gz-bubble" id="gzBubble" hidden></div>'
       + '<div class="gz-tray" id="gzTray" hidden></div>'
       + '<nav class="gz-dock">' + [['feed', 'Scran', '🍔'], ['telly', 'Telly', '📺'], ['bath', 'Bath', '🛁'], ['shop', 'Corner shop', '🏪']]
@@ -155,7 +160,7 @@
       return;
     }
     if (b.id === 'gzSettings') { tap(); PN.UI.openSheet('settings'); return; }
-    if (b.id === 'gzBack') { tap(); set(false); return; }
+    if (b.id === 'gzBack') { tap(); PN.Game.themeToggle(); return; }
     const k = b.dataset.gz;
     tap();
     if (k === 'feed' || k === 'shop') openTray(k);
@@ -170,7 +175,7 @@
   function tick() {
     const G = PN.Game;
     if (!G || !G.state) return;
-    const show = on() && !!G.state.dev && !$('hud').hidden && $('gamehud').hidden;
+    const show = on() && !$('hud').hidden && $('gamehud').hidden;
     if (show && !root) build();
     if (!root) return;
     if (root.hidden === show) { root.hidden = !show; if (show) PN.setLang(PN.lang); }
@@ -185,11 +190,6 @@
     });
   }
 
-  function set(v) {
-    try { if (v) localStorage.setItem(KEY, '1'); else localStorage.removeItem(KEY); } catch (e) { /* private browsing: stays as it was */ }
-    tick();
-  }
-
-  PN.Geezer = { on, set, toggle() { set(!on()); if (PN.UI && PN.UI.sheetName) PN.UI.renderSheet(); } };
+  PN.Geezer = { on };
   setInterval(tick, 500);
 })(window.PN = window.PN || {});
