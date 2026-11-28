@@ -275,7 +275,7 @@
     if (!name) return;
     const body = $('sheetBody'), keep = body.scrollTop;
     $('sheetTitle').textContent = name === 'feed' ? tr('Feed {0}', st.name) : name === 'profile' ? st.name : tr(TITLES[name]);
-    const tabs = TABS[name];
+    const tabs = TABS[name] && TABS[name].filter((t) => !(t[0] === 'words' && PN.Theme.geezer));   // the British DLC has no Finnish word lessons
     $('sheetTabs').hidden = !tabs;
     if (tabs) {
       $('sheetTabs').innerHTML = tabs.map((t) => '<button class="tab' + (t[0] === UI.tab ? ' on' : '') + '" data-tab="' + t[0] + '">' + tr(t[1]) + '</button>').join('');

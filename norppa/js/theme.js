@@ -32,11 +32,14 @@
     /* The save key for the theme that is on: the seal keeps the original key, Dave gets his own. */
     /* Rewordings for the theme that is on: English line (the key PN.L is called with) -> [English, Finnish]. Filled by dlc-*.js. */
     words: {},
+    /* ids that an item pack has renamed */
+    packed: {},
     saveKey(base) { return base + THEMES[id].save; },
     /* An item pack: { id: [emoji, picture background, English name, Finnish name, English note, Finnish note] }. The items keep
        their ids and numbers; only their names, notes and shop pictures change, and the names follow the language. */
     pack(map) {
       if (!this.geezer) return;
+      Object.assign(this.packed, map);
       const names = () => {
         const fi = PN.lang === 'fi';
         const lists = PN.DATA ? [PN.DATA.FISH, PN.DATA.FOODS, PN.DATA.WEAR, PN.DATA.DECOR, PN.DATA.TRINKETS] : [];
