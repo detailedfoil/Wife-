@@ -1,14 +1,17 @@
-/* Pikku Norppa: British DLC, Dave's own mini game (28 Nov 2026): Dodgy Shower.
+/* Pikku Norppa: British DLC (28 Nov 2026): Dodgy Shower, Dave's bath time. It takes the place of the seal's sauna: the Bath button runs it.
    Dave is having a shower over the bath, but the shower's cold tap is broken, so the water keeps getting hotter on its own, sometimes
-   slowly and sometimes in a rush. Hold the blue push tap on the sink to cool it down (it springs shut the moment you let go). Keep the
+   slowly and sometimes in a rush. Hold the red hot push tap on the sink: it steals the hot water, so the shower cools down (the
+   tap springs shut the moment you let go). Keep the
    thermometer in the green, in the middle: every second in the green is a point. Too hot and he's scalded, too cold and he's frozen,
-   and that go is over. Three goes of 20 seconds, and the average counts (one go in Mum Mode, which is gentler and never fails).
-   It exists only while the DLC is on: it adds itself to the games list and brings its own tutorial. */
+   and the shower is over. Like the sauna it is how he gets clean, not a game for coins: every 4 comfy seconds is a round of scrubbing,
+   and Sim.saunaDone counts the rounds exactly as it does the sauna's (5 rounds is a full clean). The shower lasts as long as the job
+   needs plus a bit of slack, and ends as soon as he is clean. Mum Mode is gentler and never fails. It registers itself as
+   Games.ext.sauna while the DLC is on, with its own tutorial, so nothing else changes. */
 (function (PN) {
   'use strict';
   if (!PN.Theme || !PN.Theme.geezer || !PN.Games || !PN.DaveActor || !PN.GAMES) return;
   const T = window.THREE, U = PN.U, W = PN.World, A = PN.Audio, tr = PN.L, G = PN.Games, K = G.kit;
-  const PI = Math.PI, GO_LEN = 20, ZONE = 0.1, START = 0.45;
+  const PI = Math.PI, ROUND = 4, ZONE = 0.1, START = 0.45;
   const rnd = Math.random, rs = (k) => (rnd() - 0.5) * 2 * k;
   const mat = (c, o) => new T.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.6 }, o || {}));
   const mesh = (geo, m, x, y, z) => { const o = new T.Mesh(geo, m); o.position.set(x || 0, y || 0, z || 0); o.castShadow = true; o.receiveShadow = true; return o; };
@@ -16,16 +19,15 @@
   const cyl = (rt, rb, h, m, x, y, z, n) => mesh(new T.CylinderGeometry(rt, rb, h, n || 20), m, x, y, z);
   const grp = (...k) => { const g = new T.Group(); k.forEach((o) => g.add(o)); return g; };
 
-  /* the game in the list: free, Dave's own, paying like Swimmy Seal (a casual 10 comfy seconds is about 14 coins, a good 15 about 21) */
-  PN.GAMES.shower = { len: 75, price: 0, muck: 0, title: 'Dodgy Shower', icon: 'drop', tint: 'sea', text: 'The cold tap is broken. Hold the sink tap to keep the shower comfy. 3 goes, and the average counts.', best: 'best_shower', pay: [1.3, 1.03], unit: 'comfy seconds on average', mumUnit: 'comfy seconds' };
-  if (PN.GAME_ORDER.indexOf('shower') < 0) PN.GAME_ORDER.push('shower');
-  if (PN.MUM_GAME_TEXT) PN.MUM_GAME_TEXT.shower = 'Hold the sink tap to keep the shower comfy. You get one go.';
-  if (G.TUTORIALS) G.TUTORIALS.shower = {
-    start: { do: 'tap', demo: 'tap', at: 'top', lines: ['The shower\'s cold tap is broken, so the water keeps getting hotter.', 'Hold the blue tap on the sink to cool it down.'] },
-    comfy: { at: 'top', lines: ['Lovely! Keep the thermometer in the green. Every second in the green is a point.'] },
+  /* the Bath button's card and texts, in Dave's words */
+  if (PN.GAMES.sauna) Object.assign(PN.GAMES.sauna, { icon: 'drop', tint: 'sea', text: 'The cold tap is broken. Hold the sink\'s hot tap to keep the shower comfy.' });
+  if (PN.MUM_GAME_TEXT) PN.MUM_GAME_TEXT.sauna = 'Hold the sink\'s hot tap to keep the shower comfy.';
+  if (G.TUTORIALS) G.TUTORIALS.sauna = {
+    start: { do: 'tap', demo: 'tap', at: 'top', lines: ['The shower\'s cold tap is broken, so the water keeps getting hotter.', 'Hold the red hot tap on the sink. It pinches the hot water, so the shower cools down.'] },
+    comfy: { at: 'top', lines: ['Lovely! Keep the thermometer in the green while he scrubs.'] },
+    round: { at: 'top', lines: ['Every 4 comfy seconds is a round of scrubbing. Enough rounds and he is squeaky clean.'] },
     hot: { at: 'top', lines: ['Scorchio! Hold the tap to cool it down.'] },
     cold: { at: 'top', lines: ['Brass monkeys! Let go and the water warms up again.'] },
-    again: { do: 'tap', demo: 'tap', at: 'top', lines: ['Ouch! You get three goes, and the average counts.', 'Tap to start your next go.'] },
   };
 
   let view = null, scene, camera, player, sinkG, tapCold, tapHot, capCold, capHot, sinkWater, showerWater, steam = [], drops = null, rainWin = null, clock = 0, shownW = 0;
@@ -118,7 +120,7 @@
     const hot = pushTap(0xd8262c), cold = pushTap(0x1f6fd8);
     hot.g.position.set(-0.22, 1.0, -0.2); cold.g.position.set(0.22, 1.0, -0.2);
     sinkG.add(hot.g, cold.g); tapHot = hot.g; tapCold = cold.g; capHot = hot.cap; capCold = cold.cap;
-    sinkWater = mesh(new T.CylinderGeometry(0.012, 0.016, 0.22, 8), mat(0xd8ecff, { transparent: true, opacity: 0.75, roughness: 0.1 }), 0.22, 1.16, 0.05); sinkWater.visible = false; sinkG.add(sinkWater);
+    sinkWater = mesh(new T.CylinderGeometry(0.012, 0.016, 0.22, 8), mat(0xd8ecff, { transparent: true, opacity: 0.75, roughness: 0.1 }), -0.22, 1.16, 0.05); sinkWater.visible = false; sinkG.add(sinkWater);
     // a mirror cabinet over the sink, a towel and a rubber duck on the bath
     scene.add(box(0.75, 0.6, 0.12, mat(0xf2f2ee), 1.75, 2.15, -1.33), mesh(new T.PlaneGeometry(0.62, 0.48), mat(0xbfd0d8, { metalness: 0.3, roughness: 0.05 }), 1.75, 2.15, -1.26));
     scene.add(box(0.05, 0.05, 0.6, chrome, -1.75, 1.4, -0.4), box(0.5, 0.75, 0.04, mat(0xc8443a, { roughness: 1 }), -1.75, 1.05, -0.4));
@@ -164,7 +166,7 @@
   /* ---- the rules ---- */
   /* How fast the water heats up, a smooth wobble that gets busier through the go, with the odd rush. Seeded, so a race could match. */
   function heatAt(t) {
-    const p = st.phase, prog = t / GO_LEN;
+    const p = st.phase, prog = Math.min(1, t / 20);
     const base = 0.13 + 0.1 * prog;
     let h = base * (1 + 0.55 * Math.sin(t * p[0] + p[1]) + 0.3 * Math.sin(t * p[2] + p[3]));
     for (const r of st.rush) { const d = t - r; if (d > 0 && d < 1.6) h += 0.28 * Math.sin(d / 1.6 * PI); }
@@ -172,35 +174,28 @@
     return G.mumMode ? h * 0.64 : h;
   }
   function newGo() {
-    G.reseed(st.go);
+    G.reseed(1);
     st.temp = START; st.flow = 0; st.t = 0; st.comfy = 0; st.dead = false; st.live = false; st.wait = 0; st.saidHot = st.saidCold = false;
     st.phase = [1.1 + G.rnd() * 0.8, G.rnd() * 6.3, 2.3 + G.rnd() * 1.4, G.rnd() * 6.3];
-    st.rush = []; for (let t = 3 + G.rnd() * 3; t < GO_LEN - 1; t += 3.5 + G.rnd() * 4) st.rush.push(t);
+    st.rush = []; for (let t = 3 + G.rnd() * 3; t < st.len - 1; t += 3.5 + G.rnd() * 4) st.rush.push(t);
     st.zone = G.mumMode ? 0.16 : ZONE;
   }
+  /* How many rounds of scrubbing so far: what the score shows and what Sim.saunaDone gets. */
   function tally() {
-    st.scores[st.go - 1] = Math.floor(st.comfy);
-    st.avg = Math.round(st.scores.reduce((a, b) => a + b, 0) / st.scores.length);
-    K.result(st.avg);
+    const r = Math.min(st.need, Math.floor(st.comfy / ROUND + 1e-6));
+    if (r !== st.rounds) { st.rounds = r; K.shown(r); K.result(r); if (r > 0) { A.play('coin', 0.4); player.gesture('nod'); K.beat('round'); } }
   }
   function endGo(why) {
     st.dead = true; st.held = false;
     tally();
     if (why === 'hot') { A.play('thud'); A.play('sneeze'); player.gesture('bonk', true); }
     else if (why === 'cold') { A.play('thud'); player.gesture('bonk', true); }
-    else { A.play('go'); player.gesture(st.comfy >= 12 ? 'cheer' : 'nod', true); }
-    const word = why === 'hot' ? 'Scalded!' : why === 'cold' ? 'Frozen!' : st.comfy >= 15 ? 'Lovely!' : 'Done!';
-    if (st.go < st.goes) { K.big(tr(word)); st.wait = 0.9; }
-    else K.over(tr(word));
-  }
-  function nextGo() {
-    st.go++; newGo(); st.scores.push(0); tally();
-    K.time(GO_LEN); K.shown(0); K.hint(''); K.big('');
-    st.live = true;
+    else { A.play('go'); player.gesture(st.rounds >= st.need ? 'cheer' : 'nod', true); }
+    K.over(tr(why === 'hot' ? 'Scalded!' : why === 'cold' ? 'Frozen!' : why === 'clean' ? 'Squeaky clean!' : 'Done!'));
   }
   const press = (on) => {
     if (!st) return;
-    if (on && st.dead) { if (st.go < st.goes && st.wait <= 0) nextGo(); return; }
+    if (on && st.dead) return;
     if (on && !st.held) A.play('bubble');
     st.held = on;
   };
@@ -214,14 +209,15 @@
     sinkG.position.set(wide ? 1.35 : 0.2, 0, wide ? 0.7 : 2.2);
   }
 
-  G.ext.shower = {
-    label: 'Comfy', label2: 'Time', hint: 'Hold the blue tap to cool the shower. Keep it in the green.',
+  G.ext.sauna = {
+    label: 'Rounds', label2: 'Time', hint: 'Hold the red tap to cool the shower. Keep it in the green.',
     view: () => view,
     start() {
       if (!view) build();
-      st = { go: 1, goes: G.mumMode ? 1 : 3, scores: [0], avg: 0, held: false };
+      const need = (G.opts && G.opts.need) || 5;
+      st = { need, len: need * ROUND + 8, rounds: 0, held: false };   // enough time for the job, with 8 seconds' slack
       newGo(); fit(); makeUi(); drawUi();
-      K.time(GO_LEN);
+      K.time(st.len); K.shown(0); K.result(0);
     },
     go() { st.live = true; },
     pointer(type) { if (type === 'down') press(true); else if (type === 'up') press(false); },
@@ -232,22 +228,21 @@
       // the self-closing tap: opens quickly while held, springs shut when let go
       const want = st.held && !st.dead ? 1 : 0;
       st.flow = U.clamp(st.flow + (want ? 7 : -5) * dt, 0, 1);
-      capCold.position.y = 0.41 - st.flow * 0.035; capHot.position.y = 0.41;
+      capHot.position.y = 0.41 - st.flow * 0.035; capCold.position.y = 0.41;   // the hot one: running it at the sink pinches the shower's hot water
       sinkWater.visible = st.flow > 0.05; sinkWater.scale.set(0.6 + st.flow * 0.6, 1, 0.6 + st.flow * 0.6);
       if (playing && st.live && !st.dead) {
         st.t += dt;
         st.temp += (heatAt(st.t) - st.flow * 0.42) * dt;
         if (G.mumMode) st.temp = U.clamp(st.temp, 0.02, 0.98);
         const inZone = Math.abs(st.temp - 0.5) < st.zone;
-        if (inZone) { const before = Math.floor(st.comfy); st.comfy += dt; if (Math.floor(st.comfy) !== before) { K.shown(Math.floor(st.comfy)); tally(); A.play('pop', 0.25); } if (st.t > 1) K.beat('comfy'); }
+        if (inZone) { const before = Math.floor(st.comfy); st.comfy += dt; if (Math.floor(st.comfy) !== before) { tally(); A.play('pop', 0.25); } if (st.t > 1) K.beat('comfy'); }
         if (st.temp > 0.8) { if (!st.saidHot) { st.saidHot = true; K.big(tr('Scorchio!')); } K.beat('hot'); }
         else if (st.temp < 0.62) st.saidHot = false;
         if (st.temp < 0.2) { if (!st.saidCold) { st.saidCold = true; K.big(tr('Brass monkeys!')); } K.beat('cold'); }
         else if (st.temp > 0.38) st.saidCold = false;
-        const left = Math.max(0, GO_LEN - st.t); K.time(Math.ceil(left));
-        if (st.temp >= 1) endGo('hot'); else if (st.temp <= 0) endGo('cold'); else if (left <= 0) endGo('time');
+        const left = Math.max(0, st.len - st.t); K.time(Math.ceil(left));
+        if (st.rounds >= st.need) endGo('clean'); else if (st.temp >= 1) endGo('hot'); else if (st.temp <= 0) endGo('cold'); else if (left <= 0) endGo('time');
       }
-      if (st.dead && st.go < st.goes && st.wait > 0 && playing) { st.wait -= dt; if (st.wait <= 0) { K.hint(tr('Average so far: {0}. Tap for go {1} of {2}.', st.avg, st.go + 1, st.goes)); K.beat('again'); } }
       // Dave: shivers when cold, bobs and fidgets when hot
       const temp = st.temp, hotK = U.clamp((temp - 0.6) / 0.4, 0, 1), coldK = U.clamp((0.4 - temp) / 0.4, 0, 1);
       player.update(dt, clock, 0);
@@ -269,7 +264,7 @@
       });
       drawUi();
     },
-    peek: () => (st ? { temp: st.temp, flow: st.flow, held: st.held, t: st.t, comfy: st.comfy, dead: st.dead, live: st.live, go: st.go, avg: st.avg, heat: st.live ? heatAt(st.t) : 0 } : null),
+    peek: () => (st ? { temp: st.temp, flow: st.flow, held: st.held, t: st.t, comfy: st.comfy, dead: st.dead, live: st.live, rounds: st.rounds, need: st.need, len: st.len, heat: st.live ? heatAt(st.t) : 0 } : null),
     stop() {
       if (ui) { ui.th.remove(); ui.glow.remove(); ui = null; }
       if (scene) scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
@@ -279,10 +274,9 @@
 
   Object.assign(PN.Theme.words, {
     'Dodgy Shower': ['Dodgy Shower', 'Kehno suihku'],
-    'The cold tap is broken. Hold the sink tap to keep the shower comfy. 3 goes, and the average counts.': ['The cold tap is broken. Hold the sink tap to keep the shower comfy. 3 goes, and the average counts.', 'Kylmä hana on rikki. Pidä lavuaarin hanaa pohjassa, niin suihku pysyy mukavana. 3 yritystä, keskiarvo lasketaan.'],
-    'Hold the sink tap to keep the shower comfy. You get one go.': ['Hold the sink tap to keep the shower comfy. You get one go.', 'Pidä lavuaarin hanaa pohjassa, niin suihku pysyy mukavana. Saat yhden yrityksen.'],
-    'comfy seconds on average': ['comfy seconds on average', 'mukavaa sekuntia keskimäärin'],
-    'comfy seconds': ['comfy seconds', 'mukavaa sekuntia'],
+    'The cold tap is broken. Hold the sink\'s hot tap to keep the shower comfy.': ['The cold tap is broken. Hold the sink\'s hot tap to keep the shower comfy.', 'Kylmä hana on rikki. Pidä lavuaarin kuumaa hanaa pohjassa, niin suihku pysyy mukavana.'],
+    'Hold the sink\'s hot tap to keep the shower comfy.': ['Hold the sink\'s hot tap to keep the shower comfy.', 'Pidä lavuaarin kuumaa hanaa pohjassa, niin suihku pysyy mukavana.'],
+    'Rounds': ['Rounds', 'Kierrokset'],
     'Comfy': ['Comfy', 'Mukava'],
     'Scorchio': ['Scorchio', 'Polttaa'],
     'Brass monkeys': ['Brass monkeys', 'Hyytää'],
@@ -290,14 +284,19 @@
     'Brass monkeys!': ['Brass monkeys!', 'Hyytää!'],
     'Scalded!': ['Scalded!', 'Palovamma!'],
     'Frozen!': ['Frozen!', 'Jäätyi!'],
-    'Lovely!': ['Lovely!', 'Ihanaa!'],
+    'Squeaky clean!': ['Squeaky clean!', 'Puhtaaksi kiillotettu!'],
     'Done!': ['Done!', 'Valmis!'],
-    'Hold the blue tap to cool the shower. Keep it in the green.': ['Hold the blue tap to cool the shower. Keep it in the green.', 'Pidä sinistä hanaa pohjassa, niin suihku viilenee. Pidä se vihreällä.'],
+    'Hold the red tap to cool the shower. Keep it in the green.': ['Hold the red tap to cool the shower. Keep it in the green.', 'Pidä punaista hanaa pohjassa, niin suihku viilenee. Pidä se vihreällä.'],
     'The shower\'s cold tap is broken, so the water keeps getting hotter.': ['The shower\'s cold tap is broken, so the water keeps getting hotter.', 'Suihkun kylmä hana on rikki, joten vesi kuumenee koko ajan.'],
-    'Hold the blue tap on the sink to cool it down.': ['Hold the blue tap on the sink to cool it down.', 'Pidä lavuaarin sinistä hanaa pohjassa, niin vesi viilenee.'],
-    'Lovely! Keep the thermometer in the green. Every second in the green is a point.': ['Lovely! Keep the thermometer in the green. Every second in the green is a point.', 'Ihanaa! Pidä lämpömittari vihreällä. Jokainen sekunti vihreällä on piste.'],
+    'Hold the red hot tap on the sink. It pinches the hot water, so the shower cools down.': ['Hold the red hot tap on the sink. It pinches the hot water, so the shower cools down.', 'Pidä lavuaarin punaista kuumaa hanaa pohjassa. Se vie kuuman veden, joten suihku viilenee.'],
+    'Lovely! Keep the thermometer in the green while he scrubs.': ['Lovely! Keep the thermometer in the green while he scrubs.', 'Ihanaa! Pidä lämpömittari vihreällä, kun hän peseytyy.'],
+    'Every 4 comfy seconds is a round of scrubbing. Enough rounds and he is squeaky clean.': ['Every 4 comfy seconds is a round of scrubbing. Enough rounds and he is squeaky clean.', 'Joka 4 mukavaa sekuntia on yksi pesukierros. Kun kierroksia on tarpeeksi, hän on puhdas.'],
     'Scorchio! Hold the tap to cool it down.': ['Scorchio! Hold the tap to cool it down.', 'Polttaa! Pidä hanaa pohjassa, niin vesi viilenee.'],
     'Brass monkeys! Let go and the water warms up again.': ['Brass monkeys! Let go and the water warms up again.', 'Hyytää! Päästä irti, niin vesi lämpenee taas.'],
-    'Ouch! You get three goes, and the average counts.': ['Ouch! You get three goes, and the average counts.', 'Auts! Saat kolme yritystä, ja niiden keskiarvo lasketaan.'],
+    // the bath result card and the mucky note, which say sauna for the seal
+    'The heat got away before a single round. No clean this time.': ['Out before a single round of scrubbing. No clean this time.', 'Ulos ennen yhtäkään pesukierrosta. Ei puhdasta tällä kertaa.'],
+    'Cleaner, but not spotless. Another go will finish the job.': ['Cleaner, but not spotless. Another shower will finish the job.', 'Puhtaampi, mutta ei tahraton. Toinen suihku hoitaa loput.'],
+    'Ahh. Warm, clean and happy.': ['Ahh. Warm, clean and happy.', 'Ahh. Lämmin, puhdas ja onnellinen.'],
+    '{seal} is mucky: −{0}% coins. Time for a sauna.': ['{seal} is mucky: −{0}% coins. Time for a bath.', '{seal} on likainen: −{0} % kolikoista. Kylpyaika.'],
   });
 })(window.PN = window.PN || {});
