@@ -14,6 +14,8 @@
   const TRAY = [['LeftArm', Z, -0.3], ['RightArm', Z, 0.3], ['LeftArm', X, -1.05], ['RightArm', X, -1.05], ['LeftForeArm', X, -0.95], ['RightForeArm', X, -0.95]];
   const CHEER = [['Spine1', X, 0.13], ['Spine2', X, -0.2], ['LeftShoulder', Z, 0.4], ['RightShoulder', Z, -0.43], ['LeftArm', Z, 1.68], ['RightArm', Z, -1.76],
     ['LeftForeArm', X, -0.68], ['RightForeArm', X, -0.57]];
+  // Swimming front crawl, lying flat: arms in close, chin up to see where he's going. The game tips him over; the arms windmill.
+  const SWIM = [['LeftArm', Z, -0.62], ['RightArm', Z, 0.62], ['LeftForeArm', X, -0.12], ['RightForeArm', X, -0.12], ['Neck', X, -0.35], ['Head', X, -0.55]];
   let model = null, loading = null;
   const qa = new T.Quaternion(), qb = new T.Quaternion(), qm = new T.Quaternion(), va = new T.Vector3();
 
@@ -35,7 +37,7 @@
   class DaveActor {
     constructor(opts) {
       opts = opts || {};
-      this.isDave = true; this.stand = !!opts.stand; this.tray = opts.pose === 'tray'; this.stage = 0; this.grow = 1; this.baseScale = 1; this.heading = 0; this.freeY = false; this.worn = {}; this.wornId = {};
+      this.isDave = true; this.stand = !!opts.stand; this.tray = opts.pose === 'tray'; this.swim = opts.pose === 'swim'; this.stage = 0; this.grow = 1; this.baseScale = 1; this.heading = 0; this.freeY = false; this.worn = {}; this.wornId = {};
       this.g = new T.Group(); this.sq = new T.Group(); this.g.add(this.sq);
       this.shadow = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.3, depthWrite: false }));
       this.shadow.rotation.x = -Math.PI / 2; this.shadow.position.y = 0.01; this.shadow.scale.set(1, 1, 1); this.g.add(this.shadow);
@@ -50,7 +52,7 @@
     setStage() {} setAppearance() {} setWear() {} setDirt() {} setMood() {} applyScale() {} halt() {} dispose() {}
     place(x, y, z, h) { this.g.position.set(x, y, z); if (h != null) { this.heading = h; this.g.rotation.y = h; } }
     gesture(name, force) {
-      const dur = { header: 0.42, slip: 1.0, bonk: 1.1, catch: 0.3, happy: 1.3, cheer: 1.3, nod: 0.7, no: 0.9, boop: 0.45, hop: 0.6, sad: 2.0 }[name] || 1;
+      const dur = { stroke: 0.5, header: 0.42, slip: 1.0, bonk: 1.1, catch: 0.3, happy: 1.3, cheer: 1.3, nod: 0.7, no: 0.9, boop: 0.45, hop: 0.6, sad: 2.0 }[name] || 1;
       if (this.gest && !force) return;
       this.gest = { name, t: 0, dur };
     }
@@ -73,7 +75,7 @@
       const m = this.model; if (!m) return;
       for (const k in m.bones) m.bones[k].quaternion.copy(m.restQ[k]);
       this.g.updateMatrixWorld(true); m.getWorldQuaternion(qm);
-      let lean = 0, hop = 0, roll = 0, swing = 0, cheer = 0, nod = 0;
+      let lean = 0, hop = 0, roll = 0, swing = 0, cheer = 0, nod = 0, stroke = 0;
       if (this.gest) {
         const g = this.gest, k = g.t / g.dur, e = Math.sin(Math.min(1, k) * Math.PI);
         if (g.name === 'header') {
@@ -85,7 +87,17 @@
         else if (g.name === 'happy' || g.name === 'cheer') cheer = e;
         else if (g.name === 'nod') nod = e;
         else if (g.name === 'hop' || g.name === 'boop') hop = e * 0.08;
+        else if (g.name === 'stroke') stroke = e;
         g.t += dt; if (g.t >= g.dur) this.gest = null;
+      }
+      if (this.swim) {
+        this.pose(SWIM, 1);
+        const kick = Math.sin(t * (9 + stroke * 6)) * (0.22 + stroke * 0.15);
+        this.turn('LeftUpLeg', X, kick); this.turn('RightUpLeg', X, -kick); this.turn('LeftLeg', X, 0.25 + kick * 0.6); this.turn('RightLeg', X, 0.25 - kick * 0.6);
+        this.crawl = (this.crawl || 0) + dt * (3.2 + stroke * 9);
+        this.turn('LeftArm', X, this.crawl % (Math.PI * 2)); this.turn('RightArm', X, (this.crawl + Math.PI) % (Math.PI * 2));
+        if (roll) this.turn('Spine1', Z, roll);
+        this.sq.position.y = 0; return;
       }
       this.pose(this.stand ? (this.tray ? TRAY : STAND) : SIT, 1);
       const br = Math.sin(t * 1.7) * 0.02; this.turn('Spine2', X, br);
