@@ -89,68 +89,89 @@
   /* A strip laid down his front from y0 to y1, as short boxes that follow the curve. */
   const strip = (w, y0, y1, m, n) => { const g = group(); for (let i = 0; i < n; i++) { const a = y0 + (y1 - y0) * i / n, b = y0 + (y1 - y0) * (i + 1) / n, za = chestZ(a), zb = chestZ(b), len = Math.hypot(a - b, za - zb);
     const o = box(w, len * 1.25 + 0.01, 0.03, m, 0, (a + b) / 2, (za + zb) / 2); o.rotation.x = -Math.atan2(zb - za, a - b); g.add(o); } return g; };
-  const EYE = 0.365, FACE = 0.28, NOSE = [0, 0.22, 0.34];
+  /* A loop round his neck: sides at half width w, hanging dip below y at the front (on his chest), behind at the back. */
+  const collar = (dip, w, y, n, half) => { const pts = [], N = n || 28; for (let i = 0; i <= (half ? N / 2 : N - 1); i++) { const a = (half ? -Math.PI / 2 : 0) + i / N * TAU;
+      const sn = Math.sin(a), cs = Math.cos(a), f = Math.max(0, cs), yy = (y || 0) - f * f * dip;
+      pts.push(new T.Vector3(Math.sign(sn) * Math.pow(Math.abs(sn), 0.7) * w, yy, cs >= 0 ? Math.pow(cs, 0.7) * chestZ(yy) : -Math.pow(-cs, 0.7) * 0.24)); }
+    return half ? pts.reverse().map((v) => (v.z = -Math.abs(v.z), v)) : pts; };
+  const tube = (pts, r, m, closed) => mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts, closed !== false && pts.length > 3), pts.length * 4, r, 10, closed !== false && pts.length > 3), m);
+  const beads = (pts, r, ms) => group(...pts.map((v, i) => sphere(r, ms[i % ms.length], v.x, v.y, v.z)));
+  /* Dave's head, measured on the model in the head anchor (28 Nov): the top of his bald head is at y 0.59, a hat band sits
+     at y 0.45 where the skull is 0.21 wide each side and runs from z -0.2 to 0.25; eyes at y 0.385 with the face at z 0.265,
+     nose tip at y 0.30 z 0.42, ears at y 0.27 x 0.345, top lip at y 0.21 z 0.34. */
+  const TOP = 0.59, BAND = 0.45, LID = 0.505, CZ = 0.03, EYE = 0.385, FACE = 0.275, NOSE = [0, 0.3, 0.42], EAR = [0.345, 0.27];
+  /* A band round the skull at height y (an ellipse slightly longer front to back than side to side). */
+  const ring = (y, r, t, m, rz) => { const o = torus(r, t, m, 0, y, CZ); o.rotation.x = Math.PI / 2; o.scale.set(1, (rz || 1.12), 1); return o; };
+  const dome = (y, r, m, sy) => { const o = mesh(new T.SphereGeometry(r, 24, 12, 0, TAU, 0, Math.PI / 2), m, 0, y, CZ); o.scale.set(1, sy || 0.8, 1.12); return o; };
   const LOOKS = {
-    beanie: (c) => group(tilt(sphere(0.315, mat(c), 0, 0.51, 0.02, 1, 0.8, 1)), tilt(torus(0.3, 0.05, mat(c), 0, 0.51, 0.02), Math.PI / 2 - 0.12), sphere(0.09, mat(0xf6f4ec, { roughness: 1 }), 0, 0.79, 0.02)),
-    cap: (c) => group(tilt(sphere(0.33, mat(c), 0, 0.5, 0.0, 1, 0.55, 1.08), -0.15), tilt(box(0.42, 0.03, 0.2, mat(c), 0, 0.52, 0.3), 0.2)),
-    bowler: (c) => group(sphere(0.27, mat(c), 0, 0.6, 0.02, 1, 0.85, 1), cyl(0.4, 0.4, 0.025, mat(c), 0, 0.56, 0.02), cyl(0.272, 0.272, 0.05, mat(0x5a2a2a), 0, 0.6, 0.02)),
-    bucket: (c) => group(cyl(0.25, 0.31, 0.2, mat(c), 0, 0.66, 0.02), tilt(cyl(0.45, 0.33, 0.06, mat(c), 0, 0.55, 0.02), -0.08)),
-    top: (c) => group(cyl(0.22, 0.22, 0.46, mat(c), 0, 0.88, 0.02), cyl(0.38, 0.38, 0.025, mat(c), 0, 0.66, 0.02), cyl(0.225, 0.225, 0.06, mat(0x8a2a2a), 0, 0.7, 0.02)),
-    tall: (c) => group(sphere(0.33, mat(c, { roughness: 1 }), 0, 0.85, 0.0, 1, 1.5, 1), box(0.03, 0.03, 0.4, mat(0xe8b830), 0, 0.42, 0.18)),
-    cone: (c, h) => group(tilt(cone(0.2, h, mat(c), 0, 0.62 + h / 2, 0.02), -0.12, 0, 0.15), sphere(0.05, mat(0xffffff), -0.07 * h, 0.62 + h - 0.02, 0.02 - 0.05 * h)),
+    beanie: (c) => group(dome(LID - 0.02, 0.245, mat(c, { roughness: 1 }), 0.86), ring(LID - 0.02, 0.232, 0.04, mat(c, { roughness: 1 })), sphere(0.075, mat(0xf6f4ec, { roughness: 1 }), 0, LID + 0.23, CZ - 0.02)),
+    cap: (c) => group(tilt(sphere(0.25, mat(c, { roughness: 1 }), 0, BAND + 0.02, CZ - 0.01, 1.04, 0.55, 1.18), -0.12), tilt(sphere(0.16, mat(c, { roughness: 1 }), 0, BAND + 0.0, 0.27, 1.05, 0.12, 0.62), 0.22)),
+    bowler: (c) => group(dome(BAND + 0.02, 0.225, mat(c), 0.9), ring(BAND - 0.005, 0.24, 0.022, mat(0x5a2a2a)), tilt(cyl(0.34, 0.34, 0.02, mat(c), 0, BAND - 0.02, CZ), 0.05)),
+    bucket: (c) => group(cyl(0.19, 0.235, 0.17, mat(c, { roughness: 1 }), 0, BAND + 0.1, CZ), tilt(cyl(0.36, 0.25, 0.05, mat(c, { roughness: 1 }), 0, BAND - 0.0, CZ), 0.06)),
+    top: (c) => group(cyl(0.19, 0.18, 0.42, mat(c), 0, TOP + 0.17, CZ), cyl(0.32, 0.32, 0.02, mat(c), 0, TOP - 0.04, CZ), cyl(0.192, 0.192, 0.06, mat(0x8a2a2a), 0, TOP + 0.0, CZ)),
+    tall: (c) => group(sphere(0.27, mat(c, { roughness: 1 }), 0, TOP + 0.18, CZ - 0.01, 1, 1.55, 1.05), box(0.025, 0.025, 0.36, mat(0xe8b830), 0, EYE - 0.08, 0.3)),
+    cone: (c, h) => group(tilt(cone(0.17, h, mat(c), 0, TOP - 0.06 + h / 2, CZ), -0.1, 0, 0.12), sphere(0.045, mat(0xffffff), -0.12 * h, TOP - 0.06 + h - 0.01, CZ - 0.05 * h)),
     crown: (c, paper) => {
       const m = mat(c, paper ? { roughness: 1 } : { metalness: 0.7, roughness: 0.3 });
-      const g = group(cyl(0.27, 0.27, 0.12, new T.MeshStandardMaterial({ color: c, roughness: paper ? 1 : 0.3, metalness: paper ? 0 : 0.7, side: T.DoubleSide }), 0, 0.64, 0.02));
-      for (let i = 0; i < 7; i++) { const a = i / 7 * TAU; g.add(cone(0.05, 0.12, m, Math.sin(a) * 0.25, 0.75, 0.02 + Math.cos(a) * 0.25)); }
-      if (!paper) g.add(sphere(0.04, mat(0xc82838, { metalness: 0.3, roughness: 0.2 }), 0, 0.66, 0.29));
+      const g = group(cyl(0.225, 0.225, 0.11, new T.MeshStandardMaterial({ color: c, roughness: paper ? 1 : 0.3, metalness: paper ? 0 : 0.7, side: T.DoubleSide }), 0, BAND + 0.09, CZ));
+      for (let i = 0; i < 7; i++) { const a = i / 7 * TAU; g.add(cone(0.045, 0.1, m, Math.sin(a) * 0.215, BAND + 0.19, CZ + Math.cos(a) * 0.215)); }
+      if (!paper) g.add(sphere(0.035, mat(0xc82838, { metalness: 0.3, roughness: 0.2 }), 0, BAND + 0.09, CZ + 0.235));
       return g;
     },
-    hanky: (c) => { const g = group(sphere(0.32, mat(c, { roughness: 1 }), 0, 0.5, 0.02, 1.02, 0.65, 1.02)); [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(([a, b]) => g.add(sphere(0.045, mat(c, { roughness: 1 }), a * 0.25, 0.52, 0.02 + b * 0.25))); return g; },
-    chef: (c) => group(cyl(0.27, 0.27, 0.16, mat(c, { roughness: 1 }), 0, 0.6, 0.02), sphere(0.32, mat(c, { roughness: 1 }), 0, 0.8, 0.02, 1, 0.6, 1)),
-    hard: (c) => group(sphere(0.33, mat(c, { roughness: 0.4 }), 0, 0.5, 0.02, 1, 0.75, 1.05), tilt(cyl(0.42, 0.42, 0.03, mat(c, { roughness: 0.4 }), 0, 0.52, 0.08), 0.1), box(0.06, 0.04, 0.6, mat(c, { roughness: 0.4 }), 0, 0.75, 0.02)),
-    muffs: (c) => group(tilt(torus(0.33, 0.025, mat(0xd0d0d8, { metalness: 0.5 }), 0, 0.38, 0.0, Math.PI), 0, Math.PI / 2, 0), sphere(0.1, mat(c, { roughness: 1 }), 0.31, 0.3, 0), sphere(0.1, mat(c, { roughness: 1 }), -0.31, 0.3, 0)),
-    phones: (c) => group(tilt(torus(0.33, 0.03, mat(c), 0, 0.38, 0.0, Math.PI), 0, Math.PI / 2, 0), tilt(cyl(0.1, 0.1, 0.06, mat(c), 0.31, 0.3, 0), 0, 0, Math.PI / 2), tilt(cyl(0.1, 0.1, 0.06, mat(c), -0.31, 0.3, 0), 0, 0, Math.PI / 2)),
-    flower: (c) => { const g = group(sphere(0.04, mat(0xf2c418), 0.22, 0.58, 0.12)); for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; g.add(sphere(0.035, mat(c), 0.22 + Math.cos(a) * 0.06, 0.58 + Math.sin(a) * 0.06, 0.12, 1, 1, 0.5)); } return g; },
-    bow: (c) => group(tilt(cone(0.07, 0.14, mat(c), -0.07, 0.72, 0.02), 0, 0, Math.PI / 2), tilt(cone(0.07, 0.14, mat(c), 0.07, 0.72, 0.02), 0, 0, -Math.PI / 2), sphere(0.035, mat(c), 0, 0.72, 0.02)),
-    catears: (c) => group(tilt(cone(0.09, 0.18, mat(c), -0.19, 0.64, 0.0), 0, 0, 0.45), tilt(cone(0.09, 0.18, mat(c), 0.19, 0.64, 0.0), 0, 0, -0.45)),
-    bunnyears: (c) => group(tilt(sphere(0.07, mat(c), -0.1, 0.82, 0.0, 0.8, 3, 0.5), 0, 0, 0.15), tilt(sphere(0.07, mat(c), 0.1, 0.82, 0.0, 0.8, 3, 0.5), 0, 0, -0.15)),
-    wreath: (c) => { const g = group(); for (let i = 0; i < 14; i++) { const a = i / 14 * TAU; g.add(sphere(0.045, mat(i % 2 ? c : 0xf2e060), Math.sin(a) * 0.29, 0.56, 0.02 + Math.cos(a) * 0.29)); } return g; },
-    antlers: (c) => { const m = mat(c), g = group(); [-1, 1].forEach((s) => { g.add(tilt(cyl(0.025, 0.035, 0.32, m, s * 0.2, 0.78, 0), 0, 0, -s * 0.5)); g.add(tilt(cyl(0.02, 0.025, 0.14, m, s * 0.3, 0.88, 0), 0, 0, s * 0.4)); g.add(tilt(cyl(0.02, 0.025, 0.12, m, s * 0.22, 0.86, 0.04), 0.5, 0, -s * 0.1)); }); return g; },
-    cosy: (c) => group(sphere(0.33, mat(c, { roughness: 1 }), 0, 0.6, 0.02, 1, 0.8, 1), tilt(torus(0.31, 0.04, mat(0xf2e060, { roughness: 1 }), 0, 0.56, 0.02), Math.PI / 2 - 0.12), sphere(0.08, mat(0xf2e060, { roughness: 1 }), 0, 0.88, 0.02)),
-    halo: (c) => group(tilt(torus(0.22, 0.025, new T.MeshBasicMaterial({ color: c }), 0, 0.88, 0.0), Math.PI / 2 - 0.2)),
-    nose: (c) => group(sphere(0.065, mat(c, { roughness: 0.3 }), NOSE[0], NOSE[1], NOSE[2] + 0.02)),
-    tache: (c) => group(tilt(sphere(0.07, mat(c, { roughness: 1 }), -0.075, 0.15, 0.32, 1.3, 0.45, 0.6), 0, 0, -0.25), tilt(sphere(0.07, mat(c, { roughness: 1 }), 0.075, 0.15, 0.32, 1.3, 0.45, 0.6), 0, 0, 0.25)),
-    patch: (c) => group(tilt(cyl(0.065, 0.065, 0.02, mat(c), -0.1, EYE, FACE + 0.02), Math.PI / 2), tilt(torus(0.32, 0.01, mat(c), 0, EYE + 0.05, 0.0), Math.PI / 2 - 0.15)),
-    glasses: (c, lens) => { const m = mat(c, { roughness: 0.4 }), g = group(torus(0.07, 0.012, m, -0.1, EYE, FACE + 0.03), torus(0.07, 0.012, m, 0.1, EYE, FACE + 0.03), box(0.06, 0.012, 0.012, m, 0, EYE + 0.01, FACE + 0.03), box(0.012, 0.012, 0.28, m, -0.17, EYE, FACE - 0.11), box(0.012, 0.012, 0.28, m, 0.17, EYE, FACE - 0.11));
-      if (lens) [-0.1, 0.1].forEach((x) => g.add(tilt(cyl(0.068, 0.068, 0.006, mat(lens, { roughness: 0.15, metalness: 0.3 }), x, EYE, FACE + 0.03), Math.PI / 2))); return g; },
+    hanky: (c) => { const g = group(dome(LID - 0.01, 0.245, mat(c, { roughness: 1 }), 0.62)); [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(([a, b]) => g.add(sphere(0.04, mat(c, { roughness: 1 }), a * 0.19, LID - 0.02, CZ + b * 0.2))); return g; },
+    chef: (c) => group(cyl(0.225, 0.225, 0.14, mat(c, { roughness: 1 }), 0, BAND + 0.06, CZ), sphere(0.27, mat(c, { roughness: 1 }), 0, BAND + 0.24, CZ, 1, 0.55, 1.05)),
+    hard: (c) => group(dome(LID - 0.02, 0.26, mat(c, { roughness: 0.4 }), 0.82), tilt(cyl(0.31, 0.31, 0.025, mat(c, { roughness: 0.4 }), 0, LID - 0.02, CZ + 0.05), 0.08), box(0.05, 0.035, 0.46, mat(c, { roughness: 0.4 }), 0, LID + 0.2, CZ)),
+    muffs: (c) => group(torus(0.35, 0.022, mat(0xd0d0d8, { metalness: 0.5 }), 0, EAR[1], 0.02, Math.PI), sphere(0.085, mat(c, { roughness: 1 }), EAR[0] + 0.02, EAR[1], 0.02), sphere(0.085, mat(c, { roughness: 1 }), -EAR[0] - 0.02, EAR[1], 0.02)),
+    phones: (c) => group(torus(0.35, 0.028, mat(c), 0, EAR[1], 0.02, Math.PI), tilt(cyl(0.085, 0.085, 0.06, mat(c), EAR[0] + 0.02, EAR[1], 0.02), 0, 0, Math.PI / 2), tilt(cyl(0.085, 0.085, 0.06, mat(c), -EAR[0] - 0.02, EAR[1], 0.02), 0, 0, Math.PI / 2)),
+    flower: (c) => { const g = group(sphere(0.032, mat(0xf2c418), 0, 0, 0)); for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; g.add(sphere(0.03, mat(c), Math.cos(a) * 0.05, Math.sin(a) * 0.05, 0, 1, 1, 0.5)); } g.position.set(0.2, BAND + 0.02, 0.1); g.rotation.y = 0.9; return group(g); },
+    bow: (c) => group(tilt(cone(0.06, 0.12, mat(c), -0.06, TOP + 0.02, CZ), 0, 0, Math.PI / 2), tilt(cone(0.06, 0.12, mat(c), 0.06, TOP + 0.02, CZ), 0, 0, -Math.PI / 2), sphere(0.03, mat(c), 0, TOP + 0.02, CZ)),
+    catears: (c) => group(tilt(cone(0.075, 0.15, mat(c), -0.13, TOP + 0.02, CZ), 0, 0, 0.35), tilt(cone(0.075, 0.15, mat(c), 0.13, TOP + 0.02, CZ), 0, 0, -0.35)),
+    bunnyears: (c) => group(tilt(sphere(0.06, mat(c), -0.08, TOP + 0.17, CZ, 0.8, 3, 0.5), 0, 0, 0.12), tilt(sphere(0.06, mat(c), 0.08, TOP + 0.17, CZ, 0.8, 3, 0.5), 0, 0, -0.12)),
+    wreath: (c) => { const g = group(); for (let i = 0; i < 14; i++) { const a = i / 14 * TAU; g.add(sphere(0.04, mat(i % 2 ? c : 0xf2e060), Math.sin(a) * 0.225, BAND, CZ + Math.cos(a) * 0.25)); } return g; },
+    antlers: (c) => { const m = mat(c), g = group(); [-1, 1].forEach((s) => { g.add(tilt(cyl(0.02, 0.03, 0.26, m, s * 0.17, TOP + 0.08, CZ), 0, 0, -s * 0.5)); g.add(tilt(cyl(0.017, 0.02, 0.12, m, s * 0.26, TOP + 0.17, CZ), 0, 0, s * 0.4)); g.add(tilt(cyl(0.017, 0.02, 0.1, m, s * 0.19, TOP + 0.15, CZ + 0.04), 0.5, 0, -s * 0.1)); }); return g; },
+    cosy: (c) => group(dome(LID - 0.02, 0.26, mat(c, { roughness: 1 }), 0.85), ring(LID - 0.03, 0.245, 0.035, mat(0xf2e060, { roughness: 1 })), sphere(0.07, mat(0xf2e060, { roughness: 1 }), 0, LID + 0.24, CZ)),
+    halo: (c) => group(tilt(torus(0.2, 0.022, new T.MeshBasicMaterial({ color: c }), 0, TOP + 0.14, CZ), Math.PI / 2 - 0.2)),
+    nose: (c) => group(sphere(0.06, mat(c, { roughness: 0.3 }), NOSE[0], NOSE[1], NOSE[2] + 0.015)),
+    tache: (c) => group(tilt(sphere(0.065, mat(c, { roughness: 1 }), -0.07, 0.22, 0.355, 1.3, 0.42, 0.6), 0, 0, -0.25), tilt(sphere(0.065, mat(c, { roughness: 1 }), 0.07, 0.22, 0.355, 1.3, 0.42, 0.6), 0, 0, 0.25)),
+    patch: (c) => group(tilt(cyl(0.06, 0.06, 0.02, mat(c), -0.1, EYE, FACE + 0.015), Math.PI / 2), tilt(ring(EYE + 0.04, 0.265, 0.009, mat(c)), Math.PI / 2 - 0.12)),
+    glasses: (c, lens) => {
+      const m = mat(c, { roughness: 0.4 }), g = group(torus(0.062, 0.011, m, -0.1, EYE, FACE + 0.02), torus(0.062, 0.011, m, 0.1, EYE, FACE + 0.02), box(0.075, 0.011, 0.011, m, 0, EYE + 0.012, FACE + 0.03));
+      [-1, 1].forEach((s) => { const a = new T.Vector3(s * 0.16, EYE, FACE), b = new T.Vector3(s * (EAR[0] - 0.02), EAR[1] + 0.06, 0.0), d = b.clone().sub(a); const arm = box(0.011, 0.011, d.length(), m, (a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2); arm.lookAt(arm.position.clone().add(d)); g.add(arm); });
+      if (lens) [-0.1, 0.1].forEach((x) => g.add(tilt(cyl(0.06, 0.06, 0.006, mat(lens, { roughness: 0.15, metalness: 0.3 }), x, EYE, FACE + 0.02), Math.PI / 2)));
+      return g;
+    },
     shades: (c) => LOOKS.glasses(c, 0x15151c),
-    joke: (c) => { const g = LOOKS.glasses(c); g.add(sphere(0.07, mat(0xf0a888), NOSE[0], NOSE[1], NOSE[2] + 0.03, 1, 1.2, 1), tilt(sphere(0.07, mat(0x2a1a14, { roughness: 1 }), 0, 0.15, 0.33, 1.8, 0.5, 0.6)), box(0.12, 0.03, 0.03, mat(0x2a1a14), -0.1, EYE + 0.09, FACE + 0.03), box(0.12, 0.03, 0.03, mat(0x2a1a14), 0.1, EYE + 0.09, FACE + 0.03)); return g; },
-    hearts: (c) => { const m = mat(c, { roughness: 0.3 }), g = group(box(0.06, 0.012, 0.012, m, 0, EYE + 0.01, FACE + 0.03));
-      [-0.1, 0.1].forEach((x) => { g.add(sphere(0.045, m, x - 0.03, EYE + 0.02, FACE + 0.03, 1, 1, 0.3), sphere(0.045, m, x + 0.03, EYE + 0.02, FACE + 0.03, 1, 1, 0.3), tilt(box(0.065, 0.065, 0.02, m, x, EYE - 0.02, FACE + 0.03), 0, 0, Math.PI / 4)); }); return g; },
-    monocle: (c) => group(torus(0.07, 0.012, mat(c, { metalness: 0.7, roughness: 0.3 }), 0.1, EYE, FACE + 0.03), box(0.006, 0.3, 0.006, mat(c, { metalness: 0.7 }), 0.16, EYE - 0.17, FACE + 0.02)),
-    goggles: (c) => group(tilt(torus(0.31, 0.02, mat(0x2a2c34), 0, EYE, 0.0), Math.PI / 2), tilt(cyl(0.075, 0.075, 0.05, mat(c, { roughness: 0.2, metalness: 0.2 }), -0.1, EYE, FACE + 0.02), Math.PI / 2), tilt(cyl(0.075, 0.075, 0.05, mat(c, { roughness: 0.2, metalness: 0.2 }), 0.1, EYE, FACE + 0.02), Math.PI / 2)),
-    /* neck anchor: 0 is the bottom of his neck, his chest front at about z 0.3 lower down */
-    scarf: (c, c2) => { const g = group(tilt(torus(0.25, 0.06, mat(c, { roughness: 1 }), 0, -0.01, 0.05), Math.PI / 2 - 0.3));
-      for (let i = 0; i < 4; i++) { const t = strip(0.12, -0.03 - i * 0.07, -0.1 - i * 0.07, mat(i % 2 ? c2 : c, { roughness: 1 }), 2); t.position.x = 0.12; g.add(t); } return g; },
-    kerchief: (c) => group(tilt(torus(0.22, 0.035, mat(c, { roughness: 1 }), 0, 0.02, 0.04), Math.PI / 2 - 0.25), tilt(cone(0.13, 0.2, mat(c, { roughness: 1 }), 0, -0.08, chestZ(-0.08), 3), Math.PI + 0.6, 0, 0)),
-    bowtie: (c) => group(tilt(cone(0.06, 0.12, mat(c), -0.06, 0.02, 0.21), 0, 0, Math.PI / 2), tilt(cone(0.06, 0.12, mat(c), 0.06, 0.02, 0.21), 0, 0, -Math.PI / 2), sphere(0.03, mat(c), 0, 0.02, 0.22)),
-    tie: (c) => { const g = group(strip(0.14, -0.02, -0.38, mat(c), 6), box(0.07, 0.06, 0.04, mat(c), 0, 0.0, chestZ(0) - 0.02)); g.add(strip(0.07, -0.38, -0.44, mat(c), 1)); return g; },
-    chain: (c) => group(tilt(torus(0.22, 0.02, mat(c, { metalness: 0.9, roughness: 0.25 }), 0, -0.06, 0.1), Math.PI / 2 - 0.55)),
-    medal: (c) => { const g = group(tilt(torus(0.2, 0.012, mat(0xc82838), 0, -0.04, 0.12), Math.PI / 2 - 0.6)); const d = cyl(0.07, 0.07, 0.02, mat(c, { metalness: 0.9, roughness: 0.25 }), 0, -0.17, chestZ(-0.17) + 0.01); d.rotation.x = Math.PI / 2 - 1.0; g.add(d); return g; },
-    bell: (c) => group(tilt(torus(0.22, 0.015, mat(0xc82838), 0, 0.0, 0.06), Math.PI / 2 - 0.3), sphere(0.06, mat(c, { metalness: 0.8, roughness: 0.3 }), 0, -0.07, chestZ(-0.07) + 0.03)),
-    pearls: (c) => { const g = group(); for (let i = 0; i < 22; i++) { const a = i / 22 * TAU; g.add(sphere(0.022, mat(c, { roughness: 0.2 }), Math.sin(a) * 0.22, -0.04 - Math.max(0, Math.cos(a)) * 0.08, 0.08 + Math.cos(a) * 0.2)); } return g; },
-    garland: (c) => { const cols = [c, 0xf2c418, 0xf6f4ec, 0x9a6ad8], g = group(); for (let i = 0; i < 18; i++) { const a = i / 18 * TAU; g.add(sphere(0.045, mat(cols[i % 4]), Math.sin(a) * 0.25, -0.02 - Math.max(0, Math.cos(a)) * 0.1, 0.08 + Math.cos(a) * 0.22)); } return g; },
-    /* back anchor (Spine2): 0 is mid chest, his back at about z -0.3 */
-    cape: (c) => group(tilt(box(0.62, 0.8, 0.02, mat(c, { roughness: 1 }), 0, -0.25, -0.36), -0.12)),
+    joke: (c) => { const g = LOOKS.glasses(c); g.add(sphere(0.07, mat(0xf0a888), NOSE[0], NOSE[1], NOSE[2] + 0.025, 1, 1.2, 1), tilt(sphere(0.065, mat(0x2a1a14, { roughness: 1 }), 0, 0.22, 0.355, 1.8, 0.45, 0.6)), box(0.11, 0.028, 0.03, mat(0x2a1a14), -0.1, EYE + 0.085, FACE + 0.02), box(0.11, 0.028, 0.03, mat(0x2a1a14), 0.1, EYE + 0.085, FACE + 0.02)); return g; },
+    hearts: (c) => { const m = mat(c, { roughness: 0.3 }), g = group(box(0.06, 0.011, 0.011, m, 0, EYE + 0.012, FACE + 0.03));
+      [-0.1, 0.1].forEach((x) => { g.add(sphere(0.042, m, x - 0.028, EYE + 0.02, FACE + 0.025, 1, 1, 0.3), sphere(0.042, m, x + 0.028, EYE + 0.02, FACE + 0.025, 1, 1, 0.3), tilt(box(0.06, 0.06, 0.02, m, x, EYE - 0.018, FACE + 0.025), 0, 0, Math.PI / 4)); }); return g; },
+    monocle: (c) => group(torus(0.062, 0.011, mat(c, { metalness: 0.7, roughness: 0.3 }), 0.1, EYE, FACE + 0.02), box(0.005, 0.28, 0.005, mat(c, { metalness: 0.7 }), 0.155, EYE - 0.16, FACE + 0.02)),
+    goggles: (c) => group(ring(EYE, 0.25, 0.018, mat(0x2a2c34)), tilt(cyl(0.068, 0.068, 0.05, mat(c, { roughness: 0.2, metalness: 0.2 }), -0.1, EYE, FACE + 0.01), Math.PI / 2), tilt(cyl(0.068, 0.068, 0.05, mat(c, { roughness: 0.2, metalness: 0.2 }), 0.1, EYE, FACE + 0.01), Math.PI / 2)),
+    /* neck anchor: 0 is the bottom of his neck, which is thick: 0.33 each side and 0.21 to the front; his chest front follows CHEST.
+       His chin hangs down over y 0 to -0.05 at the front, so anything worn round the neck dips below that to be seen. */
+    scarf: (c, c2) => { const m = mat(c, { roughness: 1 }), g = group(tube(collar(0.07, 0.35, 0.02), 0.06, m));
+      for (let i = 0; i < 4; i++) { const t = strip(0.12, -0.1 - i * 0.07, -0.17 - i * 0.07, mat(i % 2 ? c2 : c, { roughness: 1 }), 2); t.position.x = 0.14; g.add(t); } return g; },
+    kerchief: (c) => { const m = mat(c, { roughness: 1 }); return group(tube(collar(0.07, 0.36, 0.01), 0.028, m), tilt(cone(0.13, 0.2, m, 0, -0.15, chestZ(-0.15) - 0.02), Math.PI - 0.5, 0, 0)); },
+    bowtie: (c) => { const y = -0.08, z = chestZ(y); return group(tilt(cone(0.055, 0.11, mat(c), -0.055, y, z - 0.01), 0, 0, Math.PI / 2), tilt(cone(0.055, 0.11, mat(c), 0.055, y, z - 0.01), 0, 0, -Math.PI / 2), sphere(0.028, mat(c), 0, y, z)); },
+    tie: (c) => { const g = group(strip(0.14, -0.1, -0.4, mat(c), 6), box(0.075, 0.06, 0.04, mat(c), 0, -0.08, chestZ(-0.08) - 0.01)); g.add(strip(0.07, -0.4, -0.46, mat(c), 1)); return g; },
+    chain: (c) => beads(collar(0.2, 0.37, 0.02, 30), 0.024, [mat(c, { metalness: 0.9, roughness: 0.25 })]),
+    medal: (c) => { const g = group(tube(collar(0.17, 0.36, 0.01), 0.016, mat(0xc82838))); const d = cyl(0.07, 0.07, 0.02, mat(c, { metalness: 0.9, roughness: 0.25 }), 0, -0.25, chestZ(-0.25) + 0.01); d.rotation.x = Math.PI / 2 - 0.9; g.add(d); return g; },
+    bell: (c) => group(tube(collar(0.08, 0.36, 0.01), 0.02, mat(0xc82838)), sphere(0.06, mat(c, { metalness: 0.8, roughness: 0.3 }), 0, -0.13, chestZ(-0.13) + 0.03)),
+    pearls: (c) => beads(collar(0.15, 0.36, 0.01, 30), 0.026, [mat(c, { roughness: 0.2 })]),
+    garland: (c) => beads(collar(0.12, 0.38, 0.02, 20), 0.05, [c, 0xf2c418, 0xf6f4ec, 0x9a6ad8].map((k) => mat(k))),
+    /* back anchor (Spine2): 0 is mid chest, his back at about z -0.3. Sat in his chair Dave shows his front, so back items
+       either peek round him or tie on at the front. Looks marked "on" hang off another anchor (head or neck). */
+    cape: (c) => { const m = mat(c, { roughness: 1 }), g = group(box(0.7, 0.85, 0.02, m, 0, -0.42, -0.4), tube(collar(0, 0.4, 0.06, 24, true), 0.05, m, false));
+      [-1, 1].forEach((s) => g.add(tube([new T.Vector3(s * 0.33, 0.02, 0.05), new T.Vector3(s * 0.16, -0.06, chestZ(-0.06)), new T.Vector3(0, -0.1, chestZ(-0.1))], 0.025, m, false)));
+      g.add(sphere(0.045, m, 0, -0.1, chestZ(-0.1) + 0.01)); g.userData.on = 'neck'; return g; },
     wings: (c) => group(tilt(sphere(0.28, mat(c, { roughness: 0.6, transparent: true, opacity: 0.92 }), -0.4, 0.15, -0.38, 1.3, 1, 0.12), 0, 0.3, 0.4), tilt(sphere(0.28, mat(c, { roughness: 0.6, transparent: true, opacity: 0.92 }), 0.4, 0.15, -0.38, 1.3, 1, 0.12), 0, -0.3, -0.4)),
     balloon: (c) => group(box(0.006, 0.7, 0.006, mat(0xffffff), 0.42, 0.45, -0.2), sphere(0.17, mat(c, { roughness: 0.25 }), 0.42, 0.9, -0.2, 1, 1.15, 1)),
     duck: (c) => group(sphere(0.08, mat(c, { roughness: 0.4 }), 0.33, 0.22, -0.02, 1.3, 0.9, 1), sphere(0.055, mat(c, { roughness: 0.4 }), 0.36, 0.31, 0.03), tilt(cone(0.025, 0.06, mat(0xf27a1a), 0.36, 0.3, 0.1), Math.PI / 2)),
-    bag: (c) => group(box(0.26, 0.3, 0.12, mat(c, { roughness: 1 }), 0.56, -0.28, -0.05), tilt(torus(0.08, 0.01, mat(c), 0.56, -0.1, -0.05, Math.PI), 0, 0, 0)),
-    spikes: (c) => { const g = group(); for (let i = 0; i < 5; i++) g.add(tilt(cone(0.06, 0.16, mat(c), 0, 0.3 - i * 0.18, -0.38), -Math.PI / 2)); return g; },
-    fin: (c) => group(tilt(cone(0.16, 0.36, mat(c), 0, 0.05, -0.48, 3), -Math.PI / 2 + 0.3)),
+    bag: (c) => { const m = mat(c, { roughness: 1 }); return group(box(0.3, 0.32, 0.14, m, 0.6, -0.3, 0.45), tilt(torus(0.09, 0.012, m, 0.6, -0.14, 0.45, Math.PI), 0, 0, 0)); },
+    spikes: (c) => { const g = group(), m = mat(c, { roughness: 0.6 }); for (let i = 0; i < 6; i++) { const a = -0.3 + i * 0.42, r = 0.36;
+      const o = cone(0.075 - i * 0.005, 0.24, m, 0, 0.32 + Math.cos(a) * r, CZ - 0.05 - Math.sin(a) * r); o.rotation.x = -a; g.add(o); } g.userData.on = 'head'; return g; },
+    fin: (c) => { const o = cone(0.22, 0.5, mat(c, { roughness: 0.5 }), 0, TOP + 0.18, CZ - 0.1); o.scale.set(0.3, 1, 1.1); o.rotation.x = -0.35; const g = group(o); g.userData.on = 'head'; return g; },
   };
-  /* The traffic cone is easier to read as its own little builder. */
-  LOOKS.trafficcone = (c) => { const g = group(cone(0.22, 0.58, mat(c), 0, 0.29, 0), cyl(0.155, 0.175, 0.08, mat(0xffffff), 0, 0.26, 0), box(0.46, 0.04, 0.46, mat(c), 0, 0.0, 0)); g.position.set(0.04, 0.56, 0.0); g.rotation.z = -0.25; return group(g); };
+  LOOKS.trafficcone = (c) => { const g = group(cone(0.19, 0.5, mat(c), 0, 0.25, 0), cyl(0.13, 0.15, 0.07, mat(0xffffff), 0, 0.22, 0), box(0.4, 0.035, 0.4, mat(c), 0, 0.0, 0)); g.position.set(0.03, BAND + 0.04, CZ); g.rotation.z = -0.22; return group(g); };
 
   const ANCHOR = { head: 'Head', face: 'Head', neck: 'Neck', back: 'Spine2' };
   const G = () => PN.Geezer3D;
@@ -174,12 +195,12 @@
     for (const slot in ANCHOR) {
       const id = wearing[slot] || null;
       if (worn[slot] && worn[slot].id === id) continue;
-      if (worn[slot]) { anchors[slot].remove(worn[slot].obj); worn[slot] = null; }
+      if (worn[slot]) { worn[slot].at.remove(worn[slot].obj); worn[slot] = null; }
       const look = id && WEAR[id] && WEAR[id][6];
       if (!look) continue;
       const obj = LOOKS[look[0]](look[1], look[2]);
-      anchors[slot].add(obj);
-      worn[slot] = { id, obj };
+      worn[slot] = { id, obj, at: anchors[obj.userData.on || slot] };
+      worn[slot].at.add(obj);
     }
     return true;
   }
