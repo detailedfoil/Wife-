@@ -67,7 +67,24 @@
     if (secs >= 1) add('session_end', { duration_sec: int(Math.min(secs, 6 * 3600)), coins: int(getState().coins), level: levelOf() });
   }
 
+  /* Feedback typed by the player in Settings. Goes to its own table even when play stats are off (the player chose to send it).
+     Resolves 'ok', 'slow' (sent too many lately), 'empty' or 'fail' (offline, or the table is not set up yet). */
+  const FBK = 'pikkunorppa.fb';
+  function feedback(text, kind) {
+    text = String(text || '').trim().slice(0, 1000);
+    if (text.length < 3) return Promise.resolve('empty');
+    let times = []; try { times = JSON.parse(store.get(FBK) || '[]').filter((t) => Date.now() - t < 864e5); } catch (e) { times = []; }
+    if (times.length >= 5 || (times.length && Date.now() - times[times.length - 1] < 60e3)) return Promise.resolve('slow');
+    if (typeof fetch !== 'function') return Promise.resolve('fail');
+    const st = state();
+    const row = { player_id: player, kind: ['bug', 'idea', 'other'].includes(kind) ? kind : 'other', message: text, lang: PN.lang === 'fi' ? 'fi' : 'en', version: String(PN.UPDATED || ''), level: levelOf(), dev: !!(st && st.dev) };
+    return fetch(URL + '/rest/v1/feedback', { method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal' }, body: JSON.stringify(row) })
+      .then((res) => { if (!res.ok) return 'fail'; times.push(Date.now()); store.set(FBK, JSON.stringify(times)); return 'ok'; })
+      .catch(() => 'fail');
+  }
+
   PN.Track = {
+    feedback,
     /* Called once the game is up. getter returns the saved state. */
     start(getter) {
       getState = getter;
