@@ -3220,13 +3220,36 @@
       c.fillRect(30, 64, 6, 5); c.fillRect(60, 64, 6, 5);
     });
   }
+  /* Rain for the British DLC: streaks that fall through a box round the bus and wrap round, so it never runs out. */
+  let rain = null;
+  function makeRain(scene) {
+    const N = 900, pos = new Float32Array(N * 6), seed = new Float32Array(N * 3);
+    for (let i = 0; i < N; i++) { seed[i * 3] = (Math.random() - 0.5) * 22; seed[i * 3 + 1] = Math.random() * 16; seed[i * 3 + 2] = (Math.random() - 0.5) * 34; }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3));
+    const m = new T.LineBasicMaterial({ color: 0xd8e8f4, transparent: true, opacity: 0.55, depthWrite: false, toneMapped: false });
+    const o = new T.LineSegments(g, m); o.frustumCulled = false; o.renderOrder = 5; scene.add(o);
+    rain = { o, pos, seed, N, t: 0 };
+    stepRain(0);
+  }
+  function stepRain(dt) {
+    if (!rain) return;
+    rain.t += dt;
+    const { pos, seed, N } = rain;
+    for (let i = 0; i < N; i++) {
+      const y = ((seed[i * 3 + 1] - rain.t * 15) % 16 + 16) % 16 - 0.6;
+      const x = seed[i * 3] - y * 0.12, z = seed[i * 3 + 2];
+      pos.set([x, y, z, x - 0.012 * 3, y + 0.55, z], i * 6);
+    }
+    rain.o.geometry.attributes.position.needsUpdate = true;
+  }
   function build() {
-    const scene = new T.Scene(); scene.background = new T.Color(0xcbdfe5);
-    scene.add(new T.HemisphereLight(0xfffaf0, 0x718d9b, 2.0));
+    const scene = new T.Scene(); scene.background = new T.Color(PN.Person ? 0x9aa5ac : 0xcbdfe5);
+    scene.add(new T.HemisphereLight(PN.Person ? 0xdfe6ea : 0xfffaf0, 0x718d9b, PN.Person ? 1.7 : 2.0));
     const sun = new T.DirectionalLight(0xffffff, 1.7); sun.position.set(-5, 14, -8); scene.add(sun);
     const camera = new T.PerspectiveCamera(38, window.innerWidth / window.innerHeight, 0.1, 500);
     camera.up.set(0, 1, 0);
     view = { scene, camera };
+    if (!PN.Person) rain = null;
     geometry = {
       round: roundedBox(), ball: geo(new T.SphereGeometry(1, 16, 12)),
       tire: geo(new T.CylinderGeometry(0.60, 0.60, 0.28, 20)),
@@ -3254,13 +3277,14 @@
     }
     if (!upholstery) upholstery = seatCloth();
     if (!stopEnamel) stopEnamel = stopSign();
+    if (PN.Person) makeRain(scene);   // British DLC: it is raining
     materials = {
       sign: mat(0xffffff, { map: stopEnamel }),
       shade: mat(0xffffff, { map: chassisShade, transparent: true, depthWrite: false }), runner: mat(0x607f87),
       paint: mat(PN.Person ? 0xd22f2f : 0xf3bc42), trim: mat(PN.Person ? 0x2c2c34 : 0x28568a), cream: mat(0xf4eee0), floor: mat(0xe9d7b5),
       seat: mat(0x6b9bdd), cushion: mat(0xffffff, { map: upholstery }), frame: mat(0x315584), tire: mat(0x334453), hub: mat(0xb6cbd0),
       glass: mat(0xa8def1, { roughness: 0.18, transparent: true, opacity: 0.20, depthWrite: false }), light: mat(0xffe4a2, { emissive: 0xffd388, emissiveIntensity: 0.35 }),
-      red: mat(0xdc807b), road: mat(0xffffff, { map: streetMap }), line: mat(0xeaf1e8), snow: mat(PN.Person ? 0xaab0b4 : 0xe6f1ed),
+      red: mat(0xdc807b), road: mat(0xffffff, { map: streetMap, roughness: PN.Person ? 0.22 : 0.8, metalness: PN.Person ? 0.15 : 0 }), line: mat(0xeaf1e8), snow: mat(PN.Person ? 0xaab0b4 : 0xe6f1ed),
       green: mat(0x62a984), gold: mat(0xffd36b, { emissive: 0xffcc54, emissiveIntensity: 0.4 }),
       mint: mat(0xffffff, { emissive: 0xffffff, emissiveIntensity: 0.25 }), blue: mat(0x3975a1),
     };
@@ -3628,6 +3652,7 @@
         else m.scale.set(1.2 + Math.sin(clock * 5) * 0.12, 1.3 + Math.sin(clock * 5) * 0.12, 1);
       });
       wheels.forEach(wheel => { wheel.rotation.x = bus.position.z / 0.60; });
+      stepRain(dt);
       if (playerRig.visible) player.update(dt, clock, null);
     },
     stop() {
