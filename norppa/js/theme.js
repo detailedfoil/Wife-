@@ -18,6 +18,8 @@
     id,
     geezer: id === 'geezer',
     /* The save key for the theme that is on: the seal keeps the original key, Dave gets his own. */
+    /* Rewordings for the theme that is on: English line (the key PN.L is called with) -> [English, Finnish]. Filled by dlc-*.js. */
+    words: {},
     saveKey(base) { return base + THEMES[id].save; },
     /* Change theme and start the game again in it. The caller saves first. */
     set(next) {
