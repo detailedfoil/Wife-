@@ -1,6 +1,6 @@
 /* Pikku Norppa: British DLC, stage 2 (28 Nov 2026): food and drink.
    While the British DLC theme is on (theme.js), the seal's fish and shop food become British scran, the energy drinks become
-   alcohol-free lager, fizzy pop and alcohol-free stout (0.0, to keep the age rating low), coffee becomes a cuppa and cloudberry juice becomes honey and lemon. Only names, notes and pictures change: every
+   fizzy pop (no beer, for the age rating), coffee becomes a cuppa and cloudberry juice becomes honey and lemon. Only names, notes and pictures change: every
    item keeps its id, price, rarity and how much it fills, so saves, balancing and stats stay the same. */
 (function (PN) {
   'use strict';
@@ -25,9 +25,9 @@
     katkarapu: ['🦐', '#f7c2b4', 'Prawn cocktail crisps', 'Katkarapusipsit', 'A little treat, but only a snack.', 'Pieni herkku, mutta vain välipala.'],
     kalakukko: ['🐟', '#a9cfe6', 'Fish and chips', 'Fish and chips', 'Wrapped in paper, with salt and vinegar. Very filling.', 'Paperiin käärittynä, suolan ja etikan kanssa. Todella täyttävää.'],
     lohikeitto: ['🍛', '#f0b65e', 'Curry night', 'Curryilta', 'A takeaway curry with rice, naan and poppadoms.', 'Noutocurry riisin, naanin ja papadumien kanssa.'],
-    redseal: ['🍺', '#f2c14e', 'Gaffer 0.0 Lager', 'Gaffer 0.0 -lager', 'A cold can of alcohol-free lager. A small lift of Oomph, hardly any dinner.', 'Kylmä tölkki alkoholitonta lageria. Vähän puhtia, tuskin yhtään ruokaa.'],
+    redseal: ['🥤', '#e0484a', 'Gaffer Fizz', 'Gaffer Fizz', 'The slim red can of fizzy pop. A small lift of Oomph, hardly any dinner.', 'Kapea punainen limutölkki. Vähän puhtia, tuskin yhtään ruokaa.'],
     sealsius: ['🥤', '#4a7fd6', 'Bulldog Pop', 'Bulldog Pop', 'Blue can, bulldog on the front, very loud burps. A burst of Oomph, only a sip of dinner.', 'Sininen tölkki, bulldoggi kyljessä, tosi kovat röyhtäykset. Reilusti puhtia, vain tilkka ruokaa.'],
-    kraken: ['🍺', '#3a2a22', 'Bulldog 0.0 Stout', 'Bulldog 0.0 -stout', 'A big black can of alcohol-free stout with a creamy head. A big lift of Oomph, but not much of a dinner.', 'Iso musta tölkki alkoholitonta stoutia, kermainen vaahto. Paljon puhtia, mutta ei juuri ruokaa.'],
+    kraken: ['🥤', '#3a3440', 'Bulldog Mega', 'Bulldog Mega', 'A huge black can of fizzy pop. A big lift of Oomph, but not much of a dinner.', 'Valtava musta limutölkki. Paljon puhtia, mutta ei juuri ruokaa.'],
     kahvi: ['☕', '#c99a6b', 'Cuppa', 'Kuppi teetä', 'A big mug of builder\'s tea, milk and two sugars. Fills Belly, Mood and Oomph in one go. Dave still needs a bath.', 'Iso muki vahvaa teetä, maitoa ja kaksi sokeria. Täyttää mahan, fiiliksen ja puhdin kerralla. Dave tarvitsee silti kylvyn.'],
     lakkamehu: ['🍋', '#f3e27a', 'Honey and lemon', 'Hunajasitruuna', 'A hot honey and lemon drink. Makes a poorly Dave better.', 'Kuuma hunaja-sitruunajuoma. Parantaa kipeän Daven.'],
   };
