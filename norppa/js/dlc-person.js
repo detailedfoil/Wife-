@@ -131,5 +131,5 @@
   Person.LOOKS = LOOKS;
   PN.Person = Person;
   /* the character a game should draw: Dave's lookalike for the player (look 'dave'), a bystander otherwise */
-  PN.Avatar = (opts) => new Person(opts);
+  PN.Avatar = (opts) => ((opts && (opts.look === 'dave' || opts.look === 'keepy') && PN.DaveActor) ? new PN.DaveActor(opts) : new Person(opts));
 })(window.PN = window.PN || {});

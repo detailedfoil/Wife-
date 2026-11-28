@@ -3482,6 +3482,8 @@
     playerRig.visible = true; playerRig.position.set(s.worldX, 0.92, s.z); playerRig.scale.setScalar(1);
     player.heading = Math.PI; player.g.rotation.y = Math.PI; player.g.position.set(0, 0, 0);
     player.gesture('nod', true); player.update(0, clock, null); playerRig.updateMatrixWorld(true);
+    if (player.fitSeat) player.fitSeat(playerRig);   // the real Dave knows how he sits
+    else {
     // Measure the complete dressed seal in its holder's space, independent of
     // the bus's position and of the miniature scale used in a previous round.
     const bounds = new T.Box3(), inverse = playerRig.matrixWorld.clone().invert();
@@ -3493,6 +3495,7 @@
     const size = bounds.getSize(new T.Vector3()), center = bounds.getCenter(new T.Vector3());
     const k = Math.min(0.82 / size.x, 0.95 / size.z, 0.90 / size.y);
     player.g.position.set(-center.x, -bounds.min.y, -center.z); playerRig.scale.setScalar(k);
+    }
     const ring = new T.Mesh(geometry.marker, materials.mint);
     ring.rotation.x = -Math.PI / 2; ring.position.set(s.worldX, 0.94, s.z); ring.scale.set(1.04, 1.14, 1); bus.add(ring);
     if (myRing) bus.remove(myRing);

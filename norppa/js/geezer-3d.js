@@ -445,6 +445,7 @@
     };
     m.material.needsUpdate = true;
   }
+  G.paintDave = paintDave;   // the mini games dress their own copy of Dave with the same skin (dlc-dave.js)
   // Build each grip around its actual prop in seated wrist space, then let the hand bone carry both.
   function grip(side, drink) {
     const hand = new T.Group(), skin = mat(0xf7ad80, { roughness: 0.86 });
