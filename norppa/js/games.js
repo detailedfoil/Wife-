@@ -104,6 +104,7 @@
     sled: { start: ['Slide your finger left and right to steer down the hill.', 'Dodge the trees and rocks. You can brush off the first two bumps.'] },
   };
 
+  Games.TUTORIALS = TUTORIALS;   // so a game added later (the British DLC's own games) can bring its tutorial
   function tutDom() {
     if (tutCard) return;
     tutCard = document.createElement('div'); tutCard.className = 'g-tut'; tutCard.hidden = true; tutCard.setAttribute('role', 'status');
