@@ -93,6 +93,17 @@
           g.setAttribute('skinIndex', new T.Uint16BufferAttribute(Uint16Array.from(jn.array), 4));
           g.setAttribute('skinWeight', w.normalized || !(w.array instanceof Float32Array) ? new T.Float32BufferAttribute(Float32Array.from(w.array, (x) => x / (w.array instanceof Uint8Array ? 255 : 65535)), 4) : w);
         }
+        if (pr.targets) {
+          g.morphTargetsRelative = true;
+          for (const [semantic, attribute] of [['POSITION','position'], ['NORMAL','normal']]) {
+            if (!pr.targets.every(target => target[semantic] != null)) continue;
+            g.morphAttributes[attribute] = pr.targets.map((target, i) => {
+              const delta = accessor(json, bin, target[semantic]);
+              delta.name = json.meshes[n.mesh].extras?.targetNames?.[i] || String(i);
+              return delta;
+            });
+          }
+        }
         const mat = material(pr.material, at.COLOR_0 != null, isSkin);
         const mesh = isSkin ? new T.SkinnedMesh(g, mat) : new T.Mesh(g, mat);
         nodes[i].add(mesh);

@@ -10,6 +10,7 @@ from pathlib import Path
 
 import numpy as np
 import clothing
+import face
 from PIL import Image
 from scipy.interpolate import PchipInterpolator
 from scipy.ndimage import map_coordinates
@@ -21,6 +22,9 @@ json_size = struct.unpack_from('<I', raw, 12)[0]
 doc = json.loads(raw[20:20 + json_size])
 data = bytearray(raw[28 + json_size:])
 photo = np.asarray(Image.open(portrait).convert('RGB'), dtype=float)
+
+
+neutral = face.neutral_skin(photo)
 
 
 def view(payload):
@@ -164,7 +168,7 @@ head = next(i for i, n in enumerate(doc['nodes']) if n['name'] == 'mixamorig:Hea
 for ear in (0, -1, 1):
     cols, rows = (96, 72) if not ear else (36, 28)
     u, v = np.meshgrid(np.linspace(0, 1, cols + 1), np.linspace(0, 1, rows + 1))
-    xyz, _, _, _ = surface(u, v, ear)
+    xyz, face_x, face_y, front = surface(u, v, ear)
     # Analytic tangents keep the light continuous across the longitude seam.
     vv = v.clip(.0005, .9995)
     du = surface(u + .0001, vv, ear)[0] - surface(u - .0001, vv, ear)[0]
@@ -185,7 +189,8 @@ for ear in (0, -1, 1):
     else:
         px = 231 + (px - 231) * .993
         py = np.clip(py, 13, 424)
-    color = np.stack([map_coordinates(photo[:, :, i], [py, px], order=1, mode='nearest') for i in range(3)], axis=2)
+    source_color = photo if ear else neutral
+    color = np.stack([map_coordinates(source_color[:, :, i], [py, px], order=1, mode='nearest') for i in range(3)], axis=2)
     skin = np.array([242, 169, 125])
     alpha = np.clip((facing + .02) / .48, 0, 1)
     alpha = (alpha * alpha * (3 - 2 * alpha))[:, :, None]
@@ -205,9 +210,64 @@ for ear in (0, -1, 1):
         'NORMAL': accessor(normals.reshape(-1, 3).astype('<f4'), 'VEC3', 5126),
         'TEXCOORD_0': accessor(np.stack((u, v), axis=-1).reshape(-1, 2).astype('<f4'), 'VEC2', 5126)},
         'indices': accessor(idx.flatten().astype('<u2'), 'SCALAR', 5123), 'material': len(doc['materials']) - 1}
-    doc['meshes'].append({'primitives': [primitive]})
+    head_mesh = {'primitives': [primitive]}
+    if not ear:
+        # Lift the outer cheeks and ease the soft chin down as the jaw opens.
+        cheek = np.exp(-((abs(face_x-231)-116)/35)**2 - ((face_y-225)/47)**2)
+        chin = np.exp(-((face_x-231)/89)**2 - ((face_y-347)/35)**2)
+        forward = np.maximum(0, front)**3
+        def expression_delta(rise, drop, puff):
+            delta = np.zeros_like(xyz)
+            delta[..., 1] = (rise*cheek - drop*chin)*forward
+            delta[..., 2] = puff*cheek*forward
+            dv, du = np.gradient(xyz+delta, axis=(0,1))
+            n = np.cross(dv,du)
+            lengths = np.linalg.norm(n,axis=-1,keepdims=True)
+            n = np.where(lengths > 1.e-10,n/np.maximum(lengths,1.e-10),normals)
+            # The poles and seam retain their analytic base normals.
+            normal_delta = (n-normals)*forward[...,None]
+            return {'POSITION':accessor(delta.reshape(-1,3).astype('<f4'),'VEC3',5126,True),
+                    'NORMAL':accessor(normal_delta.reshape(-1,3).astype('<f4'),'VEC3',5126)}
+        primitive['targets'] = [expression_delta(.009,.019,.003),expression_delta(-.003,0,-.007)]
+        head_mesh['extras'] = {'targetNames':['cheer','sip']}
+    doc['meshes'].append(head_mesh)
     doc['nodes'][head].setdefault('children', []).append(len(doc['nodes']))
     doc['nodes'].append({'name': 'Ear' if ear else 'Face', 'mesh': len(doc['meshes']) - 1})
+
+
+def project_face(x, y, offset):
+    # Reverse the front portrait projection to place each feature against the sculpt.
+    lat = np.arccos(((219-y)/209).clip(-1,1))
+    theta = np.arcsin(((x-231)/width(y)).clip(-1,1))
+    position = surface(.5+theta/(2*np.pi), lat/np.pi, 0)[0]
+    position[..., 2] += offset
+    return position
+
+
+def facial_part(name, color, positions, faces, poses):
+    def vec3(values, bounds=False):
+        return accessor(values.reshape(-1,3).astype('<f4'), 'VEC3', 5126, bounds)
+    def normals(points):
+        dv, du = np.gradient(points, axis=(0,1))
+        n = np.cross(du,dv)
+        return n / np.maximum(np.linalg.norm(n,axis=-1,keepdims=True),1.e-12)
+    shade = np.array(list(bytes.fromhex(color[1:]))) / 255
+    linear = ((shade + .055)/1.055)**2.4
+    doc['materials'].append({'name':name, 'doubleSided':True, 'pbrMetallicRoughness':{
+        'baseColorFactor':[*linear,1], 'metallicFactor':0, 'roughnessFactor':.82}})
+    base_normals = normals(positions)
+    prim = {'attributes':{'POSITION':vec3(positions,True),'NORMAL':vec3(base_normals)},
+            'indices':accessor(faces.flatten().astype('<u2'),'SCALAR',5123), 'material':len(doc['materials'])-1}
+    mesh = {'name':name,'primitives':[prim]}
+    if poses:
+        prim['targets'] = [{'POSITION':vec3(p-positions,True),'NORMAL':vec3(normals(p)-base_normals)} for p in poses.values()]
+        mesh['extras'] = {'targetNames':list(poses)}
+    doc['meshes'].append(mesh)
+    doc['nodes'][head]['children'].append(len(doc['nodes']))
+    doc['nodes'].append({'name':name,'mesh':len(doc['meshes'])-1})
+
+
+face.features(project_face, facial_part)
 
 
 def clothing_mesh(name, xyz, normals, triangles, colors, material, *, uv=None, joint=None, weight=None, skin=None, parent=None):

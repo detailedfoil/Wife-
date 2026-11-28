@@ -484,6 +484,13 @@
           };
         }
       });
+      G.faceControls = [];
+      g.traverse(mesh => {
+        if (!mesh.morphTargetDictionary) return;
+        for (const [name, index] of Object.entries(mesh.morphTargetDictionary)) {
+          G.faceControls.push({ name, index, weights: mesh.morphTargetInfluences, left: mesh.parent.name === 'LeftBrow' });
+        }
+      });
       g.scale.setScalar(MS);
       const pivot = G.model = new T.Group(); pivot.position.copy(SEAT); pivot.add(g);
       scene.add(pivot);
@@ -561,7 +568,7 @@
     G.chest.position.y = 1.12 + br * 0.008;
     G.head.position.y = 1.64 + br * 0.01;
     blinkT -= dt;
-    if (blinkT < 0) { blinkOn = 0.14; blinkT = 2.5 + Math.random() * 3.5; }
+    if (blinkT < 0) { blinkOn = .23; blinkT = 2.5 + Math.random() * 3.5; }
     blinkOn = Math.max(0, blinkOn - dt);
     G.lids.scale.y = blinkOn > 0 ? 1.9 : 1;
     G.lids.position.y = blinkOn > 0 ? -0.03 : 0;
@@ -583,6 +590,16 @@
     if (G.model) {
       const look = Math.sin(time * .31) * .12 * (1 - sip) + cheer * .16;
       G.pose(sip, cheer, nod, look, br * (1 - sip), motion.pump);
+      const blink = Math.sin(Math.PI * blinkOn / .23);
+      const gaze = Math.sin(time * .91 + .7 * Math.sin(time * .34)) * .65;
+      const expression = {
+        blink, wide: cheer * (1 - blink), squint: sip * .8 * (1 - blink),
+        lookLeft: Math.max(0, -gaze), lookRight: Math.max(0, gaze),
+        quirk: Math.abs(nod), cheer, sip, nod: Math.abs(nod)
+      };
+      for (const control of G.faceControls) {
+        control.weights[control.index] = expression[control.name] * (control.name === 'quirk' && !control.left ? .25 : 1);
+      }
     }
     const flick = act === 'telly' && actT < 2.4 ? 0.6 + Math.random() * 1.6 : 0.95 + 0.35 * Math.sin(time * 5.3) * Math.sin(time * 1.9);
     G.tellyLight.intensity = flick;
