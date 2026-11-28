@@ -142,4 +142,14 @@
     'Blackjack': ['Pontoon', 'Pontoon'],
     'Sauna': ['Bath Time', 'Kylpyaika'],
   });
+
+  /* Bus Seat Shuffle */
+  Object.assign(PN.Theme.words, {
+    'Choose an empty seat as far away from others as possible, be quick.': ['Grab a seat as far from everyone else as you can. Quick, before the bus pulls off.', 'Nappaa penkki mahdollisimman kaukaa muista. Nopeasti, ennen kuin bussi lähtee.'],
+    'Choose the seat furthest from its nearest seal.': ['Pick the seat furthest from the nearest passenger.', 'Valitse penkki mahdollisimman kaukaa lähimmästä matkustajasta.'],
+    'Tap the seat furthest from any other seal. Try the one with the arrow!': ['Tap the seat furthest from any other passenger. Try the one with the arrow!', 'Napauta penkkiä kauimpana muista matkustajista. Kokeile nuolella merkittyä!'],
+    'The further from other seals, the more points. Green seats score most, red seats least.': ['The further from the other passengers, the more points. Green seats score most, red seats least.', 'Mitä kauempana muista matkustajista, sitä enemmän pisteitä. Vihreät penkit tuottavat eniten, punaiset vähiten.'],
+    'Your turn! Tap the seat furthest from the seals.': ['Your turn! Tap the seat furthest from the other passengers.', 'Sinun vuorosi! Napauta penkkiä kauimpana muista matkustajista.'],
+    'Bus {0} / {1} · Find your personal space': ['Bus {0} / {1} · Find your personal space', 'Bussi {0}/{1} · Etsi oma rauha'],
+  });
 })(window.PN = window.PN || {});
