@@ -159,8 +159,8 @@
       const wall = half + 0.3;
       if (b.x > wall) { b.x = wall; b.vx = -Math.abs(b.vx); A.play('tap', 0.1); }
       else if (b.x < -wall) { b.x = -wall; b.vx = Math.abs(b.vx); A.play('tap', 0.1); }
-      player.head.getWorldPosition(v1);
-      const top = v1.y + 0.27, hx = v1.x;
+      if (player.headTop) player.headTop(v1); else { player.head.getWorldPosition(v1); v1.y += 0.27; }
+      const top = v1.y, hx = v1.x;
       if (b.vy < 0 && b.y - R < top && b.y - R > top - 0.7 && Math.abs(b.x - hx) < 0.3 + (G.mumMode ? 0.64 : 0.3)) {
         st.score++; K.score(st.score);
         b.y = top + R;
@@ -181,6 +181,7 @@
         K.over(tr(st.score >= 10 ? 'Wow!' : 'Oops!'));
       }
     },
+    peek: () => (st ? { x: st.b.x, y: st.b.y, px: player.g.position.x, score: st.score, over: st.over } : null),
     stop() {
       view = null; rain = null; st = null; mud = [];
       scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
