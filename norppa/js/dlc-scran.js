@@ -8,7 +8,7 @@
   'use strict';
   if (!PN.Theme || !PN.Theme.geezer || !PN.Games || !PN.Person || !PN.DaveActor) return;
   const T = window.THREE, U = PN.U, W = PN.World, A = PN.Audio, tr = PN.L, G = PN.Games, K = G.kit, D = PN.DATA;
-  const TAU = Math.PI * 2, LEN = 45, TRAY_Y = 1.15;
+  const TAU = Math.PI * 2, LEN = 40, TRAY_Y = 1.15, HALF = 2.5;   // Fish Rain's numbers: 40 seconds, the seal can go 2.5 either way
   const FISH_W = [0, 64, 22, 8, 2.5, 0.7];
   const rs = (k) => (Math.random() - 0.5) * 2 * k;
   let view = null, scene, camera, rain = null, player, tray, bag, magnet, cable, items = [], mud = [], clock = 0, half = 2.5, st = null, shownW = 0, nextMud = 0;
@@ -164,13 +164,15 @@
   function fit() {
     const w = window.innerWidth, h = window.innerHeight; shownW = w + h * 1000;
     camera.aspect = W.aspect || w / h; camera.fov = 40; camera.updateProjectionMatrix();
-    const tan = Math.tan(camera.fov * Math.PI / 360), d = 11.5;
+    // Framed like Fish Rain: on a tall screen as much of the 2.5-wide lane shows as the seal's game shows (about 2.15 each way)
+    const tan = Math.tan(camera.fov * Math.PI / 360), d = Math.max(11.5, 2.15 / (tan * camera.aspect));
     camera.position.set(0, 3.4, d); camera.lookAt(0, 2.9, 0);
-    half = Math.max(1.25, Math.min(3.4, d * tan * camera.aspect - 0.45));
-    // the magnet hangs just inside the top of the picture, and the scrap drops from it
+    half = HALF;
+    // Scrap starts 0.7 above the top of the picture, exactly like the fish, so it takes as long to fall into view and down to Dave.
+    // The magnet's underside peeks in at the top edge to show where it drops from.
     camera.updateMatrixWorld(true); ndc.set(0, 1); ray.setFromCamera(ndc, camera);
     const o = ray.ray.origin, dir = ray.ray.direction, edge = o.y + dir.y * ((0.3 - o.z) / dir.z);
-    st && (st.top = edge - 0.6);
+    st && (st.top = edge + 0.7, st.edge = edge);
   }
   const ray = new T.Raycaster(), ndc = new T.Vector2();
   function worldX(x, y) {
@@ -194,7 +196,7 @@
       if (G.rnd() < 0.9) { it.sway = 0.4 + G.rnd() * 0.7; it.swayF = 2 + G.rnd() * 2.2; it.swayP = G.rnd() * 6.3; }
     }
     const x = G.seeded() ? G.rs(half) : U.clamp(player.g.position.x + rs(3.4), -half, half);
-    it.x0 = x; holder.position.set(x, st.top - 0.75, 0.3); scene.add(holder); items.push(it); st.magX = x; st.magT = 0.35;
+    it.x0 = x; holder.position.set(x, st.top, 0.3); scene.add(holder); items.push(it); st.magX = x; st.magT = 0.35;
   }
   function dropOne() {
     if (st.score <= 0) return false;
@@ -221,7 +223,7 @@
       const fill = Math.min(1, st.score / 30), wob = Math.sin(clock * 22) * st.wob;
       bag.scale.set(1 + fill * 0.35 + wob * 0.25, 1 + fill * 0.25 - wob * 0.2, 1 + fill * 0.3 + wob * 0.2);
       tray.rotation.z = -st.vx * 0.012 + wob * 0.1;
-      st.magX = st.magX == null ? 0 : st.magX; magnet.position.x += (st.magX - magnet.position.x) * Math.min(1, dt * 6); magnet.position.y = st.top - 0.35 + Math.sin(clock * 3) * 0.05; cable.position.x = magnet.position.x; cable.position.y = magnet.position.y + 3; magnet.rotation.z = Math.sin(clock * 2) * 0.05;
+      st.magX = st.magX == null ? 0 : st.magX; magnet.position.x += (st.magX - magnet.position.x) * Math.min(1, dt * 6); magnet.position.y = st.edge + 0.12 + Math.sin(clock * 3) * 0.05; cable.position.x = magnet.position.x; cable.position.y = magnet.position.y + 3; magnet.rotation.z = Math.sin(clock * 2) * 0.05;
       if (!playing) return;
       st.clock += dt;
       const key = K.keys(); if (key) st.tx = U.clamp(st.tx + key * 7 * dt, -half, half);
@@ -244,8 +246,8 @@
         if (it.sway) p.x = U.clamp(it.x0 + Math.sin(st.clock * it.swayF + it.swayP) * it.sway, -half - 0.2, half + 0.2);
         it.m.rotation.x += it.spin * dt;
         if (it.ball && !over && !st.sawSlipper && p.y < st.top - 1.2) { st.sawSlipper = true; K.beat('snowball'); }
-        const reach = it.ball ? 0.72 : 0.6;
-        if (!over && st.stun <= 0 && p.y < TRAY_Y + 0.55 && p.y > TRAY_Y - 0.2 && Math.abs(p.x - mx) < reach) {
+        const reach = it.ball ? 0.672 : 0.554;   // Fish Rain's reach for a seal of size 0.8
+        if (!over && st.stun <= 0 && p.y < TRAY_Y + 0.5 && p.y > TRAY_Y - 0.61 && Math.abs(p.x - mx) < reach) {
           if (it.ball) {
             st.stun = 1.2; st.wob = 1.6; player.gesture('bonk', true); A.play('thud'); A.play('sneeze');
             const lost = dropOne(); K.big(tr('Bonk!') + (lost ? ' −1' : '')); if (lost) K.score(st.score);

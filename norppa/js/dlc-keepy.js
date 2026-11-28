@@ -241,9 +241,11 @@
   function fit() {
     const w = window.innerWidth, h = window.innerHeight; shownW = w + h * 1000;
     camera.aspect = W.aspect || w / h; camera.fov = 40; camera.updateProjectionMatrix();
-    const tan = Math.tan(camera.fov * Math.PI / 360), d = 11.5;
+    // Nose Ball's lane: 2.5 either way on every screen, with the walls 0.35 further out. A tall screen steps back to show as much of
+    // it as the seal's game does (about 2.15 each way).
+    const tan = Math.tan(camera.fov * Math.PI / 360), d = Math.max(11.5, 2.15 / (tan * camera.aspect));
     camera.position.set(0, 3.2, d); camera.lookAt(0, 2.5, 0);
-    half = Math.max(1.25, Math.min(3.4, d * tan * camera.aspect - 0.45));
+    half = 2.5;
   }
   const ray = new T.Raycaster(), ndc = new T.Vector2();
   function worldX(x, y) {
@@ -279,12 +281,12 @@
       player.update(dt, clock, st.over ? 0 : st.vx);
       if (st.over) { ball.position.y = Math.max(R, ball.position.y); return; }
       b.vy -= grav(st.score) * dt; b.x += b.vx * dt; b.y += b.vy * dt;
-      const wall = half + 0.3;
+      const wall = half + 0.35;
       if (b.x > wall) { b.x = wall; b.vx = -Math.abs(b.vx); A.play('tap', 0.1); }
       else if (b.x < -wall) { b.x = -wall; b.vx = Math.abs(b.vx); A.play('tap', 0.1); }
       if (player.headTop) player.headTop(v1); else { player.head.getWorldPosition(v1); v1.y += 0.27; }
       const top = v1.y, hx = v1.x;
-      if (b.vy < 0 && b.y - R < top && b.y - R > top - 0.7 && Math.abs(b.x - hx) < 0.3 + (G.mumMode ? 0.64 : 0.3)) {
+      if (b.vy < 0 && b.y - R < top && b.y - R > top - 0.6 && Math.abs(b.x - hx) < 0.288 + (G.mumMode ? 0.64 : 0.3)) {
         st.score++; K.score(st.score);
         b.y = top + R;
         const g2 = grav(st.score);
