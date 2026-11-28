@@ -130,7 +130,7 @@
   Object.assign(PN.Theme.words, {
     'Seal Seat Shuffle': ['Bus Seat Shuffle', 'Bussipaikkasäätö'],
     'Nose Ball': ['Keepy Uppies', 'Pompottelu'],
-    'Fish Rain': ['Raining Scran', 'Safkasade'],
+    'Fish Rain': ['Scrap Dash', 'Romujahti'],
     'Swimmy Seal': ['Seaside Splash', 'Rantapulahdus'],
     'Ice Cream Stack': ['99 Stack', '99-torni'],
     'Snowball Toss': ['Snowball Lob', 'Lumipallonheitto'],
