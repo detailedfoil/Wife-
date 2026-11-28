@@ -16,21 +16,41 @@
   function textures() {
     if (tex.paper) return tex;
     tex.paper = U.tex(128, 128, (g, w, h) => {
-      g.fillStyle = '#d2b994'; g.fillRect(0, 0, w, h);
-      g.fillStyle = 'rgba(160,125,90,.35)';
-      for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) { g.beginPath(); g.ellipse(32 + i * 64, 32 + j * 64 + (i ? 32 : 0) - (i && j ? 64 : 0), 7, 13, 0, 0, TAU); g.fill(); }
-      g.fillStyle = 'rgba(90,60,40,.06)'; g.fillRect(0, 0, 3, h);
-    });
-    tex.paper.wrapS = tex.paper.wrapT = T.RepeatWrapping; tex.paper.repeat.set(9, 4);
-    tex.rug = U.tex(256, 256, (g, w, h) => {
-      g.fillStyle = '#7a2e3c'; g.fillRect(0, 0, w, h);
-      for (let x = 0; x < 8; x++) for (let y = 0; y < 8; y++) {
-        const cx = x * 32 + 16, cy = y * 32 + 16;
-        g.fillStyle = (x + y) % 2 ? '#933a48' : '#6a2533'; g.beginPath(); g.moveTo(cx, cy - 14); g.lineTo(cx + 14, cy); g.lineTo(cx, cy + 14); g.lineTo(cx - 14, cy); g.fill();
-        g.fillStyle = '#d9b58a'; g.beginPath(); g.arc(cx, cy, 3, 0, TAU); g.fill();
+      g.fillStyle = '#adc1ad'; g.fillRect(0, 0, w, h);
+      g.strokeStyle = '#92aa97'; g.fillStyle = '#9bb29f'; g.lineWidth = 1.5;
+      for (const [x, y] of [[32, 31], [96, 95]]) {
+        g.beginPath(); g.moveTo(x - 6, y + 18); g.quadraticCurveTo(x + 3, y, x + 5, y - 16); g.stroke();
+        for (const [dx, dy, angle] of [[-5, 5, -.64], [5, -2, .8], [-2, -9, -.55], [6, -17, .28]]) {
+          g.beginPath(); g.ellipse(x + dx, y + dy, 2.8, 6, angle, 0, TAU); g.fill();
+        }
       }
-      g.strokeStyle = '#d9b58a'; g.lineWidth = 8; g.beginPath(); g.arc(128, 128, 118, 0, TAU); g.stroke();
-      g.setLineDash([10, 8]); g.lineWidth = 3; g.beginPath(); g.arc(128, 128, 104, 0, TAU); g.stroke();
+    });
+    tex.paper.wrapS = tex.paper.wrapT = T.RepeatWrapping; tex.paper.repeat.set(14, 6);
+    tex.rug = U.tex(512, 512, (g, w, h) => {
+      g.fillStyle = '#924957'; g.fillRect(0, 0, w, h);
+      function rosette(x, y, radius, color) {
+        g.fillStyle = color; g.beginPath();
+        for (let i = 0; i < 16; i++) {
+          const angle = i * TAU / 16, r = radius * (i % 2 ? .58 : 1);
+          g.lineTo(x + r * Math.cos(angle), y + r * Math.sin(angle));
+        }
+        g.closePath(); g.fill();
+      }
+      for (let row = 0; row < 10; row++) for (let col = 0; col < 10; col++) {
+        const x = col * 56 + (row % 2) * 28, y = row * 55;
+        rosette(x, y, 12, '#a56462'); rosette(x, y, 5, '#d2a176');
+      }
+      for (const [radius, color, width] of [[248,'#703d48',13],[240,'#d4ab80',3],[226,'#586967',22],[214,'#d4ab80',3]]) {
+        g.strokeStyle = color; g.lineWidth = width; g.beginPath(); g.arc(256,256,radius,0,TAU); g.stroke();
+      }
+      for (let i = 0; i < 64; i++) {
+        const a = i * TAU / 64;
+        rosette(256 + 226 * Math.cos(a), 256 + 226 * Math.sin(a), 7, '#d3b18a');
+      }
+      rosette(256,256,111,'#623e49'); rosette(256,256,96,'#d1a17b');
+      rosette(256,256,85,'#596e69'); rosette(256,256,45,'#b07467');
+      g.fillStyle = 'rgba(255,235,205,.055)';
+      for (let y = 0; y < h; y += 3) g.fillRect(0,y,w,1);
     });
     tex.flag = U.tex(256, 154, (g, w, h) => {
       g.fillStyle = '#1f3c88'; g.fillRect(0, 0, w, h);
@@ -49,12 +69,21 @@
       g.fillStyle = '#222'; g.beginPath(); g.arc(30, 100, 6, 0, TAU); g.arc(74, 100, 6, 0, TAU); g.fill();
     });
     tex.view = U.tex(256, 200, (g, w, h) => {
-      const sky = g.createLinearGradient(0, 0, 0, h); sky.addColorStop(0, '#6f94c4'); sky.addColorStop(1, '#bcd2ea');
+      const sky = g.createLinearGradient(0, 0, 0, h);
+      sky.addColorStop(0, '#7185ab'); sky.addColorStop(.6, '#efb7aa'); sky.addColorStop(1, '#f9d3a7');
       g.fillStyle = sky; g.fillRect(0, 0, w, h);
-      g.fillStyle = '#8a5446';
-      g.beginPath(); g.moveTo(0, 120); [[40, 80], [80, 120], [110, 90], [150, 120], [190, 76], [230, 120], [256, 100], [256, 200], [0, 200]].forEach((p) => g.lineTo(p[0], p[1])); g.fill();
-      g.fillStyle = '#efe2b8'; [[20, 140], [64, 136], [124, 142], [172, 132], [214, 140]].forEach((p) => g.fillRect(p[0], p[1], 16, 16));
-      g.fillStyle = '#5a3a30'; g.fillRect(60, 60, 8, 30); g.fillRect(200, 56, 8, 30);
+      g.fillStyle = '#ffe2b8'; g.beginPath(); g.arc(179, 74, 15, 0, TAU); g.fill();
+      for (let i = -1; i < 7; i++) {
+        const x = i * 47, y = 99 + Math.cos(i * 3) * 8;
+        g.fillStyle = '#7d7180'; g.fillRect(x + 29,y - 22,6,22);
+        g.fillStyle = i % 2 ? '#997774' : '#ae8580'; g.fillRect(x,y,47,h-y);
+        g.fillStyle = '#716678'; g.beginPath(); g.moveTo(x-2,y+3); g.lineTo(x+7,y-15);
+        g.lineTo(x+38,y-15); g.lineTo(x+48,y+3); g.fill();
+        for (const dx of [8,27]) for (const dy of [14,43]) {
+          g.fillStyle = '#635d69'; g.fillRect(x+dx,y+dy,11,14);
+          g.fillStyle = '#f4ce98'; g.fillRect(x+dx+2,y+dy+2,7,9);
+        }
+      }
     });
     tex.curtain = U.tex(64, 64, (g, w, h) => {
       g.fillStyle = '#e9e1cf'; g.fillRect(0, 0, w, h);
@@ -72,10 +101,19 @@
       g.fillStyle = 'rgba(170,120,40,.5)'; g.beginPath(); g.ellipse(20, 30, 6, 4, 0, 0, TAU); g.fill();
     });
     tex.chair = U.tex(128, 128, (g, w, h) => {
-      g.fillStyle = '#7b3f2e'; g.fillRect(0, 0, w, h);
-      g.fillStyle = 'rgba(0,0,0,.08)'; for (let i = 0; i < 600; i++) g.fillRect((i * 37) % w, (i * 91) % h, 2, 2);
-      g.fillStyle = 'rgba(230,195,140,.6)'; g.beginPath(); g.ellipse(30, 40, 10, 16, .4, 0, TAU); g.fill();
+      g.fillStyle = '#964f40'; g.fillRect(0, 0, w, h);
+      g.fillStyle = 'rgba(255,205,159,.085)';
+      for (let y = 0; y < h; y += 4) g.fillRect(0,y,w,1);
+      g.fillStyle = 'rgba(63,27,30,.09)';
+      for (let x = 0; x < w; x += 3) g.fillRect(x,0,1,h);
     });
+    tex.plaid = U.tex(128, 128, (g,w,h) => {
+      g.fillStyle = '#e3caa3'; g.fillRect(0,0,w,h);
+      for (const [start, width, color] of [[16,24,'rgba(70,104,99,.56)'],[46,4,'#b47467'],[96,3,'#f7e6be']]) {
+        g.fillStyle = color; g.fillRect(start,0,width,h); g.fillRect(0,start,w,width);
+      }
+    });
+    tex.plaid.wrapS = tex.plaid.wrapT = T.RepeatWrapping; tex.plaid.repeat.set(2, 3);
     tex.pizza = U.tex(128, 128, (g, w, h) => {
       g.fillStyle = '#e7cf9e'; g.fillRect(0, 0, w, h);
       g.fillStyle = '#a3402c'; g.font = '900 30px Arial Black, Arial, sans-serif'; g.textAlign = 'center'; g.fillText('PIZZA', 64, 74);
@@ -134,6 +172,17 @@
     const skirt = mat(0xefe6d6);
     scene.add(back, left, right, floor, rug, U.box(12, 0.14, 0.04, skirt, 0, 0.07, -2.58), U.box(0.04, 0.14, 8, skirt, -4.18, 0.07, 1.4), U.box(0.04, 0.14, 8, skirt, 4.18, 0.07, 1.4));
 
+    // Painted timber below the picture rail, wrapping around both corners.
+    const panel = mat(0x536d67), moulding = mat(0x71887a);
+    for (const [x,z,angle,width] of [[0,-2.55,0,8.4],[-4.15,1.4,Math.PI/2,8],[4.15,1.4,-Math.PI/2,8]]) {
+      const trim = U.group(U.box(width,.77,.045,panel,0,.385,0),
+        U.box(width,.055,.086,moulding,0,.79,.012), U.box(width,.09,.065,moulding,0,.05,.01));
+      for (let offset = .35; offset < width; offset += .72) {
+        trim.add(U.box(.038,.68,.025,moulding,offset-width/2,.41,.031));
+      }
+      trim.position.set(x,0,z); trim.rotation.y = angle; scene.add(trim);
+    }
+
     // flag pinned on the wall, the bus picture, a shelf of mugs and a duck
     const flag = U.mesh(new T.PlaneGeometry(1.5, 0.9), new T.MeshStandardMaterial({ map: t.flag, roughness: 1 }), -0.75, 2.35, -2.58); flag.rotation.z = -0.03;
     const frame = U.box(0.8, 0.62, 0.05, mat(0x6b4226), 0.85, 2.4, -2.57);
@@ -178,23 +227,53 @@
     const bag = U.group(U.box(0.34, 0.42, 0.2, new T.MeshStandardMaterial({ map: t.bag, roughness: 1 }), 0, 0.21, 0), U.rot(U.torus(0.08, 0.012, mat(0x9a7340), 0, 0.42, 0, Math.PI), 0, 0, 0));
     bag.position.set(2.35, 0, -1.6); bag.rotation.y = -0.5;
     scene.add(U.shadows(bag, true, true));
-    const lamp = U.group(U.cyl(0.006, 0.006, 1.2, mat(0x2a1a14), 0, 0.6, 0), U.cyl(0.12, 0.28, 0.26, mat(0xd98c3a, { side: T.DoubleSide }), 0, 0, 0, 20), ball(0.06, U.glow(0xfff3c4), 0, -0.06, 0));
-    lamp.position.set(-0.2, 3.55, -0.9);
-    scene.add(lamp);
+    // A pleated reading lamp beside Dave's chair.
+    const brass = mat(0xaf8952, { metalness: .35, roughness: .48 });
+    const lamp = U.group(U.cyl(.19,.22,.07,brass,0,.035,0),
+      U.cyl(.025,.033,1.13,brass,0,.63,0), ball(.083,brass,0,1.18,0));
+    const shade = new T.CylinderGeometry(.18,.32,.38,64,1,true);
+    const vertices = shade.attributes.position;
+    for (let i = 0; i < vertices.count; i++) {
+      const fold = i % 65 % 2 ? .935 : 1;
+      vertices.setXYZ(i,vertices.getX(i)*fold,vertices.getY(i),vertices.getZ(i)*fold);
+    }
+    shade.computeVertexNormals();
+    lamp.add(U.mesh(shade,mat(0xffdea4,{emissive:0x9b6032,emissiveIntensity:.65,side:T.DoubleSide}),0,1.42,0),
+      U.cyl(.316,.316,.018,brass,0,1.235,0), U.cyl(.18,.18,.015,brass,0,1.61,0));
+    lamp.position.set(-1.35,0,-1.8); scene.add(lamp);
+
   }
 
   function chair(scene, t) {
     const cloth = new T.MeshStandardMaterial({ map: t.chair, roughness: 1 }), dark = mat(CHAIR_DARK);
-    const c = U.group(
-      U.box(1.5, 0.4, 1.05, cloth, 0, 0.3, -1.15),           // seat base
-      U.box(1.15, 0.16, 0.95, cloth, 0, 0.55, -1.1),          // cushion
-      U.box(1.5, 1.25, 0.32, cloth, 0, 1.05, -1.7),           // back
-      U.rot(U.cyl(0.18, 0.18, 1.5, cloth, 0, 1.68, -1.68, 18), 0, 0, Math.PI / 2),
-      U.box(0.3, 0.55, 1.05, cloth, -0.66, 0.6, -1.15), U.box(0.3, 0.55, 1.05, cloth, 0.66, 0.6, -1.15),
-      U.rot(U.cyl(0.17, 0.17, 1.05, cloth, -0.66, 0.88, -1.15, 18), Math.PI / 2, 0, 0), U.rot(U.cyl(0.17, 0.17, 1.05, cloth, 0.66, 0.88, -1.15, 18), Math.PI / 2, 0, 0),
-      U.box(0.1, 0.1, 0.1, dark, -0.65, 0.05, -0.68), U.box(0.1, 0.1, 0.1, dark, 0.65, 0.05, -0.68),
-      U.rot(U.box(0.5, 0.04, 0.42, mat(0xece3cf), 0.38, 1.72, -1.6), 0.2, 0.3, -0.2)   // a throw over the back
-    );
+    // Project a subdivided box onto a rounded cushion, preserving flat upholstered faces.
+    function cushion(w,h,d,r,x,y,z) {
+      const geo = new T.BoxGeometry(w,h,d,14,14,14);
+      const pos = geo.attributes.position, normal = geo.attributes.normal;
+      const point = new T.Vector3(), core = new T.Vector3();
+      const limit = new T.Vector3(w/2-r,h/2-r,d/2-r), low = limit.clone().negate();
+      for (let i = 0; i < pos.count; i++) {
+        point.fromBufferAttribute(pos,i); core.copy(point).clamp(low,limit);
+        point.sub(core).normalize(); normal.setXYZ(i,point.x,point.y,point.z);
+        core.addScaledVector(point,r); pos.setXYZ(i,core.x,core.y,core.z);
+      }
+      return U.mesh(geo,cloth,x,y,z);
+    }
+    const c = U.group(cushion(1.55,.44,1.10,.13,0,.35,-1.14),
+      cushion(1.24,.23,1.02,.105,0,.55,-1.09),cushion(1.54,1.40,.42,.18,0,1.14,-1.69));
+    for (const side of [-1,1]) {
+      c.add(cushion(.34,.83,1.13,.16,side*.66,.64,-1.14),
+        U.box(.10,.10,.10,dark,side*.65,.05,-.68));
+    }
+    const throwGeo = new T.PlaneGeometry(.48,1,16,32);
+    const points = throwGeo.attributes.position;
+    for (let i = 0; i < points.count; i++) {
+      const x = points.getX(i), v = .5 - points.getY(i), bend = Math.min(1,v/.55)*Math.PI;
+      points.setXYZ(i,.38+x,1.68+.177*Math.sin(bend)-Math.max(0,v-.55)*.85,
+        -1.69-.22*Math.cos(bend)+.012*Math.cos(x*51));
+    }
+    throwGeo.computeVertexNormals();
+    c.add(U.mesh(throwGeo,new T.MeshStandardMaterial({map:t.plaid,side:T.DoubleSide,roughness:1}),0,0,0));
     c.position.y = -0.22; c.scale.x = 1.25;   // lower and wider, to fit the Meshy Dave
     scene.add(U.shadows(c, true, true));
   }
@@ -301,7 +380,7 @@
     sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
     const sc = sun.shadow.camera; sc.left = -4; sc.right = 4; sc.top = 4; sc.bottom = -4; sc.near = 1; sc.far = 14;
     sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03;
-    const lampLight = new T.PointLight(0xffc27a, 1.4, 6, 1.6); lampLight.position.set(-0.2, 3.3, -0.9);
+    const lampLight = new T.PointLight(0xffc27a, 2.6, 5, 1.6); lampLight.position.set(-1.35, 1.42, -1.8);
     const telly = G.tellyLight = new T.PointLight(0x8fc4ff, 1.2, 5, 1.4); telly.position.set(1.6, 1.0, 0.4);
     scene.add(hemi, sun, sun.target, lampLight, telly);
     room(scene, t); chair(scene, t); dave(scene, t); front(scene, t);
