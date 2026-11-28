@@ -1,9 +1,12 @@
-/* Geezer home prototype (developer mode only). See js/geezer.js. */
+/* British DLC home: Big Dave in his lounge (developer mode only). See js/geezer.js and js/theme.js. */
 .gz { position: fixed; inset: 0; overflow: hidden; touch-action: none; user-select: none; cursor: grab; color: #2a1a14; font: 800 14px var(--body); }
 
 .gz.gz-dragging { cursor: grabbing; }
 
 body.gz-on #hud, body.gz-on .vignette { visibility: hidden; }
+/* the seal's messages, coin floats and warning chips still show over the lounge */
+body.gz-on #toasts, body.gz-on #floats, body.gz-on #sulkChip, body.gz-on #medChip { visibility: visible; }
+body.gz-on #toasts { z-index: 2; bottom: calc(118px + var(--sb)); }
 .gz-top { position: absolute; left: 0; right: 0; top: 0; display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; padding: calc(10px + var(--st)) calc(12px + var(--sr)) 0 calc(12px + var(--sl)); }
 .gz-plate, .gz-coins, .gz-round, .gz-meter, .gz-dock button, .gz-back, .gz-bubble, .gz-tray { background: #f7efe0; border: 3px solid #2a1a14; box-shadow: 0 4px 0 #2a1a14; }
 .gz-plate { border-radius: 14px; padding: 6px 14px 8px; display: grid; transform: rotate(-1.5deg); }
@@ -26,9 +29,16 @@ body.gz-on #hud, body.gz-on .vignette { visibility: hidden; }
 .gz-bubble.pop { animation: gzPop .25s ease-out; }
 @keyframes gzPop { from { transform: translateX(-50%) scale(.6); opacity: 0; } }
 .gz-dock { position: absolute; left: 0; right: 0; bottom: calc(12px + var(--sb)); display: flex; justify-content: center; gap: 9px; padding: 0 8px; pointer-events: none; }
-.gz-dock button { pointer-events: auto; width: 80px; height: 66px; border-radius: 18px; display: grid; place-items: center; align-content: center; gap: 2px; font-size: 11.5px; line-height: 1.05; text-align: center; }
+.gz-dock button { pointer-events: auto; flex: 0 1 80px; min-width: 0; height: 66px; border-radius: 18px; display: grid; place-items: center; align-content: center; gap: 2px; font-size: 11.5px; line-height: 1.05; text-align: center; }
 .gz-dock button:active, .gz-tray button:active { transform: translateY(3px); box-shadow: 0 1px 0 #2a1a14; }
 .gz-di { font-size: 24px; }
+.gz-mess { position: absolute; right: calc(14px + var(--sr)); top: calc(132px + var(--st)); display: flex; align-items: center; gap: 4px; border-radius: 999px; padding: 5px 12px 5px 8px; font-size: 13px; background: #fff3c4; border: 3px solid #2a1a14; box-shadow: 0 3px 0 #2a1a14; animation: gzPop .25s ease-out; }
+.gz-mess span { font-size: 20px; }
+.gz-mess i { font-style: normal; color: #a3402c; }
+.gz-mess:active { transform: translateY(3px); box-shadow: 0 1px 0 #2a1a14; }
+.gz.gz-asleep::before { content: ''; position: absolute; inset: 0; background: rgba(16, 20, 48, .45); pointer-events: none; }
+.gz.gz-asleep::after { content: 'Z z z'; position: absolute; left: 56%; top: 30%; font: 600 34px var(--display); color: #fff; text-shadow: 0 3px 0 #2a1a14; pointer-events: none; animation: gzZ 2.4s ease-in-out infinite; }
+@keyframes gzZ { 50% { transform: translateY(-14px); opacity: .6; } }
 .gz-tray { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(122px + var(--sb)); width: min(440px, calc(100% - 24px)); border-radius: 20px; padding: 10px 12px 12px; }
 .gz-tray-h { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
 .gz-tray-h b { font: 600 18px var(--display); }
@@ -42,6 +52,7 @@ body.gz-on #hud, body.gz-on .vignette { visibility: hidden; }
   .gz-meters { top: calc(10px + var(--st)); left: 190px; right: 190px; }
   .gz-back { left: calc(12px + var(--sl)); transform: none; bottom: calc(16px + var(--sb)); }
   .gz-dock button { height: 56px; }
+  .gz-mess { top: calc(74px + var(--st)); }
   .gz-tray { bottom: calc(76px + var(--sb)); }
   .gz-grid { grid-template-columns: repeat(6, 1fr); }
   .gz-bubble { top: calc(74px + var(--st)); left: 30%; }
