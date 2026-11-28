@@ -71,7 +71,28 @@
       b.quaternion.premultiply(qb.setFromAxisAngle(va, ang));
     }
     pose(list, k) { if (k) for (const p of list) this.turn(p[0], p[1], p[2] * k); }
-    update(dt, t) {
+    shuffle(dt, velocity) {
+      // A quick step out, then draw the trailing foot in. Reverse the cycle when Dave changes direction.
+      const speed = Math.abs(velocity);
+      this.stepWeight = PN.U.damp(this.stepWeight || 0, Math.min(1, speed / 1.6), 16, dt);
+      if (this.stepWeight < 0.005) { this.stepPhase = 0; return; }
+      this.stepPhase = (this.stepPhase || 0) + Math.sign(velocity) * Math.min(speed * 7, 17) * dt;
+      const stride = Math.sin(this.stepPhase) * this.stepWeight;
+      const lift = Math.cos(this.stepPhase) * this.stepWeight;
+      for (const side of ['Left', 'Right']) {
+        const sign = side === 'Left' ? 1 : -1;
+        const reach = sign * (0.12 * this.stepWeight + 0.27 * stride);
+        const bend = Math.max(0, sign * lift);
+        this.turn(side + 'UpLeg', Z, reach);
+        this.turn(side + 'UpLeg', X, -0.52 * bend);
+        this.turn(side + 'Leg', X, 1.05 * bend);
+        this.turn(side + 'Foot', X, -0.52 * bend);
+        this.turn(side + 'Foot', Z, -reach);
+        this.turn(side + 'Arm', Z, -sign * 0.12 * this.stepWeight + 0.08 * stride);
+      }
+      this.turn('Spine1', Z, -0.045 * stride);
+    }
+    update(dt, t, lateralVelocity) {
       const m = this.model; if (!m) return;
       for (const k in m.bones) m.bones[k].quaternion.copy(m.restQ[k]);
       this.g.updateMatrixWorld(true); m.getWorldQuaternion(qm);
@@ -100,6 +121,7 @@
         this.sq.position.y = 0; return;
       }
       this.pose(this.stand ? (this.tray ? TRAY : STAND) : SIT, 1);
+      if (typeof lateralVelocity === 'number' || this.stepWeight > 0.005) this.shuffle(dt, lateralVelocity || 0);
       const br = Math.sin(t * 1.7) * 0.02; this.turn('Spine2', X, br);
       if (lean) { this.turn('Spine', X, lean * 0.3); this.turn('Spine1', X, lean * 0.35); this.turn('Spine2', X, lean * 0.35); this.turn('Head', X, -lean * 0.3); }
       if (roll) this.turn('Spine1', Z, roll);
