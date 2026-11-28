@@ -640,9 +640,10 @@
   };
 
   /* Send feedback: a kind (bug, idea, other), up to 1000 letters, then a thank-you or a polite failure. */
-  UI.feedback = function () {
-    const kinds = [['bug', 'Bug'], ['idea', 'Idea'], ['other', 'Other']];
-    let kind = 'idea';
+  UI.feedback = function (o) {
+    o = o || {};
+    const kinds = [['bug', 'Bug'], ['idea', 'Idea'], ['found', 'How I found it'], ['other', 'Other']];
+    let kind = o.kind || 'idea';
     return UI.modal({
       title: tr('Send feedback'),
       html: '<p>' + tr('What works, what breaks, what you would love to see. The maker reads every one.') + '</p><span class="seg fb-kind">' + kinds.map((k) => '<button type="button" class="' + (k[0] === kind ? 'on' : '') + '" data-k="' + k[0] + '">' + tr(k[1]) + '</button>').join('') + '</span>'

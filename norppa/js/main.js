@@ -151,10 +151,29 @@
     }
     await pupNews();
     await dailyGift();
+    await askFeedback();
     G.ready = true;
     if (PN.Online) PN.Online.joinPending();       // back into a room after a reload
     S.save(state);
     if (PN.Track) PN.Track.start(() => state);
+  }
+
+  /* From the second day on, once a day, until they have sent a note: a friendly ask for feedback. */
+  async function askFeedback() {
+    try {
+      if (!PN.Track || !state.createdAt || (state.dev)) return;
+      const day = (t) => { const d = new Date(t); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
+      const today = day(Date.now());
+      if (day(state.createdAt) === today || PN.Track.sent()) return;
+      if (localStorage.getItem('pikkunorppa.fbask') === today) return;
+      localStorage.setItem('pikkunorppa.fbask', today);
+    } catch (e) { return; }
+    const v = await UI.modal({
+      title: tr('Welcome back!'),
+      html: '<p>' + tr('This game is in beta, so it would be great to hear your feedback! Or tell me how you heard about my little game.') + '</p>',
+      actions: [{ label: tr('Send feedback'), value: 'fb' }, { label: tr('Not now'), value: 'no' }],
+    });
+    if (v === 'fb') await UI.feedback({ kind: 'idea' });
   }
 
   /* The very first minute: a pup wriggles out of the den and gets a name. */

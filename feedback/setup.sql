@@ -17,7 +17,7 @@ alter table feedback enable row level security;
 drop policy if exists "anyone can send feedback" on feedback;
 create policy "anyone can send feedback" on feedback for insert to anon with check (
   char_length(message) between 3 and 1000
-  and (kind is null or kind in ('bug', 'idea', 'other'))
+  and (kind is null or kind in ('bug', 'idea', 'other', 'found'))
   and (lang is null or lang in ('en', 'fi'))
   and (player_id is null or char_length(player_id) <= 64)
   and (version is null or char_length(version) <= 40)
