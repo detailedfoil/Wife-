@@ -248,7 +248,7 @@
     if (sum.pupLost.length) A.play('lost'); else if (bad) A.play('sad'); else A.play('chirp');
     syncPups();
     const morning = hour >= 5 && hour < 11;
-    const title = bad ? tr('While you were away') : morning ? 'Hyvää huomenta!' : tr('Welcome back');
+    const title = bad ? tr('While you were away') : morning ? tr('Hyvää huomenta!') : tr('Welcome back');
     return UI.modal({ title, html: '<p>' + tr('You were gone for {0}.', span(sum.ms)) + '</p><div class="away">' + lines.join('') + '</div>',
       actions: [{ label: bad ? tr('I am here now') : 'Hei, ' + plain() + '!', value: 1 }] }).then(() => { if (!bad && morning) S.learn(state, 'huomenta'); });
   }
@@ -272,7 +272,7 @@
     await UI.modal({ art: PN.Thumbs.get(gift.fish), title: tr('A gift for today'),
       html: '<p>' + (gift.streak > 1 ? tr('Day <b>{0}</b> in a row. ', gift.streak) : '') + tr('The village fisherman left something on the ice.') + '</p><div class="loot">' + coinChip(gift.coins) + itemChip(gift.fish, gift.n) + '</div>'
         + (gift.isNew ? '<p>' + tr('{0} is new for the album.', UI.esc(it.fi)) + '</p>' : ''),
-      actions: [{ label: 'Kiitos!', value: 1 }] });
+      actions: [{ label: tr('Kiitos!'), value: 1 }] });
     S.save(state);
   }
 
@@ -359,6 +359,7 @@
     for (let i = 0; i < list.length; i++) {
       const e = list[i];
       if (e.type === 'word') {
+        if (PN.Theme.geezer) continue;   // the British DLC has no Finnish word lessons
         const w = D.words[e.id];
         UI.toast(tr('<em>{0}</em> means {1}.', UI.esc(w.fi), UI.esc(w.en)), 'book', 'word', 3600);
         A.play('word', 0.4);
@@ -976,7 +977,7 @@
     }
     if (loot.kind === 'coins') {
       A.play('coin'); FX.coins(head(), 6);
-      return UI.modal({ title: tr('Sunken coins'), html: '<div class="bigscore">+' + loot.n + '</div><p>' + tr('{0} came up with a flipperful of coins.', plain()) + '</p>' + helpNote(loot), actions: [{ label: 'Kiitos!', value: 1 }] });
+      return UI.modal({ title: tr('Sunken coins'), html: '<div class="bigscore">+' + loot.n + '</div><p>' + tr('{0} came up with a flipperful of coins.', plain()) + '</p>' + helpNote(loot), actions: [{ label: tr('Kiitos!'), value: 1 }] });
     }
     const it = PN.items[loot.id], rare = tr(RARE[it.rarity]);
     A.play(loot.isNew ? 'award' : 'sparkle');
@@ -1110,12 +1111,12 @@
       const r = S.wake(state);
       if (!r.ok) return;
       if (r.grumpy) UI.toast(tr('{0} was not done sleeping.', nm()), 'grump');
-      else if (h >= 5 && h < 11) { UI.toast('Hyvää huomenta, ' + plain() + '!', 'sun'); S.learn(state, 'huomenta'); }
+      else if (h >= 5 && h < 11) { UI.toast(tr('Hyvää huomenta, {0}!', plain()), 'sun'); S.learn(state, 'huomenta'); }
     } else {
       const r = S.tuck(state, now);
       if (!r.ok) { A.play('nope'); seal.gesture('no'); UI.toast(tr('{0} is not sleepy yet.', nm()), 'zzz'); return; }
       tiredSeen = true;
-      UI.toast(r.night ? 'Hyvää yötä, ' + plain() + '.' : tr('Time for a nap.'), 'moon');
+      UI.toast(r.night ? tr('Hyvää yötä, {0}.', plain()) : tr('Time for a nap.'), 'moon');
     }
     UI.closeSheet(); UI.refresh();
   };
