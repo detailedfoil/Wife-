@@ -14,6 +14,18 @@
     localStorage.removeItem('pikkunorppa.geezer');        // the old look-only prototype switch, replaced by this
   } catch (e) { /* private browsing: the seal it is */ }
 
+  /* A shop picture: the emoji on a round coloured plate. */
+  function plate(emoji, bg, size) {
+    const c = document.createElement('canvas'); c.width = c.height = size;
+    const g = c.getContext('2d'), r = size / 2;
+    g.fillStyle = bg; g.beginPath(); g.arc(r, r, r * 0.86, 0, Math.PI * 2); g.fill();
+    g.lineWidth = size * 0.05; g.strokeStyle = 'rgba(42, 26, 20, .85)'; g.stroke();
+    g.font = Math.round(size * 0.52) + 'px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(emoji, r, r * 1.06);
+    return c.toDataURL('image/png');
+  }
+
   PN.Theme = {
     id,
     geezer: id === 'geezer',
@@ -21,6 +33,27 @@
     /* Rewordings for the theme that is on: English line (the key PN.L is called with) -> [English, Finnish]. Filled by dlc-*.js. */
     words: {},
     saveKey(base) { return base + THEMES[id].save; },
+    /* An item pack: { id: [emoji, picture background, English name, Finnish name, English note, Finnish note] }. The items keep
+       their ids and numbers; only their names, notes and shop pictures change, and the names follow the language. */
+    pack(map) {
+      if (!this.geezer) return;
+      const names = () => {
+        const fi = PN.lang === 'fi';
+        const lists = PN.DATA ? [PN.DATA.FISH, PN.DATA.FOODS, PN.DATA.WEAR, PN.DATA.DECOR, PN.DATA.TRINKETS] : [];
+        const set = (it, f) => { it.fi = fi ? f[3] : f[2]; it.en = f[2]; it.note = f[4]; };
+        for (const id in map) if (PN.items[id]) set(PN.items[id], map[id]);
+        lists.forEach((list) => (list || []).forEach((it) => { if (map[it.id]) set(it, map[it.id]); }));   // the shop lists hold their own copies
+      };
+      names();
+      const setLang = PN.setLang, itemNote = PN.itemNote, build = PN.Thumbs.build;
+      PN.setLang = function () { const out = setLang.apply(this, arguments); names(); return out; };
+      PN.itemNote = (it) => (map[it.id] ? map[it.id][PN.lang === 'fi' ? 5 : 4] : itemNote(it));
+      PN.Thumbs.build = function (size) {
+        const out = build.apply(this, arguments);
+        for (const id in map) PN.Thumbs.map[id] = plate(map[id][0], map[id][1], size || 128);
+        return out;
+      };
+    },
     /* Change theme and start the game again in it. The caller saves first. */
     set(next) {
       try { if (next === 'geezer') localStorage.setItem(KEY, 'geezer'); else localStorage.removeItem(KEY); } catch (e) { return false; }

@@ -32,38 +32,7 @@
     lakkamehu: ['🍋', '#f3e27a', 'Honey and lemon', 'Hunajasitruuna', 'A hot honey and lemon drink. Makes a poorly Dave better.', 'Kuuma hunaja-sitruunajuoma. Parantaa kipeän Daven.'],
   };
 
-  /* The names follow the language: the game shows an item's own name from its fi field, in both languages. */
-  function names() {
-    const fi = PN.lang === 'fi';
-    for (const id in FOOD) {
-      const it = PN.items[id], f = FOOD[id];
-      if (!it) continue;
-      it.fi = fi ? f[3] : f[2]; it.en = f[2]; it.note = f[4];
-    }
-  }
-  names();
-  const setLang = PN.setLang;
-  PN.setLang = function () { const out = setLang.apply(this, arguments); names(); return out; };
-  const itemNote = PN.itemNote;
-  PN.itemNote = (it) => (FOOD[it.id] ? (PN.lang === 'fi' ? FOOD[it.id][5] : FOOD[it.id][4]) : itemNote(it));
-
-  /* Pictures: the emoji on a round coloured plate, in place of the 3D fish and food. */
-  function picture(f, size) {
-    const c = document.createElement('canvas'); c.width = c.height = size;
-    const g = c.getContext('2d'), r = size / 2;
-    g.fillStyle = f[1]; g.beginPath(); g.arc(r, r, r * 0.86, 0, Math.PI * 2); g.fill();
-    g.lineWidth = size * 0.05; g.strokeStyle = 'rgba(42, 26, 20, .85)'; g.stroke();
-    g.font = Math.round(size * 0.52) + 'px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
-    g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText(f[0], r, r * 1.06);
-    return c.toDataURL('image/png');
-  }
-  const build = PN.Thumbs.build;
-  PN.Thumbs.build = function (size) {
-    const out = build.apply(this, arguments);
-    for (const id in FOOD) PN.Thumbs.map[id] = picture(FOOD[id], size || 128);
-    return out;
-  };
+  PN.Theme.pack(FOOD);
 
   /* Lines around food, the need bars and the larder, in Dave's words. */
   Object.assign(PN.Theme.words, {
