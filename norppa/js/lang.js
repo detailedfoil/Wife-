@@ -1256,7 +1256,8 @@
 
   /* The text for this language, with {0}, {1} filled in from the other arguments. */
   PN.L = function (s) {
-    let out = fi() && FI[s] != null ? FI[s] : bare(s);
+    const tw = PN.Theme && PN.Theme.geezer && PN.Theme.words[s];   // a theme pack (British DLC) can reword a line: [English, Finnish]
+    let out = tw ? (fi() ? tw[1] : tw[0]) : fi() && FI[s] != null ? FI[s] : bare(s);
     if (arguments.length > 1) { const a = arguments; out = out.replace(/\{(\d)\}/g, (m, i) => a[+i + 1]); }
     return seal(out);
   };
