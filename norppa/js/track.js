@@ -77,14 +77,15 @@
     if (times.length >= 5 || (times.length && Date.now() - times[times.length - 1] < 60e3)) return Promise.resolve('slow');
     if (typeof fetch !== 'function') return Promise.resolve('fail');
     const st = state();
-    const row = { player_id: player, kind: ['bug', 'idea', 'other'].includes(kind) ? kind : 'other', message: text, lang: PN.lang === 'fi' ? 'fi' : 'en', version: String(PN.UPDATED || ''), level: levelOf(), dev: !!(st && st.dev) };
+    const row = { player_id: player, kind: ['bug', 'idea', 'other', 'found'].includes(kind) ? kind : 'other', message: text, lang: PN.lang === 'fi' ? 'fi' : 'en', version: String(PN.UPDATED || ''), level: levelOf(), dev: !!(st && st.dev) };
     return fetch(URL + '/rest/v1/feedback', { method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal' }, body: JSON.stringify(row) })
-      .then((res) => { if (!res.ok) return 'fail'; times.push(Date.now()); store.set(FBK, JSON.stringify(times)); return 'ok'; })
+      .then((res) => { if (!res.ok) return 'fail'; times.push(Date.now()); store.set(FBK, JSON.stringify(times)); store.set('pikkunorppa.fbsent', '1'); return 'ok'; })
       .catch(() => 'fail');
   }
 
   PN.Track = {
     feedback,
+    sent: () => !!store.get('pikkunorppa.fbsent'),
     /* Called once the game is up. getter returns the saved state. */
     start(getter) {
       getState = getter;
