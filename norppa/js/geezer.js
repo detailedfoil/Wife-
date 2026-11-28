@@ -22,12 +22,11 @@
     'Proper geezer': 'Aito äijä',
     'Belly': 'Maha', 'Mood': 'Fiilis', 'Oomph': 'Puhti', 'Fresh': 'Raikas',
     'Scran': 'Safka', 'Telly': 'Telkkari', 'Bath': 'Kylpy', 'Corner shop': 'Kioski',
-    'What are you having?': 'Mitä otat?',
-    'Bacon butty': 'Pekonisämpylä', 'Pie and mash': 'Piiras ja muusi', 'Full English': 'Englantilainen aamiainen',
-    'Chippy tea': 'Fish and chips', 'Cuppa': 'Kuppi teetä', 'Gaffer fizzy pop': 'Gaffer-limu',
-    'Comfy slippers': 'Mukavat tohvelit', 'Bigger telly': 'Isompi telkkari', 'Footy shirt': 'Futispaita',
-    'Air fryer': 'Airfryer', 'Lava lamp': 'Laavalamppu', 'Dartboard': 'Tikkataulu',
-    'Just a look for now: nothing to buy yet.': 'Vain esikatselu: mitään ei voi vielä ostaa.',
+    'Kip': 'Torkut', 'Wake up': 'Herätys', 'Tidy up': 'Siivoa',
+    'Zzz... five more minutes...': 'Zzz... viisi minuuttia vielä...',
+    'Hmph. Not now.': 'Hmph. Ei nyt.',
+    'Cheers for that.': 'Kiitti tästä.',
+    'Bin that, would you?': 'Heitätkö tuon roskiin?',
     'Alright, mate?': 'Moro, kaveri!',
     'Pass us the remote.': 'Ojenna se kaukosäädin.',
     'I\'m not lazy, I\'m on energy saving mode.': 'En ole laiska, olen virransäästötilassa.',
@@ -37,8 +36,6 @@
     'Oi, ref! You need glasses!': 'Hei tuomari! Hanki lasit!',
     'Just one more episode.': 'Vielä yksi jakso.',
     'Snooker\'s on. Shh.': 'Snookeria tulee. Hys.',
-    'A bath? I had one last month.': 'Kylpy? Kävin viime kuussa.',
-    'Go on then. Lots of bubbles, mind.': 'No okei. Paljon kuplia sitten.',
     'Lovely jubbly!': 'Herkkua!',
     'That hits the spot.': 'Tätä mä tarvitsin.',
     'Proper scran, that.': 'Kunnon safkaa.',
@@ -52,11 +49,9 @@
   const $ = (id) => document.getElementById(id);
   const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
-  const FOOD = [['Bacon butty', '🥓'], ['Pie and mash', '🥧'], ['Full English', '🍳'], ['Chippy tea', '🐟'], ['Cuppa', '☕'], ['Gaffer fizzy pop', '🥤']];
-  const SHOP = [['Comfy slippers', '🥿', 80], ['Bigger telly', '📺', 900], ['Footy shirt', '👕', 150], ['Air fryer', '🍟', 300], ['Lava lamp', '🪔', 120], ['Dartboard', '🎯', 200]];
-  const IDLE = ['Alright, mate?', 'Pass us the remote.', 'I\'m not lazy, I\'m on energy saving mode.', 'Kettle on, is it?', 'Mind the pizza box.'];
   const TELLY = ['Get in! What a goal!', 'Oi, ref! You need glasses!', 'Just one more episode.', 'Snooker\'s on. Shh.'];
   const YUM = ['Lovely jubbly!', 'That hits the spot.', 'Proper scran, that.'];
+  const PATTED = ['Alright, mate?', 'Cheers for that.', 'Pass us the remote.', 'I\'m not lazy, I\'m on energy saving mode.', 'Kettle on, is it?', 'Mind the pizza box.'];
 
   function build() {
     root = document.createElement('div');
@@ -70,8 +65,9 @@
       + '<button class="gz-back" id="gzBack" data-l="Back to the seal">' + tr('Back to the seal') + '</button>'
       + '<div class="gz-bubble" id="gzBubble" hidden></div>'
       + '<div class="gz-tray" id="gzTray" hidden></div>'
-      + '<nav class="gz-dock">' + [['feed', 'Scran', '🍔'], ['telly', 'Telly', '📺'], ['bath', 'Bath', '🛁'], ['shop', 'Corner shop', '🏪']]
-        .map((d) => '<button data-gz="' + d[0] + '"><span class="gz-di">' + d[2] + '</span><span data-l="' + d[1] + '">' + tr(d[1]) + '</span></button>').join('') + '</nav>';
+      + '<button class="gz-mess" id="gzMess" data-gz="tidy" hidden><span>🍕</span><b data-l="Tidy up">' + tr('Tidy up') + '</b><i id="gzMessN"></i></button>'
+      + '<nav class="gz-dock">' + [['feed', 'Scran', '🍔'], ['telly', 'Telly', '📺'], ['bath', 'Bath', '🛁'], ['sleep', 'Kip', '💤'], ['shop', 'Corner shop', '🏪']]
+        .map((d) => '<button data-gz="' + d[0] + '"><span class="gz-di">' + d[2] + '</span><span' + (d[0] === 'sleep' ? ' id="gzSleepL"' : ' data-l="' + d[1] + '"') + '>' + tr(d[1]) + '</span></button>').join('') + '</nav>';
     const hud = $('hud');
     hud.parentNode.insertBefore(root, hud.nextSibling);
     tray = $('gzTray');
@@ -142,13 +138,39 @@
   function act(name) { PN.Geezer3D.act(name); }
   function tap() { if (PN.Audio) PN.Audio.play('tap'); }
 
-  function openTray(kind) {
-    const isShop = kind === 'shop';
-    const list = isShop ? SHOP : FOOD;
-    tray.innerHTML = '<div class="gz-tray-h"><b>' + tr(isShop ? 'Corner shop' : 'What are you having?') + '</b><button data-gz="close" aria-label="' + tr('Close') + '">✕</button></div>'
-      + (isShop ? '<p class="gz-note">' + tr('Just a look for now: nothing to buy yet.') + '</p>' : '')
-      + '<div class="gz-grid">' + list.map((it, i) => '<button data-gz="' + (isShop ? 'buy' : 'eat') + '" data-i="' + i + '"><span class="gz-ti">' + it[1] + '</span><span>' + tr(it[0]) + '</span>' + (isShop ? '<small>' + it[2] + '</small>' : '') + '</button>').join('') + '</div>';
-    tray.hidden = false;
+  /* The dock and Dave himself use the seal's own rules (Sim and Game), so his needs, coins and timers work just the same.
+     Only the words and the room are his. The food, play and shop sheets are still the seal's until later DLC stages. */
+  const G = () => PN.Game;
+  function patDave() {
+    const st = G().state;
+    if (G().busy) return;
+    const r = PN.Sim.pet(st, Date.now());
+    if (r.asleep) { say('Zzz... five more minutes...'); return; }
+    if (r.sulking) { if (PN.Audio) PN.Audio.play('hmph'); say('Hmph. Not now.'); PN.UI.refresh(); return; }
+    say(pick(PATTED)); act('nod'); PN.UI.refresh();
+  }
+  function tidy() {
+    const st = G().state;
+    if (!st.poops.length || G().busy) return;
+    const r = PN.Sim.cleanPoop(st, st.poops.length - 1);
+    if (!r.ok) return;
+    if (PN.Audio) { PN.Audio.play('pop'); PN.Audio.play('coin', 0.3); }
+    const m = $('gzMess').getBoundingClientRect();
+    PN.UI.float('+1', m.left + m.width / 2, m.top - 10, '#ffd45c');
+    if (!st.poops.length) say('Cheers for that.');
+    PN.UI.refresh();
+  }
+  /* Eating goes through the seal's feed sheet; Dave lifts his can and says something when food goes down. */
+  let fedHooked = false;
+  function hookFeed() {
+    if (fedHooked || !G().feed) return;
+    fedHooked = true;
+    const feed = G().feed;
+    G().feed = function () {
+      const before = G().state.counters.feeds, out = feed.apply(this, arguments);
+      if (on() && G().state.counters.feeds > before) { act('sip'); setTimeout(() => say(pick(YUM)), 600); }
+      return out;
+    };
   }
 
   function onClick(e) {
@@ -156,19 +178,19 @@
     const b = e.target.closest('[data-gz], #gzSettings, #gzBack');
     if (!b) {
       if (!tray.hidden && !e.target.closest('.gz-tray')) { tray.hidden = true; return; }
-      if (e.target === root && PN.Geezer3D.hitDave(e.clientX, e.clientY, innerWidth, innerHeight)) { tap(); say(pick(IDLE)); act('nod'); }
+      if (e.target === root && PN.Geezer3D.hitDave(e.clientX, e.clientY, innerWidth, innerHeight)) { tap(); patDave(); }
       return;
     }
     if (b.id === 'gzSettings') { tap(); PN.UI.openSheet('settings'); return; }
     if (b.id === 'gzBack') { tap(); PN.Game.themeToggle(); return; }
     const k = b.dataset.gz;
+    if (k === 'tidy') { tidy(); return; }
     tap();
-    if (k === 'feed' || k === 'shop') openTray(k);
-    else if (k === 'close') tray.hidden = true;
-    else if (k === 'eat') { tray.hidden = true; act('sip'); setTimeout(() => say(pick(YUM)), 600); }
-    else if (k === 'buy') say('Just a look for now: nothing to buy yet.');
-    else if (k === 'telly') { tray.hidden = true; act('telly'); say(pick(TELLY)); }
-    else if (k === 'bath') { tray.hidden = true; say(Math.random() < 0.7 ? 'A bath? I had one last month.' : 'Go on then. Lots of bubbles, mind.'); act('nod'); }
+    if (k === 'feed') PN.UI.openSheet('feed');
+    else if (k === 'telly') { PN.UI.openSheet('play'); if (!G().state.asleep) { act('telly'); say(pick(TELLY)); } }
+    else if (k === 'bath') G().sauna();
+    else if (k === 'sleep') G().sleepToggle();
+    else if (k === 'shop') PN.UI.openSheet('shop');
   }
 
   /* Show it only on the home screen, only in developer mode. */
@@ -182,7 +204,13 @@
     document.body.classList.toggle('gz-on', show);
     if (show) start(); else stop();
     if (!show) return;
+    hookFeed();
     $('gzCoins').textContent = Math.floor(G.state.coins).toLocaleString();
+    const asleep = !!G.state.asleep, mess = G.state.poops.length;
+    root.classList.toggle('gz-asleep', asleep);
+    $('gzSleepL').textContent = tr(asleep ? 'Wake up' : 'Kip');
+    $('gzMess').hidden = !mess || asleep;
+    $('gzMessN').textContent = mess > 1 ? '×' + mess : '';
     root.querySelectorAll('.gz-meter').forEach((m) => {
       const v = Math.max(0, Math.min(100, G.state.stats[m.dataset.stat] || 0));
       m.querySelector('i').style.width = v + '%';
