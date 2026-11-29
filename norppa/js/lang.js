@@ -632,6 +632,8 @@
     'Sends anonymous numbers (which games, how long, coins, progress, how the game runs) to the maker. No name or personal details.': 'Lähettää tekijälle nimettömiä lukuja (mitkä pelit, kuinka kauan, kolikot, eteneminen, miten peli toimii). Ei nimeä eikä henkilötietoja.',
     'Off to begin with. Switch it on and {seal} needs medicine every day from 5am, starting today, or gets anxiety until it is taken.': 'Aluksi pois päältä. Kun kytket sen päälle, hän tarvitsee lääkkeensä joka päivä klo 5 alkaen, tästä päivästä lähtien, tai hän on ahdistunut, kunnes on saanut sen.',
     'Sky': 'Taivas',
+    'Game preview videos': 'Pelien esittelyvideot',
+    'Watch the short clip a player sees before unlocking a game.': 'Katso lyhyt video, jonka pelaaja näkee ennen pelin avaamista.',
     'Changed your mind? You can lock it again for every coin back within a day, once.': 'Muutitko mielesi? Voit lukita sen uudelleen ja saada kaikki kolikot takaisin vuorokauden sisällä, kerran.',
     'Lock {0} again and get {1} coins back? You can only do this once for each game.': 'Lukitaanko {0} uudelleen ja saat {1} kolikkoa takaisin? Tämän voi tehdä vain kerran kutakin peliä kohden.',
     'Lock it again': 'Lukitse uudelleen',

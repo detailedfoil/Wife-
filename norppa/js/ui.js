@@ -529,6 +529,7 @@
         + '<button class="row online-row" data-do="online"><span class="ic-wrap">' + ic('globe') + '</span><span class="txt"><b>' + tr('Online trial') + '</b><span class="d">' + tr('Make or join a room with a friend: both seals on the shore, and games against each other. Still being tried out.') + '</span></span></button>'
         + (devShown(st) ? '<div class="row" data-do="devtoggle" role="button" tabindex="0"><span class="ic-wrap">' + ic('bolt') + '</span><span class="txt"><b>' + tr('Developer mode') + '</b><span class="d">' + tr('Everything in the shop and the games is free. Your save from before is kept, and Reset brings it back.') + '</span></span><span class="toggle' + (st.dev ? ' on' : '') + '"></span></div>' : '')
         + (st.dev ? '<label class="dev-find"><span class="ic-wrap">' + ic('search') + '</span><input type="search" class="dev-search" placeholder="' + tr('Search developer options') + '" aria-label="' + tr('Search developer options') + '"></label><p class="note dev-none" hidden>' + tr('No developer options match.') + '</p>'
+          + '<div class="row dev-row"><span class="ic-wrap">' + ic('star') + '</span><span class="txt"><b>' + tr('Game preview videos') + '</b><span class="d">' + tr('Watch the short clip a player sees before unlocking a game.') + '</span><span class="chips wrap" style="margin-top:8px">' + PN.GAME_ORDER.filter((id) => PN.GAMES[id].price > 0).map((id) => '<button class="chip-btn" data-do="devpeek" data-id="' + id + '">' + tr(PN.GAMES[id].title) + '</button>').join('') + '</span></span></div>'
           + '<button class="row dev-row" data-do="devcreate"><span class="ic-wrap">' + ic('seal') + '</span><span class="txt"><b>' + tr('Try the seal creator') + '</b><span class="d">' + tr('Open the new-seal creator with a random kuutti, just to test it. Nothing is saved and your seal stays exactly as it is.') + '</span></span></button>' : '')
         + (st.dev && st.settings.medicine ? '<button class="row dev-row" data-do="devmed"><span class="ic-wrap">' + ic('med') + '</span><span class="txt"><b>' + tr('Medicine is due now') + '</b><span class="d">' + tr('Forget the medicine for today and make it overdue, for testing.') + '</span></span></button>' : '')
         + (st.dev ? '<button class="row dev-row" data-do="online"><span class="ic-wrap">' + ic('globe') + '</span><span class="txt"><b>' + tr('Play online (test)') + '</b><span class="d">' + tr('Make or join a room with a friend: both seals on the shore, and games against each other. Still a prototype.') + '</span></span></button>' : '')
@@ -597,6 +598,7 @@
     else if (act === 'devdirty') game.devDirty();
     else if (act === 'devtut') game.devTutorials();
     else if (act === 'devcreate') PN.Clinic.create({ mock: true });
+    else if (act === 'devpeek') game.previewGame(id);
     else if (act === 'devmed') game.devMed();
     else if (act === 'devpup') game.devPup(id);
     else if (act === 'callpup') game.callPup(+id);

@@ -1300,6 +1300,12 @@
     UI.toast(tr('{0} is locked again. {1} coins back.', title, r.coins), 'coin');
     UI.renderSheet(); UI.refresh();
   };
+  /* Developer mode: the preview clip of any game, owned or not, to check them. */
+  G.previewGame = function (id) {
+    const g = PN.GAMES[id]; if (!g || !state.dev) return;
+    A.play('tap');
+    UI.modal({ title: tr(g.title), html: '<video class="game-peek" src="art/previews/' + id + '.mp4" autoplay muted loop playsinline preload="auto"></video><p>' + tr(g.text, UI.esc(state.name)) + '</p>', actions: [{ label: tr('Close'), value: 0 }] });
+  };
   G.unlockGame = async function (id) {
     const g = PN.GAMES[id], title = tr(g.title), cost = S.price(state, g.price);
     if (state.coins < cost) { A.play('nope'); UI.toast(tr('Not enough coins yet. Games and dives earn more.'), 'coin', 'bad'); return; }
