@@ -168,7 +168,7 @@
     if (env.polarNight) extra = ' It is <em>kaamos</em>, the polar night: the sun stays below the horizon.';
     else if (env.midnightSun) extra = ' It is the time of <em>yötön yö</em>, when the sun does not set.';
     else if (env.blue) extra = ' This is <em>sininen hetki</em>, the blue moment.';
-    const where = env.live ? ' ' + tr('Live weather from Tampere, where it is {0}.', PN.Astro.wallClock(PN.World.now())) : '';
+    const where = env.live ? ' ' + (PN.Astro.WX_PLACE === 'Tampere' ? tr('Live weather from Tampere, where it is {0}.', PN.Astro.wallClock(PN.World.now())) : PN.Astro.WX_PLACE ? tr('Live weather from {0}, where it is {1}.', esc(PN.Astro.WX_PLACE), PN.Astro.wallClock(PN.World.now())) : tr('Live weather from where you are.')) : '';
     UI.toast(tr('<b>{0}C</b> and {1} at the lake.', temp(env.temp), tr(c.text)) + where + (extra ? tr(extra) : ''), c.icon, '', env.live ? 6000 : 4200);
   };
 
@@ -498,7 +498,9 @@
       const updatedText = () => { try { return new Date(PN.UPDATED).toLocaleString(PN.lang === 'fi' ? 'fi-FI' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }); } catch (e) { return PN.UPDATED; } };
       const devShown = (s) => s.dev || (() => { try { return !!localStorage.getItem('pikkunorppa.devshown'); } catch (e) { return false; } })();
       const tog = (k, label, icon, text) => '<button class="row" data-do="toggle" data-id="' + k + '" role="switch" aria-checked="' + !!st.settings[k] + '"><span class="ic-wrap">' + ic(icon) + '</span><span class="txt"><b>' + tr(label) + '</b><span class="d">' + tr(text) + '</span></span><span class="toggle' + (st.settings[k] ? ' on' : '') + '"></span></button>';
-      const seg = ['live', 'day', 'night'].map((m) => '<button class="' + (st.settings.sky === m ? 'on' : '') + '" data-do="sky" data-id="' + m + '">' + tr({ live: 'Real time', day: 'Day', night: 'Night' }[m]) + '</button>').join('');
+      const skyNames = st.dev ? { local: 'Where I am', live: 'Lapland', day: 'Day', night: 'Night' } : { live: 'Real time', day: 'Day', night: 'Night' };
+      const seg = Object.keys(skyNames).map((m) => '<button class="' + (st.settings.sky === m ? 'on' : '') + '" data-do="sky" data-id="' + m + '">' + tr(skyNames[m]) + '</button>').join('');
+      const skyText = st.dev ? (st.settings.sky === 'local' && st.settings.place ? tr(st.settings.place.name ? 'Where I am shows the real daylight and weather in {0}. Tap it again to look for a different place.' : 'Where I am shows the real daylight and weather where you are. Tap it again to look again.', esc(st.settings.place.name || '')) : tr('Where I am uses your location, or a town you type, for real daylight and weather. Lapland shows the daylight over Inari and the weather in Tampere.')) : tr('Real time shows the daylight over Inari in Lapland and the weather in Tampere as they are right now.');
       const lang = ['en', 'fi'].map((m) => '<button class="' + (PN.lang === m ? 'on' : '') + '" data-do="lang" data-id="' + m + '">' + { en: 'English', fi: 'Suomi' }[m] + '</button>').join('');
       return '<div class="rows">' + tog('sound', 'Sound', 'sound', 'Squeaks, splashes and chimes.') + tog('music', 'Music', 'music', 'Gentle little melodies, with room for quiet.')
         + tog('mumMode', 'Mum Mode', 'heart', 'Slower minigames, fewer obstacles and more room for mistakes.')
@@ -514,7 +516,7 @@
         })() : '')
         + tog('stats', 'Share play stats', 'globe', 'Sends anonymous numbers (which games, how long, coins, progress, how the game runs) to the maker. No name or personal details.')
         + '<div class="row"><span class="ic-wrap">' + ic('globe') + '</span><span class="txt"><b>' + tr('Language') + '</b><span class="d">' + tr('Play in English or in Finnish.') + '</span><span class="seg" style="margin-top:8px;display:inline-flex">' + lang + '</span></span></div>'
-        + '<div class="row"><span class="ic-wrap">' + ic('sun') + '</span><span class="txt"><b>' + tr('Sky') + '</b><span class="d">' + tr('Real time shows the daylight over Inari in Lapland and the weather in Tampere as they are right now.') + '</span><span class="seg" style="margin-top:8px;display:inline-flex">' + seg + '</span></span></div>'
+        + '<div class="row"><span class="ic-wrap">' + ic('sun') + '</span><span class="txt"><b>' + tr('Sky') + '</b><span class="d">' + skyText + '</span><span class="seg" style="margin-top:8px;display:inline-flex">' + seg + '</span></span></div>'
         + '<div class="row"><span class="ic-wrap">' + ic('book') + '</span><span class="txt"><b>' + tr('Move to another device') + '</b><span class="d">' + tr('Your seal is saved on this device only. A save code lets you carry it to another one.') + '</span><span class="btn-row"><button class="btn small ghost" data-do="export">' + tr('Get save code') + '</button><button class="btn small ghost" data-do="import">' + tr('Use a save code') + '</button></span></span></div>'
         + '<div class="row"><span class="ic-wrap">' + ic('refresh') + '</span><span class="txt"><b>' + tr('Reset high scores') + '</b><span class="d">' + tr('Set the best score of every game back to zero. Coins and everything else stay.') + '</span><span class="btn-row"><button class="btn small ghost" data-do="resetscores">' + tr('Reset high scores') + '</button></span></span></div>'
         + '<div class="row"><span class="ic-wrap rose">' + ic('close') + '</span><span class="txt"><b>' + tr('Start over') + '</b><span class="d">' + tr('Say goodbye to {0} and begin again with a new pup.', esc(st.name)) + '</span><span class="btn-row"><button class="btn small ghost" data-do="reset">' + tr('Start over') + '</button></span></span></div>'
@@ -576,7 +578,7 @@
     else if (act === 'dive') game.dive();
     else if (act === 'instrument') game.setSetting('instrument', id);
     else if (act === 'toggle') game.setSetting(id, !game.state.settings[id]);
-    else if (act === 'sky') game.setSetting('sky', id);
+    else if (act === 'sky') { if (id === 'local') game.localSky(); else game.setSetting('sky', id); }
     else if (act === 'lang') game.setSetting('lang', id);
     else if (act === 'rename') game.rename();
     else if (act === 'update') game.checkUpdate();
