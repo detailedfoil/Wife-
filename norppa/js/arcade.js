@@ -2297,6 +2297,134 @@
   })();
 
 
+  /* ---------- Löyly: the first sauna game, back as a choice beside the pull-her-out sauna (developer mode, player feedback 29 Nov) ----------
+     Played like the fishing in Stardew Valley. A needle (how hot she feels) wanders up and down the thermometer.
+     Hold to throw water on the stones and the green band rises; let go and it sinks. Keep the needle in the green
+     to fill the calm meter. Fill it and the round is won, then the next one is harder. Let it run dry and it is over. */
+  const loyly = (() => {
+    let ladle, water, stream, pour = 0;
+    const stoveX = -0.95, lip = new T.Vector3(), target = new T.Vector3(stoveX, 0.03, 1.0), up = new T.Vector3(0, 1, 0), delta = new T.Vector3();
+    let view = null, steam = null, stones = null, el = null, zoneEl = null, pinEl = null, calmEl = null, padEl = null;
+    let goal = 7, lvl = 0, band = 0, bandV = 0, size = 0.3, pin = 0.4, pinT = 0.5, pinV = 0, hop = 0, calm = 0.35, round = 0, hold = false, live = false, rest = 0, splash = 0;
+    function build() {
+      view = stage('#3a2114', '#6b4023', { ground: 0x5a3a22, hemi: 1.7, key: 1.3 });
+      const sc = view.scene;
+      const wood = U.mat(0xb9824d, { roughness: 0.85 }), dark = U.mat(0x8a5a32, { roughness: 0.9 });
+      sc.add(U.box(9, 6, 0.2, wood, 0, 1.6, -1.7));
+      for (let i = -5; i <= 5; i++) sc.add(U.box(0.035, 6, 0.03, dark, i * 0.8, 1.6, -1.58));
+      sc.add(U.box(9, 0.2, 6, dark, 0, -1.05, 0.6));
+      sc.add(U.box(5.2, 0.16, 1.5, wood, -0.4, -0.08, -0.85));            // the bench she sits on
+      sc.add(U.box(5.2, 0.14, 0.9, wood, -0.4, -0.6, 0.25));              // the step below it
+      sc.add(U.box(1.0, 0.95, 0.9, U.mat(0x33363d, { roughness: 0.6, metalness: 0.4 }), stoveX, -0.62, 1.0));   // the stove
+      stones = new T.MeshStandardMaterial({ color: 0x6a3a24, emissive: 0xff5a1a, roughness: 1 });
+      for (let i = 0; i < 9; i++) sc.add(U.ball(0.17 + rnd() * 0.06, i % 3 ? U.mat(0x55524f, { roughness: 1 }) : stones, stoveX + rs(0.3), -0.1 + rnd() * 0.08, 1.0 + rs(0.26), 1, 0.8, 1, 8, 6));
+      const lamp = new T.PointLight(0xffa85a, 6, 9); lamp.position.set(stoveX, 0.5, 1.7); sc.add(lamp);
+      steam = Puffs(sc, 50, 0xffffff, 0.5);
+      // Pivot at the bowl: the long wooden handle tips as water runs over its left lip.
+      ladle = new T.Group(); ladle.position.set(stoveX + 0.3, 1.0, 1.25);
+      const ladleWood = U.mat(0xc7945b, { roughness: 0.8 });
+      ladle.add(U.mesh(new T.SphereGeometry(0.19, 24, 12, 0, PI * 2, PI / 2, PI / 2), ladleWood, 0, 0, 0));
+      const rim = U.torus(0.19, 0.025, ladleWood, 0, 0, 0, PI * 2, 24); rim.rotation.x = PI / 2; ladle.add(rim);
+      ladle.add(U.rod([0.15, -0.03, 0], [0.78, 0.22, 0], 0.035, ladleWood, 16));
+      water = U.cyl(0.155, 0.155, 0.012, U.mat(0x8ed9f5, { transparent: true, opacity: 0.85 }), 0, -0.035, 0, 24); ladle.add(water); sc.add(ladle);
+      stream = U.cyl(0.018, 0.025, 1, U.mat(0x9cdef7, { transparent: true, opacity: 0.8 }), 0, 0, 0, 12); stream.visible = false; sc.add(stream);
+
+      view.camera.position.set(0, 0.9, 5.6);
+      el = document.getElementById('saunaGauge'); zoneEl = document.getElementById('sgZone'); pinEl = document.getElementById('sgPin'); calmEl = document.getElementById('sgCalm'); padEl = document.getElementById('saunaPad');
+      padEl.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); padEl.setPointerCapture(e.pointerId); if (live) hold = true; });
+      const release = () => { hold = false; };
+      padEl.addEventListener('pointerup', release); padEl.addEventListener('pointercancel', release); padEl.addEventListener('lostpointercapture', release);
+      padEl.addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (live) hold = true; } });
+      padEl.addEventListener('keyup', release); padEl.addEventListener('blur', release); window.addEventListener('blur', release);
+
+    }
+    function newRound() {
+      lvl = round * 2 / 7;                       // a gentle increase across the whole visit
+      size = G.mumMode ? 0.66 : Math.max(0.32, 0.42 - lvl * 0.018);
+      band = 0.2; bandV = 0; pin = 0.3; pinT = 0.4; pinV = 0; hop = 0.9; calm = G.mumMode ? 0.62 : 0.5; rest = 0;
+    }
+    function paint() {
+      zoneEl.style.height = (size * 100) + '%'; zoneEl.style.bottom = (band * 100) + '%';
+      pinEl.style.top = ((1 - pin) * 100) + '%';
+      calmEl.style.height = (calm * 100) + '%';
+      zoneEl.classList.toggle('out', !(pin >= band && pin <= band + size));
+    }
+    return {
+      label: 'Rounds', hint: 'Hold the ladle to pour water. Keep the needle in the green.',
+      view: () => view,
+      start() {
+        if (!view) build();
+        cast(view, 0.62, true);
+        actor.g.position.set(-0.5, 0, -0.75);
+        face(0.25);
+        goal = (PN.Games.opts && PN.Games.opts.need) || 7;
+        round = 0; live = false; hold = false; pour = 0; splash = 0; stream.visible = false; ladle.rotation.z = 0; steam.clear();
+        newRound();
+        el.hidden = false; padEl.hidden = false; padEl.classList.remove('on'); paint();
+        document.getElementById('gScore').textContent = '0/' + goal;
+      },
+      stop() { live = false; hold = false; stream.visible = false; el.hidden = true; padEl.hidden = true; },
+      go() { live = true; },
+      pointer(type, x, y) { if (type === 'up') hold = false; else if (type === 'down') { const r = padEl.getBoundingClientRect(); hold = x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; } },
+      key() {},
+      update(dt, playing) {
+        clock += dt;
+        lens(view);
+        view.camera.lookAt(0, -0.15, 0);
+        actor.update(dt, clock, null);
+        steam.update(dt, 0, 0);
+        stones.emissiveIntensity = 0.6 + pin * 1.6;
+        const pressing = playing && live && rest <= 0 && (hold || K.keys() !== 0);
+        pour = U.damp(pour, pressing ? 1 : 0, 12, dt);
+        ladle.rotation.z = pour * 0.95;
+        water.visible = pour < 0.8;
+        stream.visible = pressing && pour > 0.25;
+        if (stream.visible) {
+          ladle.updateMatrixWorld(true); lip.set(-0.17, 0, 0); ladle.localToWorld(lip);
+          delta.subVectors(lip, target); stream.position.copy(lip).add(target).multiplyScalar(0.5);
+          stream.quaternion.setFromUnitVectors(up, delta.clone().normalize()); stream.scale.y = delta.length();
+          stream.scale.x = stream.scale.z = 0.85 + 0.15 * Math.sin(clock * 32);
+        }
+        padEl.classList.toggle('on', pressing);
+        if (!playing || !live) return;
+        if (rest > 0) { rest -= dt; if (rest <= 0) newRound(); paint(); return; }
+        // the green band: water lifts it, and it sinks back on its own, with a small bounce off the bottom
+        bandV += (pressing ? 1.9 : -1.6) * dt;
+        const bandSpeed = G.mumMode ? 0.46 : 0.85;
+        bandV = U.clamp(bandV, -bandSpeed, bandSpeed);
+        band += bandV * dt;
+        if (band < 0) { band = 0; bandV = Math.abs(bandV) * 0.15; }
+        if (band > 1 - size) { band = 1 - size; bandV = 0; }
+        if (pressing) { splash -= dt; if (splash <= 0) { splash = 0.16; steam.emit(stoveX, 0.2, 1.0, 2, 0.5, 0.16, 1.3, -1.6); if (rnd() < 0.25) A.play('bubble', 0.25); } }
+        // the needle: wanders towards a spot, then picks another; the later the round, the jumpier
+        const k = 1 + lvl * 0.12;
+        hop -= dt;
+        if (hop <= 0) {
+          hop = (0.55 + rnd() * 1.15) / Math.sqrt(k) * (G.mumMode ? 1.5 : 1);
+          pinT = G.mumMode ? U.clamp(pin + rs(0.19), 0.18, 0.82) : U.clamp(pin + rs(0.36 + 0.035 * lvl), 0.04, 0.96);
+        }
+        pinV += ((pinT - pin) * 9 * k - pinV * 4.6) * dt;
+        pin = U.clamp(pin + pinV * dt, 0, 1);
+        const inside = pin >= band && pin <= band + size;
+        calm = U.clamp(calm + (inside ? (G.mumMode ? 0.21 : 0.16) : (G.mumMode ? -0.035 : -0.08)) * dt, 0, 1);
+        paint();
+        if (calm >= 1) {
+          round++; K.score(round, true); document.getElementById('gScore').textContent = round + '/' + goal;
+          A.play(round >= goal ? 'award' : 'match'); actor.gesture('happy', true);
+          steam.emit(stoveX, 0.25, 1.0, 14, 1.1, 0.2, 1.6, -1.4);
+          if (round >= goal) { live = false; hold = false; stream.visible = false; el.hidden = true; padEl.hidden = true; K.over(tr('Squeaky clean!')); return; }
+          K.big(tr('Lovely!'));
+          rest = 1.3;
+        } else if (calm <= 0) {
+          live = false; hold = false; stream.visible = false;
+          A.play('nope'); actor.gesture(pin > band ? 'shake' : 'no', true);
+          el.hidden = true; padEl.hidden = true;
+          K.over(tr(pin > band + size ? 'Too hot!' : 'Too cold!'));
+        }
+      },
+    };
+  })();
+
   /* ================= Typing Seal ================= */
   /* How fast can you type? A word comes up with a quick 3, 2, 1 (1.5 seconds in all, so it can be read before the clock starts), then a window to type it in
      that shrinks as the run goes on (PN.typeWindow). Every letter is checked as it is typed, no Enter. A wrong letter, or running out of time, costs a heart (a typo also starts the same word over, with a new 3, 2, 1 and timer);
@@ -3038,7 +3166,7 @@
      page that does not ask for that file, or an old copy of the file itself; either way the new one is fetched here. */
   if (!(PN.Coffee && PN.Coffee.V >= 4)) { const sc = document.createElement('script'); sc.src = 'js/coffee.js?v=4'; document.head.appendChild(sc); }
 
-  G.ext.swim = swim; G.ext.stack = stack; G.ext.puff = puff; G.ext.piano = piano; G.ext.type = typer; G.ext.toss = toss; G.ext.curl = curl; G.ext.sled = sled; G.ext.bj = bj; G.ext.sauna = sauna;
+  G.ext.swim = swim; G.ext.stack = stack; G.ext.puff = puff; G.ext.piano = piano; G.ext.type = typer; G.ext.toss = toss; G.ext.curl = curl; G.ext.sled = sled; G.ext.bj = bj; G.ext.sauna = sauna; G.ext.loyly = loyly;
 })(window.PN = window.PN || {});
 
 /* Seal Seat Shuffle: a roofless Three.js bus, viewed from above. */
