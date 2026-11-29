@@ -161,23 +161,17 @@
     mud.forEach((p) => { if (p.life <= 0) return; p.life -= dt; if (p.life <= 0) { p.m.visible = false; return; } p.vy -= 10 * dt; p.m.position.x += p.vx * dt; p.m.position.y += p.vy * dt; p.m.position.z += p.vz * dt; });
   }
 
+  /* The seal's Fish Rain camera exactly (World's game camera): the same lens, distance, height and tilt, so the lane shows just as
+     wide (about 3.3 each way on a phone) and the scrap starts as far above the screen as the fish do, 0.7 over the top. */
   function fit() {
     const w = window.innerWidth, h = window.innerHeight; shownW = w + h * 1000;
-    camera.aspect = W.aspect || w / h; camera.fov = 40; camera.updateProjectionMatrix();
-    // Framed like Fish Rain: on a tall screen as much of the 2.5-wide lane shows as the seal's game shows (about 2.15 each way)
-    const tan = Math.tan(camera.fov * Math.PI / 360), d0 = Math.max(11.5, 2.15 / (tan * camera.aspect));
+    camera.aspect = W.aspect || w / h; camera.fov = W.camera.fov; camera.updateProjectionMatrix();
+    const portrait = camera.aspect < 0.8, dist = portrait ? 13.5 : 12.5, tan = Math.tan(camera.fov * Math.PI / 360);
+    const ty = Math.min(portrait ? 5.0 : 2.7, dist * 0.6 * tan), el = 0.03;
+    camera.position.set(0, ty + Math.sin(el) * dist, 0.6 + Math.cos(el) * dist); camera.lookAt(0, ty, 0.6);
     half = HALF;
-    const topEdge = () => { camera.updateMatrixWorld(true); ndc.set(0, 1); ray.setFromCamera(ndc, camera); const o = ray.ray.origin, dir = ray.ray.direction; return o.y + dir.y * ((0.3 - o.z) / dir.z); };
-    // Scrap starts 0.7 above where the top of the picture would be in Fish Rain's framing, so it takes exactly as long to fall to Dave.
-    camera.position.set(0, 3.4, d0); camera.lookAt(0, 2.9, 0);
-    const fishEdge = topEdge();
-    // The camera itself stands back far enough that the whole lane, plus the scrap's own size and sway, fits across a tall screen
-    // (the seal's framing cut the outer bits off). On a tall screen the magnet then hangs in view at the drop height; on a wide one
-    // nothing changes and it peeks in at the top edge.
-    const d = Math.max(d0, 3.05 / (tan * camera.aspect));
-    camera.position.set(0, 3.4, d); camera.lookAt(0, 2.9, 0);
-    const edge = topEdge();
-    st && (st.top = fishEdge + 0.7, st.edge = edge, st.magY = Math.min(fishEdge + 0.7 + 0.32, edge + 0.12));
+    const edge = ty + tan * dist;                                  // Games' skyTop() less its 0.7
+    st && (st.top = edge + 0.7 + (TRAY_Y - 0.77), st.edge = edge, st.magY = null);   // the bag sits a little higher than the seal's mouth: start that much higher too
   }
   const ray = new T.Raycaster(), ndc = new T.Vector2();
   function worldX(x, y) {
