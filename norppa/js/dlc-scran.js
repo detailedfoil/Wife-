@@ -165,14 +165,19 @@
     const w = window.innerWidth, h = window.innerHeight; shownW = w + h * 1000;
     camera.aspect = W.aspect || w / h; camera.fov = 40; camera.updateProjectionMatrix();
     // Framed like Fish Rain: on a tall screen as much of the 2.5-wide lane shows as the seal's game shows (about 2.15 each way)
-    const tan = Math.tan(camera.fov * Math.PI / 360), d = Math.max(11.5, 2.15 / (tan * camera.aspect));
-    camera.position.set(0, 3.4, d); camera.lookAt(0, 2.9, 0);
+    const tan = Math.tan(camera.fov * Math.PI / 360), d0 = Math.max(11.5, 2.15 / (tan * camera.aspect));
     half = HALF;
-    // Scrap starts 0.7 above the top of the picture, exactly like the fish, so it takes as long to fall into view and down to Dave.
-    // The magnet's underside peeks in at the top edge to show where it drops from.
-    camera.updateMatrixWorld(true); ndc.set(0, 1); ray.setFromCamera(ndc, camera);
-    const o = ray.ray.origin, dir = ray.ray.direction, edge = o.y + dir.y * ((0.3 - o.z) / dir.z);
-    st && (st.top = edge + 0.7, st.edge = edge);
+    const topEdge = () => { camera.updateMatrixWorld(true); ndc.set(0, 1); ray.setFromCamera(ndc, camera); const o = ray.ray.origin, dir = ray.ray.direction; return o.y + dir.y * ((0.3 - o.z) / dir.z); };
+    // Scrap starts 0.7 above where the top of the picture would be in Fish Rain's framing, so it takes exactly as long to fall to Dave.
+    camera.position.set(0, 3.4, d0); camera.lookAt(0, 2.9, 0);
+    const fishEdge = topEdge();
+    // The camera itself stands back far enough that the whole lane, plus the scrap's own size and sway, fits across a tall screen
+    // (the seal's framing cut the outer bits off). On a tall screen the magnet then hangs in view at the drop height; on a wide one
+    // nothing changes and it peeks in at the top edge.
+    const d = Math.max(d0, 3.05 / (tan * camera.aspect));
+    camera.position.set(0, 3.4, d); camera.lookAt(0, 2.9, 0);
+    const edge = topEdge();
+    st && (st.top = fishEdge + 0.7, st.edge = edge, st.magY = Math.min(fishEdge + 0.7 + 0.32, edge + 0.12));
   }
   const ray = new T.Raycaster(), ndc = new T.Vector2();
   function worldX(x, y) {
@@ -223,7 +228,7 @@
       const fill = Math.min(1, st.score / 30), wob = Math.sin(clock * 22) * st.wob;
       bag.scale.set(1 + fill * 0.35 + wob * 0.25, 1 + fill * 0.25 - wob * 0.2, 1 + fill * 0.3 + wob * 0.2);
       tray.rotation.z = -st.vx * 0.012 + wob * 0.1;
-      st.magX = st.magX == null ? 0 : st.magX; magnet.position.x += (st.magX - magnet.position.x) * Math.min(1, dt * 6); magnet.position.y = st.edge + 0.12 + Math.sin(clock * 3) * 0.05; cable.position.x = magnet.position.x; cable.position.y = magnet.position.y + 3; magnet.rotation.z = Math.sin(clock * 2) * 0.05;
+      st.magX = st.magX == null ? 0 : st.magX; magnet.position.x += (st.magX - magnet.position.x) * Math.min(1, dt * 6); magnet.position.y = (st.magY != null ? st.magY : st.edge + 0.12) + Math.sin(clock * 3) * 0.05; cable.position.x = magnet.position.x; cable.position.y = magnet.position.y + 3; magnet.rotation.z = Math.sin(clock * 2) * 0.05;
       if (!playing) return;
       st.clock += dt;
       const key = K.keys(); if (key) st.tx = U.clamp(st.tx + key * 7 * dt, -half, half);
