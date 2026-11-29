@@ -215,12 +215,26 @@ try{
 // A healthy night's sleep must not leave her starving, filthy or glum (a level 16 player's seal woke up angry after 7 hours).
 {
  for(const [bed,hrs] of [[22,7],[21,10]]){
-  const t0=new Date(2026,10,29,bed).getTime(), st=S.newState(t0); st.lastSeen=t0; st.poops=[];
+  const t0=new Date(2026,10,29,bed).getTime(), st=S.newState(t0); st.dev=true; st.lastSeen=t0; st.poops=[];
   Object.assign(st.stats,{food:75,joy:75,clean:75,energy:40}); st.asleep=true; st.sleepKind='night'; st.wakeAt=100;
   S.advance(st,t0+hrs*3600e3,{away:true});
   assert.ok(st.stats.food>40&&st.stats.joy>50&&st.stats.clean>40,`after ${hrs} h asleep from ${bed}:00 she is fine: ${JSON.stringify(st.stats)}`);
  }
  const n=S.newState(now); n.lastSeen=now; Object.assign(n.stats,{food:75,joy:75,clean:75,energy:3}); n.asleep=true; n.sleepKind='nap'; n.wakeAt=60;
- S.advance(n,now+3600e3,{away:true}); assert.ok(n.stats.food<65,'a daytime nap keeps the usual hunger pace');
+ n.dev=true; S.advance(n,now+3600e3,{away:true}); assert.ok(n.stats.food<65,'a daytime nap keeps the usual hunger pace');
  console.log('PASS: a night\'s sleep slows hunger, dirt and lost happiness; naps do not.');
+}
+
+// Bedtime and wake-up from Settings (developer mode only for now).
+{
+ const at=(h)=>new Date(2026,10,29,h).getTime();
+ const off=S.newState(at(12)); off.settings.bed=23; off.settings.wake=9; S.syncSleep(off);
+ assert.ok(S.isNight(at(22))&&!S.isNight(at(8)),'without developer mode the night stays 21:30 to 7:00');
+ const st=S.newState(at(12)); st.dev=true; st.settings.bed=23; st.settings.wake=9; S.syncSleep(st);
+ assert.ok(!S.isNight(at(22))&&S.isNight(at(23.5))&&S.isNight(at(8))&&!S.isNight(at(9.5)),'her night follows the chosen times');
+ st.settings.bed=1; S.syncSleep(st); assert.ok(!S.isNight(at(0))&&S.isNight(at(2)),'a bedtime after midnight works');
+ st.settings.bed=21.5; st.settings.wake=7; S.syncSleep(st);
+ const plain=S.newState(now); plain.lastSeen=now; Object.assign(plain.stats,{food:75,joy:75,clean:75,energy:40}); plain.asleep=true; plain.sleepKind='night'; plain.wakeAt=100;
+ S.advance(plain,now+3*3600e3,{away:true}); assert.ok(plain.stats.food<45,'without developer mode a night sleep keeps the old hunger pace');
+ console.log('PASS: bedtime and wake-up times move her night, only in developer mode.');
 }

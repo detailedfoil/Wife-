@@ -105,6 +105,7 @@
     $('sheetClose').addEventListener('click', () => UI.closeSheet());
     $('sheetTabs').addEventListener('click', (e) => { const b = e.target.closest('.tab'); if (b) { PN.Audio.play('tap'); UI.tab = b.dataset.tab; UI.renderSheet(); } });
     $('sheetBody').addEventListener('click', onSheetClick);
+    $('sheetBody').addEventListener('change', (e) => { const k = e.target.dataset && e.target.dataset.set; if (k) G().setSetting(k, +e.target.value); });
     $('sheetBody').addEventListener('input', (e) => { if (e.target.classList.contains('dev-search')) { UI.devQuery = e.target.value; filterDev(); } });
     $('family').addEventListener('click', (e) => {
       if (e.target.closest('.fam-chip')) { PN.Audio.play('tap'); UI.openSheet('album', 'family'); return; }
@@ -505,6 +506,12 @@
         + (navigator.vibrate ? tog('haptics', 'Buzz', 'bolt', 'A little buzz under your finger when you stroke and tap.') : '')
         + tog('energyCard', 'Energy drink reminder', 'bolt', 'A card offers an energy drink when {seal} runs out of energy. The Play and Feed pages still show the hint when it is off.')
         + tog('medicine', 'Daily medicine', 'med', 'Off to begin with. Switch it on and {seal} needs medicine every day from 5am, starting today, or gets anxiety until it is taken.')
+        + (st.dev ? (() => {   // developer mode only for now: her night follows the player's own times
+          const hm = (v) => (Math.floor(v) < 10 ? '0' : '') + Math.floor(v) + ':' + (v % 1 ? '30' : '00');
+          const pick = (k, from, to, cur) => { let o = ''; for (let i = 0; i <= ((to - from + 24) % 24) * 2; i++) { const v = (from + i / 2) % 24; o += '<option value="' + v + '"' + (v === cur ? ' selected' : '') + '>' + hm(v) + '</option>'; } return '<select class="time-pick" data-set="' + k + '" aria-label="' + tr(k === 'bed' ? 'Bedtime' : 'Wake-up') + '">' + o + '</select>'; };
+          return '<div class="row"><span class="ic-wrap">' + ic('moon') + '</span><span class="txt"><b>' + tr('Bedtime') + '</b><span class="d">' + tr('{seal} sleeps when you do. During the night hunger, dirt and lost happiness build up much more slowly, so a good night\'s sleep never leaves {seal} hungry or grumpy. Daily medicine is due from wake-up time.') + '</span>'
+            + '<span class="time-picks"><label>' + tr('Bedtime') + pick('bed', 19, 2, st.settings.bed >= 0 ? st.settings.bed : 21.5) + '</label><label>' + tr('Wake-up') + pick('wake', 5, 11, st.settings.wake >= 0 ? st.settings.wake : 7) + '</label></span></span></div>';
+        })() : '')
         + tog('stats', 'Share play stats', 'globe', 'Sends anonymous numbers (which games, how long, coins, progress, how the game runs) to the maker. No name or personal details.')
         + '<div class="row"><span class="ic-wrap">' + ic('globe') + '</span><span class="txt"><b>' + tr('Language') + '</b><span class="d">' + tr('Play in English or in Finnish.') + '</span><span class="seg" style="margin-top:8px;display:inline-flex">' + lang + '</span></span></div>'
         + '<div class="row"><span class="ic-wrap">' + ic('sun') + '</span><span class="txt"><b>' + tr('Sky') + '</b><span class="d">' + tr('Real time shows the daylight over Inari in Lapland and the weather in Tampere as they are right now.') + '</span><span class="seg" style="margin-top:8px;display:inline-flex">' + seg + '</span></span></div>'
