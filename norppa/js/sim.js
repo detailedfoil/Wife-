@@ -845,6 +845,15 @@
     return ok({ away });
   }
 
+  /* What buying would do, on a copy: nothing is spent and nothing is announced (developer mode's try-before-you-buy card). */
+  function tryBuy(state, id, target) {
+    const keep = events, trial = JSON.parse(JSON.stringify(state));
+    trial.coins = 1e12; events = [];
+    const r = buy(trial, id, target);
+    events = keep;
+    return Object.assign(r, { trial });
+  }
+
   function wear(state, id, target) {
     const it = PN.items[id], outfit = wardrobe(state, target);
     if (!it || it.kind !== 'wear' || !outfit || !outfit.owned[id]) return no('none');
@@ -1239,6 +1248,6 @@
     feed, pet, tuck, wake, sleepLeft, energyCans, cleanPoop, playBall, canPlay, gameOwned, unlockGame, canDive, diveResult, gameReward, gamePay, gameMult, happyBonus, gameJoy, joyScale, gameMoods, setSkip, tasteSync,
     buy, wear, place, saunaNeed, canSauna, saunaDone, dailyGift, canEvolve, evolve, pupDue, pupNews, pupBirthDue, addPup, pupLook, visitStatus, callWait, callPup, visitTick, sendHome, presentsLeft, visiting, cuddlePup, graduatePup,
     pupLevel, pupSpent, pupFree, spendPoint, specOf, pupSpec, topSkills, pupXp, familyBonus, helpers, diveHelp, muckCost, careSlow,
-    sulkNeeds, medInfo, medSync, setMedicine, takeMed, price, devOn, devOff, devRestore, devHasBackup, giveFish, canBorrow, spare, borrow, save, load, wipe, exportCode, importCode, isNight, isBedtime, syncSleep, dayKey, localHour };
+    sulkNeeds, medInfo, medSync, setMedicine, takeMed, price, devOn, devOff, devRestore, devHasBackup, giveFish, canBorrow, spare, borrow, save, load, wipe, exportCode, importCode, isNight, isBedtime, syncSleep, tryBuy, dayKey, localHour };
 })(window.PN = window.PN || {});
 

@@ -654,3 +654,12 @@ textarea.fb-text { font: 600 15px/1.35 var(--body, inherit); height: 120px; word
 .time-picks { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
 .time-picks label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 800; color: var(--ink-soft); }
 .time-pick { font: inherit; font-weight: 800; color: var(--ink); background: var(--ice); border: 0; border-radius: 999px; padding: 6px 12px; }
+/* Developer mode: try before you buy for decor and accessories */
+.buy-peek { position: fixed; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(calc(100vw - 24px), 460px); box-sizing: border-box; display: grid; grid-template-columns: 56px 1fr; gap: 10px 12px; align-items: center; padding: 12px; border-radius: 20px; background: #fff; box-shadow: 0 6px 24px rgba(13, 24, 60, .28); z-index: 40; }
+.buy-peek[hidden] { display: none; }
+.buy-peek img { width: 56px; height: 56px; object-fit: contain; border-radius: 12px; background: var(--ice); }
+.buy-peek .bp-txt b { display: block; font: 600 18px var(--display); color: var(--ink); }
+.buy-peek .bp-txt span { font-size: 13px; color: var(--ink-soft); }
+.buy-peek .bp-btns { grid-column: 1 / -1; display: flex; gap: 8px; }
+.buy-peek .bp-btns .btn { flex: 1; }
+@media (orientation: landscape) and (max-height: 500px) { .buy-peek { left: auto; right: calc(12px + env(safe-area-inset-right)); transform: none; width: min(46vw, 380px); } }
