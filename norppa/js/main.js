@@ -1181,9 +1181,45 @@
       return;
     }
     seal.halt();
+    // Developer mode (player feedback 29 Nov): the player picks Löyly or the sauna, side by side with a picture of each. Dave's bath stays as it is.
+    let which = 'sauna';
+    if (state.dev && !(PN.Theme && PN.Theme.geezer) && PN.Games.ext.loyly) {
+      which = again && saunaPick ? saunaPick : await pickSauna();
+      if (!which || blocked() || bedBusy || PN.Games.active) return;
+      saunaPick = which;
+      if (which === 'loyly' && !again && (state.counters.loylys || 0) < 3) {
+        G.busy = true;
+        const v = await UI.modal({ title: tr('How Löyly works'), html: saunaHowTo(S.saunaNeed(state)), actions: [{ label: tr("Let's go"), value: 1 }, { label: tr('Not now'), value: 0 }] });
+        G.busy = false;
+        if (v !== 1 || blocked() || bedBusy || PN.Games.active) return;
+        state.counters.loylys = (state.counters.loylys || 0) + 1;
+      }
+    }
     PN.Games.opts = { need: S.saunaNeed(state) };
-    PN.Games.start('sauna');
+    PN.Games.start(which);
   };
+  let saunaPick = null;
+  function pickSauna() {
+    const card = (id, pic, title, text) => '<button class="sauna-pick" data-v="' + id + '"><img src="art/' + pic + '" alt=""><b>' + tr(title) + '</b><span>' + tr(text) + '</span></button>';
+    return UI.modal({ title: tr('Which sauna?'), html: '<div class="sauna-picks">' + card('sauna', 'sauna-pull.webp', 'Sauna', 'Pull {seal} out when the heat is just right, then a dip in the ice hole.') + card('loyly', 'sauna-loyly.webp', 'Löyly', 'Hold the ladle to throw water on the stones and keep the heat in the green.') + '</div>',
+      actions: [{ label: tr('Cancel'), value: null, cls: 'ghost' }],
+      onOpen(c) { c.querySelectorAll('.sauna-pick').forEach((b) => b.addEventListener('click', () => { const ok = c.querySelector('.actions button, .btn'); c.dataset.pick = b.dataset.v; if (ok) ok.click(); })); },
+      result(v, c) { return c.dataset.pick || null; } });
+  }
+  /* What Löyly is, shown before the first few goes: people tried to swipe the stones, so it says what to press and what to watch. */
+  function saunaHowTo(rounds) {
+    const gauge = '<svg class="how-gauge" viewBox="0 0 64 130" aria-hidden="true"><defs><linearGradient id="howHeat" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e2503a"/><stop offset=".32" stop-color="#f3a13c"/><stop offset=".55" stop-color="#f4dc8a"/><stop offset=".8" stop-color="#8fc7f2"/><stop offset="1" stop-color="#4f8fe0"/></linearGradient></defs>'
+      + '<rect x="3" y="3" width="36" height="124" rx="18" fill="url(#howHeat)" stroke="#fff" stroke-width="3"/>'
+      + '<rect x="7" y="42" width="28" height="46" rx="11" fill="rgba(62,200,120,.9)" stroke="#1f9a5a" stroke-width="3"/>'
+      + '<rect x="3" y="60" width="36" height="8" rx="4" fill="#17264d" stroke="#fff" stroke-width="2"/>'
+      + '<rect x="47" y="3" width="12" height="124" rx="6" fill="#fff" stroke="#cfd8ec" stroke-width="2"/><rect x="47" y="68" width="12" height="59" rx="6" fill="#2fbf71"/></svg>';
+    return '<div class="how"><div class="how-hold"><span class="how-pad">' + tr('Hold') + '</span><p><b>' + tr('Press and hold the ladle') + '</b> ' + tr('to pour water on the stones. Release to stop pouring.') + '</p></div>'
+      + '<div class="how-gauge-row">' + gauge + '<ul class="how-legend">'
+      + '<li>' + tr('The <b>green bar</b> rises while you hold and sinks when you let go.') + '</li>'
+      + '<li>' + tr('The dark <b>needle</b> drifts about on its own. Keep it inside the green.') + '</li>'
+      + '<li>' + tr('The thin <b>calm bar</b> fills while it is, and drains while it is not.') + '</li></ul></div>'
+      + '<p class="how-end">' + tr('Fill the calm bar to finish a round. {0} rounds make {seal} squeaky clean. If it runs dry the go ends, and what {seal} managed still counts.', rounds) + '</p></div>';
+  }
 
   /* ---------- the ball ---------- */
   const ball = { v: new T.Vector3(), rest: true, lookT: 0, hitAt: 0 };
@@ -1294,7 +1330,7 @@
       if (r && adj) r.coins = Math.max(0, r.coins + adj);
     }
     if (!r) return;
-    if (id === 'sauna') { await saunaResult(r); return; }
+    if (id === 'sauna' || id === 'loyly') { await saunaResult(r); return; }
     const gm = PN.GAMES[id], lost = gm.low && !score;      // a timed game: the score is the seconds it took, and none means it was lost
     seal.gesture(lost ? 'sad' : r.best ? 'happy' : 'clap'); A.play(lost ? 'sad' : r.best ? 'award' : 'coin');
     const title = tr(gm.title);
