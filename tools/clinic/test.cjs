@@ -211,3 +211,16 @@ try{
  assert.ok(!store.has('pikkunorppa.save.v1.geezer'));
  console.log('PASS: British DLC save slot is separate from the seal.');
 }
+
+// A healthy night's sleep must not leave her starving, filthy or glum (a level 16 player's seal woke up angry after 7 hours).
+{
+ for(const [bed,hrs] of [[22,7],[21,10]]){
+  const t0=new Date(2026,10,29,bed).getTime(), st=S.newState(t0); st.lastSeen=t0; st.poops=[];
+  Object.assign(st.stats,{food:75,joy:75,clean:75,energy:40}); st.asleep=true; st.sleepKind='night'; st.wakeAt=100;
+  S.advance(st,t0+hrs*3600e3,{away:true});
+  assert.ok(st.stats.food>40&&st.stats.joy>50&&st.stats.clean>40,`after ${hrs} h asleep from ${bed}:00 she is fine: ${JSON.stringify(st.stats)}`);
+ }
+ const n=S.newState(now); n.lastSeen=now; Object.assign(n.stats,{food:75,joy:75,clean:75,energy:3}); n.asleep=true; n.sleepKind='nap'; n.wakeAt=60;
+ S.advance(n,now+3600e3,{away:true}); assert.ok(n.stats.food<65,'a daytime nap keeps the usual hunger pace');
+ console.log('PASS: a night\'s sleep slows hunger, dirt and lost happiness; naps do not.');
+}

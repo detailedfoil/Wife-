@@ -15,6 +15,7 @@
     earnRate: PN.ECON.earn,
     food: 12.6,                          // the same asleep, awake or with the game closed: a quarter left after about 6 hours
     joyAwake: 27, joyAsleep: 6.1,
+    nightFood: 0.25, nightClean: 0.4, nightJoy: 1.5,   // a night's sleep: food and dirt build up at these fractions of the usual pace and happiness slips only nightJoy an hour, so a healthy 10 hour sleep leaves her fed and in a good mood (naps keep the daytime pace)
     energyAwake: 8.25, energyAsleep: 25,
     clean: 13.5, cleanPerPoop: 3.4,   // about 20% slower everyday dirt buildup
     poopEvery: 5 / 3, maxPoops: 6,        // a poo every 100 minutes awake
@@ -290,7 +291,9 @@
 
     let foodRate = T.food;
     if (nursing) foodRate += T.nurseCost * state.pups.length;
-    let joyRate = asleep ? T.joyAsleep : T.joyAwake;
+    const nightSleep = asleep && state.sleepKind === 'night';
+    if (nightSleep) foodRate *= T.nightFood;
+    let joyRate = nightSleep ? T.nightJoy : asleep ? T.joyAsleep : T.joyAwake;
     if (s.food < 25) joyRate *= 1.5;
     if (s.clean < 25) joyRate *= 1.4;
     if (state.sick) joyRate *= 1.5;
@@ -300,7 +303,7 @@
     s.food = pct(s.food - foodRate * h);
     s.joy = pct(s.joy - joyRate * h);
     s.energy = pct(s.energy + (asleep ? T.energyAsleep * (state.sick ? 0.6 : 1) * h : -T.energyAwake * h));
-    s.clean = pct(s.clean - (T.clean + T.cleanPerPoop * state.poops.length) * (asleep ? 0.5 : 1) * h);
+    s.clean = pct(s.clean - (T.clean + T.cleanPerPoop * state.poops.length) * (nightSleep ? 0.5 * T.nightClean : asleep ? 0.5 : 1) * h);
     if (wasFed && s.food <= 20) sum.hungry = true;
     if (state.griefUntil > t) s.joy = Math.min(s.joy, 50);
     if (state.sick) s.joy = Math.min(s.joy, 60);
