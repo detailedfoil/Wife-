@@ -2345,6 +2345,12 @@
       besideCard = visibleHeight <= 520 && window.innerWidth >= 480 && window.innerWidth > visibleHeight;
       el.classList.toggle('beside', besideCard);
       el.classList.toggle('shallow', visibleHeight <= 250 && besideCard);
+      // Developer mode (player feedback 29 Nov): if the phone keyboard would still cover the card or the box, lift the whole board until it sits just above it.
+      el.style.top = '';
+      if (PN.isDev && PN.isDev() && !besideCard) {
+        const vv = window.visualViewport, bottom = (vv ? vv.offsetTop + vv.height : window.innerHeight) - 16, r = el.getBoundingClientRect();   // room for a word-suggestion strip
+        if (r.bottom > bottom) el.style.top = Math.max(54, r.top - (r.bottom - bottom)) + 'px';
+      }
       const bandTop = 48, bandBottom = besideCard ? visibleHeight : el.offsetTop;
       pixelsPerUnit = U.clamp((bandBottom - bandTop) * 0.78, 45, 125);
       sealScreenY = besideCard ? Math.max(73, visibleHeight * 0.55) : bandBottom - pixelsPerUnit * 0.67 - 8;
@@ -2389,7 +2395,7 @@
       if (!again) word = pick();
       const first = n === 0 || again;   // the first word of a run and a restart after a typo get the 3, 2, 1; other words start as they appear
       typed = 0; typo = false; mode = first ? 'show' : 'type'; t = 0; said = -1;
-      win = PN.typeWindow(n, word.length, mum);
+      win = PN.typeWindow(n, word.length, mum) * (PN.isDev && PN.isDev() ? 1.35 : 1);   // player feedback (29 Nov): words went too fast; developer mode tries a third more time
       cardEl.className = first ? 'ty-card show' : 'ty-card'; countEl.className = 'ty-count'; countEl.textContent = '';
       if (first) { boxEl.classList.add('wait'); boxEl.classList.remove('live'); }   // nothing to type yet: the box stays out of sight (the keyboard stays up)
       barEl.style.width = '100%'; barEl.className = '';
@@ -2931,6 +2937,8 @@
         if (com.y <= fy) { com.y = fy; vel.y = vel.y < -1.2 ? -vel.y * 0.25 : 0; grounded = true; vel.x *= Math.exp(-7 * dt); }
         if (grounded) { const tt = Math.round(th / (2 * PI)) * 2 * PI; om += (-70 * (th - tt) - 10 * om) * dt; } else om *= Math.exp(-0.4 * dt);
         th += om * dt; hvec(); head.x = com.x + hv.x; head.y = com.y + hv.y;
+        // Developer mode (player feedback 29 Nov: she got stuck by the door): lying on the ice outside before her dunk, she slides down into the ice hole by herself.
+        if (PN.isDev && PN.isDev() && zone === 'out' && (mode === 'out' || mode === 'dunked') && grounded && Math.abs(com.x - TUB.x) >= TUB.r * 0.3) { com.x += Math.sign(TUB.x - com.x) * Math.min(1.6 * dt, Math.abs(TUB.x - com.x)); head.x = com.x + hv.x; }
         const inHole = Math.abs(com.x - TUB.x) < TUB.r * 0.85 && zone === 'out';
         if (inHole && com.y < 0.1) { vel.y *= Math.exp(-3 * dt); vel.x *= Math.exp(-3 * dt); if (mode === 'out' && clockT - outAt > 0.5) dunk(); }
       }

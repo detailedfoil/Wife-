@@ -1260,10 +1260,24 @@
   /* {seal} stands for the player's seal name (set by main.js once the save is loaded), so text never has to say she or her. */
   const seal = (s) => (s.indexOf('{seal}') < 0 ? s : s.replace(/\{seal\}/g, String((PN.sealName && PN.sealName()) || 'your seal').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))));
 
+  /* Finnish rewordings from player feedback (29 Nov), developer mode only for now: the seal is 'norppa' or spoken to, never 'hän/hänet'. */
+  const FI_DEV = {
+    'Hold {seal} by the head. When the bar is on the gold line, drag down out of the sauna and into the ice hole.': 'Pidä norpasta kiinni päästä. Kun palkki on kultaisella viivalla, vedä norppa alas saunasta avantoon.',
+    'Down into the ice hole with {seal}!': 'Mene avantoon uimaan!',
+    'Cooled! Drag {seal} back up into the sauna.': 'Viilentynyt! Vedä norppa takaisin saunaan.',
+    '{seal} cooks as it rises. Pull {seal} out when the bar is on the gold line.': 'Norppa kuumenee palkin noustessa. Nosta se ulos, kun palkki on kultaisella viivalla.',
+    'Perfect temperature! The bar stops the moment {seal} leaves the sauna.': 'Täydellinen lämpö! Palkki pysähtyy heti, kun norppa lähtee saunasta.',
+    'Hold {seal} by the head and drag down out of it.': 'Pidä norpasta kiinni päästä ja vedä se ulos saunasta.',
+    'Now dunk {seal} in the ice water to cool off and reset the bar.': 'Kasta norppa nyt avantoon viilenemään, niin palkki nollautuu.',
+    'Lovely and cool! Drag {seal} back up into the sauna for the next round.': 'Ihanan viileää! Vedä norppa takaisin saunaan seuraavaa kierrosta varten.',
+    'Pull {seal} out on the gold line, dunk to reset, and go again until {seal} is squeaky clean.': 'Nosta norppa ulos kultaisella viivalla, kasta se avantoon nollataksesi ja jatka, kunnes se on putipuhdas.',
+    'Make {seal} dirty': 'Tee norpasta likainen',
+  };
+
   /* The text for this language, with {0}, {1} filled in from the other arguments. */
   PN.L = function (s) {
     const tw = PN.Theme && PN.Theme.geezer && PN.Theme.words[s];   // a theme pack (British DLC) can reword a line: [English, Finnish]
-    let out = tw ? (fi() ? tw[1] : tw[0]) : fi() && FI[s] != null ? FI[s] : bare(s);
+    let out = tw ? (fi() ? tw[1] : tw[0]) : fi() && PN.isDev && PN.isDev() && FI_DEV[s] != null ? FI_DEV[s] : fi() && FI[s] != null ? FI[s] : bare(s);
     if (arguments.length > 1) { const a = arguments; out = out.replace(/\{(\d)\}/g, (m, i) => a[+i + 1]); }
     return seal(out);
   };
@@ -1286,6 +1300,6 @@
     document.querySelectorAll('[data-l]').forEach((el) => { el.textContent = PN.L(el.dataset.l); });
     document.querySelectorAll('[data-la]').forEach((el) => { el.setAttribute('aria-label', PN.L(el.dataset.la)); });
   };
-  PN.LANG = { FI, NOTES, WORD_NOTES, AWARDS };
+  PN.LANG = { FI, FI_DEV, NOTES, WORD_NOTES, AWARDS };
 })(window.PN = window.PN || {});
 

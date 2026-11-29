@@ -19,6 +19,7 @@
   const nm = () => '<b>' + UI.esc(state.name) + '</b>';
   const plain = () => UI.esc(state.name);
   PN.sealName = () => (state && state.name) || '';
+  PN.isDev = () => !!(state && state.dev);
   const chip = (inner) => '<span class="chip">' + inner + '</span>';
   const coinChip = (n) => chip(UI.ic('coin') + '+' + n);
   const itemChip = (id, n) => chip('<img src="' + PN.Thumbs.get(id) + '" alt="">' + (n > 1 ? n + ' × ' : '') + UI.esc(PN.items[id].fi));
