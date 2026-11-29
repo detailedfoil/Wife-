@@ -342,9 +342,9 @@
     seal.update(dt, t, W.groundY);
     updatePups(dt);
     FX.update(dt);
-    const p = seal.g.position;
+    const fs = peekWho || seal, p = fs.g.position;   // trying something on a pup (developer mode): the camera looks at that pup
     W.cam.focus.set(p.x, W.groundY(p.x, p.z), p.z);
-    W.cam.size = U.damp(W.cam.size, seal.size, 3, dt);
+    W.cam.size = U.damp(W.cam.size, fs.size || seal.size, 3, dt);
     W.update(dt, t);
     if (!PN.Clinic.active) W.render();
     hud(dt);
@@ -1408,7 +1408,7 @@
   };
   /* Developer mode (player feedback 29 Nov): decor and accessories are tried out first. The shop closes, the thing shows on the shore or on the seal,
      and a card at the bottom asks to buy it or not. Cancel puts everything back as it was. */
-  let peekEl = null;
+  let peekEl = null, peekWho = null, peekZoom = null;
   function buyPeek(id, target) {
     const it = PN.items[id], sheet = UI.sheetName, tab = UI.tab;
     const r = S.tryBuy(state, id, target), trial = r.trial;
@@ -1420,7 +1420,11 @@
       else seal.setWear(it.slot, state.wearing[it.slot]);
     };
     if (it.kind === 'decor') { W.setDecor(trial.placed); W.decorAt(id, v1); v1.y += 0.6; FX.sparkle(v1, 12); }
-    else if (who) { who.setWear(it.slot, id); FX.sparkle(who === seal ? head() : who.g.position, 8); }
+    else if (who) {
+      who.setWear(it.slot, id); FX.sparkle(who === seal ? head() : who.g.position, 8);
+      peekZoom = W.cam.zoom; W.cam.zoom = 0;   // close in on whoever is trying it on (clamped to the nearest the camera goes)
+      if (who !== seal) peekWho = who;
+    }
     UI.closeSheet(); UI.showHud(false); A.play('pop');
     if (!peekEl) { peekEl = document.createElement('div'); peekEl.className = 'buy-peek'; document.body.appendChild(peekEl); }
     const cost = it.price != null ? S.price(state, it.price) : 0, short = !state.dev && state.coins < cost;
@@ -1431,6 +1435,7 @@
     peekEl.onclick = (e) => {
       const b = e.target.closest('button'); if (!b || b.disabled) return;
       peekEl.hidden = true; peekEl.onclick = null; UI.showHud(true);
+      peekWho = null; if (peekZoom != null) { W.cam.zoom = peekZoom; peekZoom = null; }
       undo();
       if (b.dataset.v === '1') G.buy(id, target, true); else A.play('tap');
       if (sheet) UI.openSheet(sheet, tab);
