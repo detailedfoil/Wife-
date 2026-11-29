@@ -1340,8 +1340,40 @@
       else G.buy(id, target);
     } finally { choosingCosmetic = false; }
   };
-  G.buy = function (id, target) {
+  /* Developer mode (player feedback 29 Nov): decor and accessories are tried out first. The shop closes, the thing shows on the shore or on the seal,
+     and a card at the bottom asks to buy it or not. Cancel puts everything back as it was. */
+  let peekEl = null;
+  function buyPeek(id, target) {
+    const it = PN.items[id], sheet = UI.sheetName, tab = UI.tab;
+    const r = S.tryBuy(state, id, target), trial = r.trial;
+    if (!r.ok && r.why !== 'coins') return false;   // locked, already owned and so on: the normal path says why   // locked, already owned and so on: the normal path says why
+    const who = target == null ? seal : typeof target === 'string' && /^family:\d+$/.test(target) ? visitors[Number(target.slice(7))] : pups[target];
+    const undo = () => {
+      if (it.kind === 'decor') W.setDecor(state.placed);
+      else if (target != null) dressCosmeticTarget(target);
+      else seal.setWear(it.slot, state.wearing[it.slot]);
+    };
+    if (it.kind === 'decor') { W.setDecor(trial.placed); W.decorAt(id, v1); v1.y += 0.6; FX.sparkle(v1, 12); }
+    else if (who) { who.setWear(it.slot, id); FX.sparkle(who === seal ? head() : who.g.position, 8); }
+    UI.closeSheet(); UI.showHud(false); A.play('pop');
+    if (!peekEl) { peekEl = document.createElement('div'); peekEl.className = 'buy-peek'; document.body.appendChild(peekEl); }
+    const cost = it.price != null ? S.price(state, it.price) : 0, short = !state.dev && state.coins < cost;
+    peekEl.innerHTML = '<img src="' + PN.Thumbs.get(id) + '" alt=""><div class="bp-txt"><b>' + UI.esc(PN.isFi() ? it.fi : it.en || it.fi) + '</b><span>'
+      + (it.kind === 'decor' ? tr(r.away ? 'This is how it looks on the shore. {0} would be tidied away to make room.' : 'This is how it looks on the shore.', UI.esc(r.away ? PN.items[r.away].fi : '')) : tr('This is how it looks on {0}.', UI.esc(target == null ? state.name : typeof target === 'string' && /^family:\d+$/.test(target) ? (state.family[Number(target.slice(7))] || {}).name || '' : (state.pups.find((p) => p.id === target) || {}).name || '')))
+      + '</span></div><div class="bp-btns"><button class="btn small ghost" data-v="0">' + tr('Cancel') + '</button><button class="btn small" data-v="1"' + (short ? ' disabled' : '') + '>' + (short ? tr('Not enough coins') : tr('Buy for {0} coins', state.dev ? it.price : cost) + (state.dev ? ' · ' + tr('Free') : '')) + '</button></div>';
+    peekEl.hidden = false;
+    peekEl.onclick = (e) => {
+      const b = e.target.closest('button'); if (!b || b.disabled) return;
+      peekEl.hidden = true; peekEl.onclick = null; UI.showHud(true);
+      undo();
+      if (b.dataset.v === '1') G.buy(id, target, true); else A.play('tap');
+      if (sheet) UI.openSheet(sheet, tab);
+    };
+    return true;
+  }
+  G.buy = function (id, target, confirmed) {
     if (PN.items[id] && PN.items[id].kind === 'wear' && target === undefined && (state.pups.length || cosmeticVisitors().length)) return G.cosmetic(id);
+    if (state.dev && !confirmed && PN.items[id] && (PN.items[id].kind === 'decor' || PN.items[id].kind === 'wear') && buyPeek(id, target)) return;
     const cost = PN.items[id] && PN.items[id].price != null ? S.price(state, PN.items[id].price) : null, r = S.buy(state, id, target), it = PN.items[id];
     if (r.ok && PN.Track) PN.Track.buy(id, it.kind, cost);
     if (!r.ok) {
