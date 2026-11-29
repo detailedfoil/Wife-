@@ -110,7 +110,37 @@
     A.setMusic(state.settings.music);
     A.setInstrument(state.settings.instrument);
     W.skyMode = Q.get('sky') || state.settings.sky;
+    // Developer mode (player feedback 29 Nov): 'local' is the real sky and weather where the player is; anywhere else it falls back to Inari and Tampere.
+    const here = state.dev && state.settings.sky === 'local' && state.settings.place;
+    if (!state.dev && W.skyMode === 'local') W.skyMode = 'live';
+    if (PN.Astro.setPlace) PN.Astro.setPlace(here || null);
   }
+  /* Ask the phone where it is; if that is refused or fails, ask for a town and look it up. The spot is kept rounded to about a kilometre. */
+  G.localSky = async function () {
+    if (!state.dev) return;
+    A.play('tap');
+    const spot = await new Promise((done) => {
+      if (!navigator.geolocation) return done(null);
+      try { navigator.geolocation.getCurrentPosition((p) => done({ lat: +p.coords.latitude.toFixed(2), lon: +p.coords.longitude.toFixed(2), name: '' }), () => done(null), { timeout: 12000, maximumAge: 6 * 3600e3 }); } catch (e) { done(null); }
+    });
+    let place = spot;
+    if (!place) {
+      const town = await UI.modal({ title: tr('Where are you?'), html: '<p>' + tr('Type the name of your town or city and the sky will show its daylight and weather.') + '</p><div class="pick"><input class="field" id="townIn" maxlength="40" autocomplete="off" placeholder="' + tr('Town or city') + '"></div>',
+        actions: [{ label: tr('Find it'), value: 'ok' }, { label: tr('Cancel'), value: 'no' }],
+        onOpen(card) { const i = card.querySelector('#townIn'); setTimeout(() => i.focus(), 50); },
+        result(v, card) { return v === 'ok' ? card.querySelector('#townIn').value.trim() : null; } });
+      if (!town) { UI.renderSheet(); return; }
+      try {
+        const r = await fetch('https://geocoding-api.open-meteo.com/v1/search?count=1&language=' + (PN.isFi() ? 'fi' : 'en') + '&name=' + encodeURIComponent(town));
+        const j = await r.json(), g = j && j.results && j.results[0];
+        if (g) place = { lat: +g.latitude.toFixed(2), lon: +g.longitude.toFixed(2), name: g.name };
+      } catch (e) { place = null; }
+      if (!place) { A.play('nope'); UI.toast(tr('Could not find {0}. Check the spelling, or try a bigger town nearby.', UI.esc(town)), 'sun', 'bad', 4500); UI.renderSheet(); return; }
+    }
+    state.settings.place = place; state.settings.sky = 'local';
+    applySettings(); UI.renderSheet(); save();
+    UI.toast(place.name ? tr('The sky now shows the daylight and weather in {0}.', UI.esc(place.name)) : tr('The sky now shows the daylight and weather where you are.'), 'sun');
+  };
 
   /* Make the seal and the shore match the save. */
   function syncLook() {

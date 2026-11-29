@@ -8,7 +8,7 @@
   'use strict';
 
   const RAD = Math.PI / 180, DAY = 864e5, HOUR = 36e5;
-  const LAT = 68.906, LON = 27.028, PLACE = 'Inari';
+  let LAT = 68.906, LON = 27.028, PLACE = 'Inari', TZ = 'Europe/Helsinki';   // setPlace (developer mode, 29 Nov) can move the sky and the weather to where the player is
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -29,7 +29,7 @@
   let fmt = null;
   function wallClock(d) {
     try {
-      if (!fmt) fmt = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Helsinki', hour: '2-digit', minute: '2-digit', hour12: false });
+      if (!fmt) fmt = new Intl.DateTimeFormat('en-GB', TZ ? { timeZone: TZ, hour: '2-digit', minute: '2-digit', hour12: false } : { hour: '2-digit', minute: '2-digit', hour12: false });
       return fmt.format(d);
     } catch (e) {
       const t = new Date(d.getTime() + 2 * HOUR), p = (n) => (n < 10 ? '0' : '') + n;
@@ -102,9 +102,9 @@
   }
 
   /* ---------- the real weather, from Tampere ---------- */
-  const WX_LAT = 61.498, WX_LON = 23.761;   // Tampere
-  const WX_KEY = 'pikkunorppa.wx.tampere', WX_URL = 'https://api.open-meteo.com/v1/forecast?latitude=' + WX_LAT + '&longitude=' + WX_LON
-    + '&wind_speed_unit=ms&current=temperature_2m,precipitation,wind_speed_10m,weather_code';
+  let WX_LAT = 61.498, WX_LON = 23.761, WX_PLACE = 'Tampere';   // Tampere
+  const wxUrl = () => 'https://api.open-meteo.com/v1/forecast?latitude=' + WX_LAT + '&longitude=' + WX_LON + '&wind_speed_unit=ms&current=temperature_2m,precipitation,wind_speed_10m,weather_code';
+  let WX_KEY = 'pikkunorppa.wx.tampere';
   const FRESH = 3 * HOUR;               // after this long without news, go back to the made-up forecast
   const live = { now: null, prev: null, at: 0, changed: 0, busy: false, tried: 0 };
   /* How hard it is coming down, 0 to 1, for each of the weather service's codes. */
@@ -151,7 +151,8 @@
       return fetch(url, { cache: 'no-store', signal: ctl ? ctl.signal : undefined })
         .then((r) => { clearTimeout(timer); if (!r.ok) throw new Error('weather ' + r.status); return r.json(); }, (e) => { clearTimeout(timer); throw e; });
     };
-    return ask(WX_URL + ',cloud_cover').catch(() => ask(WX_URL)).then((j) => {
+    const url = wxUrl();
+    return ask(url + ',cloud_cover').catch(() => ask(url)).then((j) => {
       const obs = fromService(j && j.current);
       if (!take(obs, Date.now())) return false;
       try { localStorage.setItem(WX_KEY, JSON.stringify({ at: live.at, obs })); } catch (e) { /* no room: never mind */ }
@@ -179,5 +180,16 @@
     return w;
   }
 
-  PN.Astro = { LAT, LON, PLACE, sun, moon, season, weather, madeUp, dayOfYear, smooth, wallClock, startLive, refresh, isLive, fromService, live };
+  /* Developer mode: the sun, moon and weather of the player's own spot ({ lat, lon, name }), or back to Inari's sky and Tampere's weather (null). */
+  function setPlace(p) {
+    const own = p && isFinite(p.lat) && isFinite(p.lon);
+    const key = own ? 'pikkunorppa.wx.here.' + p.lat.toFixed(2) + ',' + p.lon.toFixed(2) : 'pikkunorppa.wx.tampere';
+    LAT = own ? clamp(p.lat, -89.9, 89.9) : 68.906; LON = own ? p.lon : 27.028; PLACE = own ? p.name || '' : 'Inari'; TZ = own ? null : 'Europe/Helsinki'; fmt = null;
+    WX_LAT = own ? +p.lat.toFixed(2) : 61.498; WX_LON = own ? +p.lon.toFixed(2) : 23.761; WX_PLACE = own ? p.name || '' : 'Tampere';
+    if (key === WX_KEY) return;
+    WX_KEY = key; live.now = live.prev = null; live.at = 0; live.tried = 0;
+    try { const kept = JSON.parse(localStorage.getItem(WX_KEY) || 'null'); if (kept && kept.obs && Date.now() - kept.at < FRESH) { live.now = kept.obs; live.at = kept.at; } } catch (e) { /* no note */ }
+    refresh();
+  }
+  PN.Astro = { get LAT() { return LAT; }, get LON() { return LON; }, get PLACE() { return PLACE; }, get WX_PLACE() { return WX_PLACE; }, setPlace, sun, moon, season, weather, madeUp, dayOfYear, smooth, wallClock, startLive, refresh, isLive, fromService, live };
 })(window.PN = window.PN || {});
