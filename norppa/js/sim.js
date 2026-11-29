@@ -574,7 +574,20 @@
     if (state.coins < cost) return no('coins');
     state.coins -= cost; state.owned['game_' + id] = true;
     if (id === 'sauna') { state.owned.sauna = true; state.placed.sauna = true; }   // the sauna itself comes with the game
+    state.unlocks = state.unlocks || {}; state.unlocks[id] = { at: Date.now(), paid: cost, back: !!(state.unlocks[id] && state.unlocks[id].back) };
     return ok({ price: cost });
+  }
+  /* Developer mode (player feedback 29 Nov): changed your mind about a game? Lock it again for every coin back, within a day of unlocking it, once per game. */
+  const relockDays = 1;
+  function canRelock(state, id, now) {
+    const u = state.unlocks && state.unlocks[id], g = PN.GAMES[id];
+    return !!(g && g.price > 0 && u && !u.back && state.owned['game_' + id] && (now || Date.now()) - u.at < relockDays * DAY);
+  }
+  function relockGame(state, id, now) {
+    if (!canRelock(state, id, now)) return no('none');
+    const u = state.unlocks[id];
+    state.coins += u.paid; u.back = true; delete state.owned['game_' + id];
+    return ok({ coins: u.paid });
   }
 
   /* How long until she wakes by herself, in ms (0 if she is awake). A night's sleep also holds until morning. */
@@ -1248,6 +1261,6 @@
     feed, pet, tuck, wake, sleepLeft, energyCans, cleanPoop, playBall, canPlay, gameOwned, unlockGame, canDive, diveResult, gameReward, gamePay, gameMult, happyBonus, gameJoy, joyScale, gameMoods, setSkip, tasteSync,
     buy, wear, place, saunaNeed, canSauna, saunaDone, dailyGift, canEvolve, evolve, pupDue, pupNews, pupBirthDue, addPup, pupLook, visitStatus, callWait, callPup, visitTick, sendHome, presentsLeft, visiting, cuddlePup, graduatePup,
     pupLevel, pupSpent, pupFree, spendPoint, specOf, pupSpec, topSkills, pupXp, familyBonus, helpers, diveHelp, muckCost, careSlow,
-    sulkNeeds, medInfo, medSync, setMedicine, takeMed, price, devOn, devOff, devRestore, devHasBackup, giveFish, canBorrow, spare, borrow, save, load, wipe, exportCode, importCode, isNight, isBedtime, syncSleep, tryBuy, dayKey, localHour };
+    sulkNeeds, medInfo, medSync, setMedicine, takeMed, price, devOn, devOff, devRestore, devHasBackup, giveFish, canBorrow, spare, borrow, save, load, wipe, exportCode, importCode, isNight, isBedtime, syncSleep, tryBuy, canRelock, relockGame, dayKey, localHour };
 })(window.PN = window.PN || {});
 

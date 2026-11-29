@@ -238,3 +238,15 @@ try{
  S.advance(plain,now+3*3600e3,{away:true}); assert.ok(plain.stats.food<45,'without developer mode a night sleep keeps the old hunger pace');
  console.log('PASS: bedtime and wake-up times move her night, only in developer mode.');
 }
+
+// Try before you buy (developer mode UI): a game can be locked again for every coin back, within a day, once.
+{
+ const st=S.newState(now); st.coins=2000;
+ assert.ok(S.unlockGame(st,'swim').ok); assert.equal(st.coins,2000-PN_GAMES_swim());
+ function PN_GAMES_swim(){return ctx.PN.GAMES.swim.price;}
+ assert.ok(S.canRelock(st,'swim')); assert.ok(S.relockGame(st,'swim').ok); assert.equal(st.coins,2000); assert.ok(!S.gameOwned(st,'swim'));
+ assert.ok(S.unlockGame(st,'swim').ok); assert.ok(!S.canRelock(st,'swim'),'only once per game');
+ const old=S.newState(now); old.coins=2000; S.unlockGame(old,'stack'); old.unlocks.stack.at-=25*3600e3; assert.ok(!S.canRelock(old,'stack'),'not after a day');
+ old.owned.game_puff=true; assert.ok(!S.canRelock(old,'puff'),'games unlocked before this have no refund');
+ console.log('PASS: a game can be locked again for a refund within a day, once.');
+}
