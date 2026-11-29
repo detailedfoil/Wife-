@@ -2,9 +2,9 @@
    Ice Cream Stack for Dave, with slices of toast instead of scoops. A slice slides across, tap to drop it; whatever hangs over the
    edge snaps off, so the tower narrows; miss altogether and it is over. The rules and numbers are Ice Cream Stack's exactly (the
    same sizes, speeds, tolerance, width won back after three spot-on drops, the camera and the online race picture). Only the look
-   changes: the slices are plain, buttered, cheesy, yeast-spread or burnt, they stack on a plate on a kitchen table, Dave rides the
-   sliding slice, and at the end a tin of beans is poured over the top: a glossy layer a bit wider than the toast edges (not the
-   corners) that drips unevenly down the sides of the tower from the top. Plugs into games.js as Games.ext.stack while the DLC is on. */
+   changes: the slices are plain, buttered, cheesy, yeast-spread or burnt, they stack on a plate on a kitchen table (no rider: the owner wanted just the toast), and
+   at the end a tin of beans is poured over the top: a heap of beans on a glossy layer a bit wider than the toast edges (not the
+   corners) that drips unevenly down the sides of the tower from the top and floods the plate. Plugs into games.js as Games.ext.stack while the DLC is on. */
 (function (PN) {
   'use strict';
   if (!PN.Theme || !PN.Theme.geezer || !PN.Games || !PN.Games.ext || !PN.DaveActor) return;
@@ -183,7 +183,7 @@
     tin.add(body, rimTop, rimBot, inside, lid);
     tin.traverse((o) => { if (o.isMesh) o.castShadow = true; });
     tinHome.set(-4.4, TABLE_TOP, -0.9); tin.position.copy(tinHome); sc.add(tin);
-    stream = U.mesh(new T.CylinderGeometry(0.11, 0.16, 1, 12), U.mat(0xc8461b, { roughness: 0.25 }), 0, 0, 0); stream.geometry.translate(0, -0.5, 0); stream.visible = false; sc.add(stream);
+    stream = U.mesh(new T.CylinderGeometry(0.22, 0.3, 1, 14), U.mat(0xc8461b, { roughness: 0.25 }), 0, 0, 0); stream.geometry.translate(0, -0.5, 0); stream.visible = false; sc.add(stream);
   }
 
   /* ---- the beans at the end ---- */
@@ -197,24 +197,40 @@
     geo.rotateX(-PI / 2);
     const m = sauceMat(), cap = new T.Mesh(geo, m); cap.castShadow = true;
     const g = new T.Group(); g.position.set(top.x, top.y + 0.005, top.z); g.add(cap); sc.add(g);
-    // the beans themselves, sitting in the sauce
-    const beanGeo = new T.SphereGeometry(1, 10, 8), beanMat = U.mat(0xe89448, { roughness: 0.3 }), N = Math.round(46 * (top.w * top.d) / 4 + 14);
-    const list = [];
+    const beanGeo = new T.SphereGeometry(1, 8, 6), beanMat = U.mat(0xe89448, { roughness: 0.3 });
+    // a big heap of beans: a dome of sauce with hundreds of beans on and in it
+    const H = 0.22 + 0.32 * Math.min(top.w, top.d) / 2, heap = new T.Group(); heap.position.y = 0.08; g.add(heap);
+    const mound = new T.Mesh(new T.SphereGeometry(1, 32, 12, 0, 2 * PI, 0, PI / 2), m); mound.scale.set(hw * 0.97, H, hd * 0.97); mound.castShadow = true; heap.add(mound);
+    const N = Math.round(380 * (top.w * top.d) / 4 + 70), heapBeans = new T.InstancedMesh(beanGeo, beanMat, N), M = new T.Matrix4(), Q = new T.Quaternion(), E = new T.Euler(), P = new T.Vector3(), SC = new T.Vector3();
     for (let i = 0; i < N; i++) {
-      const b = new T.Mesh(beanGeo, beanMat), u = rs(1), v = rs(1);
-      if (Math.pow(Math.abs(u), n) + Math.pow(Math.abs(v), n) > 0.85) { i--; continue; }
-      b.position.set(u * hw * 0.92, 0.1 + rnd() * 0.04, v * hd * 0.92); b.scale.set(0.085, 0.05, 0.058); b.rotation.set(rs(0.3), rnd() * PI, rs(0.3));
-      g.add(b); list.push(b);
+      let u, v; do { u = rs(1); v = rs(1); } while (u * u + v * v > 1);
+      const h = H * Math.sqrt(1 - u * u - v * v) + 0.01 - rnd() * 0.03;
+      P.set(u * hw * 0.95, h, v * hd * 0.95); Q.setFromEuler(E.set(rs(0.6), rnd() * PI, rs(0.6))); SC.set(0.11, 0.065, 0.075).multiplyScalar(0.85 + rnd() * 0.3);
+      heapBeans.setMatrixAt(i, M.compose(P, Q, SC));
     }
+    heapBeans.count = 0; heapBeans.castShadow = true; heapBeans.frustumCulled = false; heap.add(heapBeans);
+    // and what overflows onto the plate: a lumpy puddle round the bottom of the tower, with more beans in it
+    const base = layers[0], reach = Math.hypot(base.w, base.d) / 2;
+    const poolGeo = new T.CylinderGeometry(1, 1, 0.06, 48, 1); { const q = poolGeo.attributes.position, ph = rnd() * 6; for (let j = 0; j < q.count; j++) { const x = q.getX(j), z = q.getZ(j), a = Math.atan2(z, x), k = 1 + 0.08 * Math.sin(a * 5 + ph) + 0.05 * Math.sin(a * 9 - ph); q.setX(j, x * k); q.setZ(j, z * k); } poolGeo.computeVertexNormals(); }
+    const pool = new T.Group(), puddle = new T.Mesh(poolGeo, m); pool.add(puddle); pool.position.set(0, PLATE_TOP + 0.03, 0); sc.add(pool);
+    const NP = 150, poolBeans = new T.InstancedMesh(beanGeo, beanMat, NP);
+    const rings = Array.from({ length: NP }, () => reach * 0.75 + rnd() * (2.45 - reach * 0.75)).sort((p, q) => p - q);   // nearest first, so they spread outwards
+    for (let i = 0; i < NP; i++) {
+      const a = rnd() * 2 * PI, r = rings[i];
+      P.set(Math.cos(a) * r, 0.05 + rnd() * 0.03, Math.sin(a) * r); Q.setFromEuler(E.set(rs(0.4), rnd() * PI, rs(0.4))); SC.set(0.11, 0.065, 0.075).multiplyScalar(0.85 + rnd() * 0.3);
+      poolBeans.setMatrixAt(i, M.compose(P, Q, SC));
+    }
+    poolBeans.count = 0; poolBeans.frustumCulled = false; pool.add(poolBeans);
+    const list = [];
     // drips over the sides: where each one hangs, and how far it can run before the toast below sticks out further and catches it
     const drips = [];
     for (let side = 0; side < 4; side++) {
-      const alongX = side < 2, half = alongX ? top.w / 2 : top.d / 2, out = side % 2 ? -1 : 1, count = 2 + Math.floor(rnd() * 3);
+      const alongX = side < 2, half = alongX ? top.w / 2 : top.d / 2, out = side % 2 ? -1 : 1, count = 3 + Math.floor(rnd() * 3);
       for (let k = 0; k < count; k++) {
         const along = rs(half * 0.75), px = alongX ? top.x + along : top.x + out * (top.w / 2 + 0.05), pz = alongX ? top.z + out * (top.d / 2 + 0.05) : top.z + along;
         let stop = PLATE_TOP;
         for (let i = layers.length - 2; i >= 0; i--) { const L = layers[i]; if (Math.abs(px - L.x) < L.w / 2 + 0.02 && Math.abs(pz - L.z) < L.d / 2 + 0.02) { stop = L.y + BH; break; } }
-        const len = Math.max(0.1, Math.min(top.y - stop, 0.15 + rnd() * rnd() * 2.6)), r = 0.035 + rnd() * 0.05;
+        const len = Math.max(0.15, Math.min(top.y - stop, 0.3 + rnd() * 3.2)), r = 0.05 + rnd() * 0.07;
         const d = new T.Group(); d.position.set(px - top.x, 0.06, pz - top.z);
         const rodGeo = new T.CylinderGeometry(r * 1.7, r * 0.7, 1, 10, 6); rodGeo.translate(0, -0.5, 0);
         { const q = rodGeo.attributes.position, ph = rnd() * 6; for (let j = 0; j < q.count; j++) { const yy = -q.getY(j); q.setX(j, q.getX(j) * (1 + 0.25 * Math.sin(yy * 9 + ph)) + 0.02 * Math.sin(yy * 5 + ph)); } rodGeo.computeVertexNormals(); }   // a bit lumpy, not a pipe
@@ -224,12 +240,15 @@
         drips.push({ rod, tip, len, start: 0.75 + rnd() * 0.7, speed: 0.7 + rnd() * 1.1, pooled: len >= top.y - stop - 0.01 });
       }
     }
-    beans = { g, cap, list, drips, hw, hd };
+    beans = { g, cap, list, drips, hw, hd, heap, heapBeans, N, pool, poolBeans, NP, reach };
+    puddle.scale.set(0.001, 1, 0.001); beans.puddle = puddle;
     g.scale.set(0.001, 1, 0.001); list.forEach((b) => (b.visible = false));
   }
   function clearBeans() {
     if (!beans) return;
-    view.scene.remove(beans.g);
+    view.scene.remove(beans.g); view.scene.remove(beans.pool);
+    [beans.g, beans.pool].forEach((o) => o.traverse((q) => { if (q.isInstancedMesh) q.dispose(); }));
+    beans.pool.children[0].geometry.dispose();
     beans.g.traverse((o) => { if (o.geometry && o.geometry.type !== 'SphereGeometry') o.geometry.dispose(); });
     beans = null;
   }
@@ -254,7 +273,12 @@
     // the sauce spreads out from the middle, wobbly
     const spread = U.smooth(0.5, 1.4, t), wob = 1 + Math.sin(t * 13) * 0.03 * (1 - spread);
     beans.g.scale.set(Math.max(0.001, spread * wob), 1, Math.max(0.001, spread / wob));
-    beans.list.forEach((b, i) => { const show = t > 0.55 + (i / beans.list.length) * 0.8; b.visible = show; });
+    beans.heap.scale.y = Math.max(0.001, U.smooth(0.55, 1.6, t));
+    beans.heapBeans.count = Math.floor(beans.N * U.smooth(0.5, 1.6, t));
+    // the overflow spreads across the plate once the drips get down there
+    const flood = U.smooth(1.6, 3.3, t), pr = U.lerp(beans.reach * 0.8, 2.6, flood);
+    beans.pool.visible = t > 1.6; beans.puddle.scale.set(pr, 1, pr);
+    beans.poolBeans.count = Math.floor(beans.NP * flood);
     // drips: each starts on its own and runs down at its own speed, then swells a little where it stops
     beans.drips.forEach((d) => {
       const run = Math.max(0, t - d.start) * d.speed, l = Math.min(d.len, run * (1 - Math.min(0.5, run * 0.12)) + 0.001);
@@ -296,9 +320,7 @@
     kitchen(scene);
     baseSlice = slice(S0, S0, 0); baseSlice.position.set(0, -BH, 0);
     crumbs = Puffs(scene, 40, 0xc8893c, 1);
-    player = new PN.DaveActor({ stand: true });
-    player.shadow.visible = false; rig.add(player.g);
-    rig.scale.setScalar(1.2 / 1.75);
+    player = { g: new T.Group(), heading: 0, gest: null, gesture() {}, update() {} };   // no rider: the owner wanted just the toast (29 Nov)
   }
   function Puffs(scene, n, color, opacity) {
     const geo = new T.SphereGeometry(1, 6, 5), mat = new T.MeshBasicMaterial({ color, transparent: opacity < 1, opacity, toneMapped: false });
