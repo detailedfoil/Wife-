@@ -1289,10 +1289,24 @@
   };
 
   /* ---------- mini-games ---------- */
+  G.relockGame = async function (id) {
+    const g = PN.GAMES[id], title = tr(g.title), u = state.unlocks && state.unlocks[id];
+    if (!S.canRelock(state, id)) return;
+    const v = await UI.modal({ title, html: '<p>' + tr('Lock {0} again and get {1} coins back? You can only do this once for each game.', title, u.paid) + '</p>', actions: [{ label: tr('Lock it again'), value: 1 }, { label: tr('Keep it'), value: 0 }] });
+    if (v !== 1) return;
+    const r = S.relockGame(state, id);
+    if (!r.ok) return;
+    A.play('coin'); save();
+    UI.toast(tr('{0} is locked again. {1} coins back.', title, r.coins), 'coin');
+    UI.renderSheet(); UI.refresh();
+  };
   G.unlockGame = async function (id) {
     const g = PN.GAMES[id], title = tr(g.title), cost = S.price(state, g.price);
     if (state.coins < cost) { A.play('nope'); UI.toast(tr('Not enough coins yet. Games and dives earn more.'), 'coin', 'bad'); return; }
-    const v = await UI.modal({ title, html: '<p>' + tr('Unlock {0} for {1} coins?', title, g.price) + (state.dev ? ' · ' + tr('Free') : '') + '</p>', actions: [{ label: tr('Unlock'), value: 1 }, { label: tr('Not now'), value: 0 }] });
+    // Developer mode (player feedback 29 Nov): a few seconds of the game playing, so you can see it before you buy it.
+    const clip = state.dev ? '<video class="game-peek" src="art/previews/' + id + '.mp4" autoplay muted loop playsinline preload="auto" onerror="this.remove()"></video>' : '';
+    const back = state.dev ? '<p class="note">' + tr('Changed your mind? You can lock it again for every coin back within a day, once.') + '</p>' : '';
+    const v = await UI.modal({ title, html: clip + '<p>' + tr(g.text, UI.esc(state.name)) + '</p><p><b>' + tr('Unlock {0} for {1} coins?', title, g.price) + (state.dev ? ' · ' + tr('Free') : '') + '</b></p>' + back, actions: [{ label: tr('Unlock'), value: 1 }, { label: tr('Not now'), value: 0 }] });
     if (v !== 1) return;
     const r = S.unlockGame(state, id);
     if (!r.ok) { A.play('nope'); return; }

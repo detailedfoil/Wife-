@@ -376,6 +376,9 @@
         h += '<div class="shelf">' + tr('Leave out') + '<span>' + tr('{0} of {1}', moods.skips, moods.skipMax) + '</span></div><p class="lead">' + tr('Not keen on a game? Leave out up to {0}. A game left out is never one of the favourites, and still wears out if you play it.', moods.skipMax) + '</p><div class="chips wrap">'
           + owned.map((id) => '<button class="chip-btn' + (moods.games[id].skip ? ' on' : '') + '" data-do="skip" data-id="' + id + '" aria-pressed="' + moods.games[id].skip + '">' + tr(PN.GAMES[id].title) + '</button>').join('') + '</div>';
       }
+      const back = st.dev ? PN.GAME_ORDER.filter((id) => S.canRelock(st, id)) : [];   // developer mode: games unlocked in the last day can be locked again for a refund
+      if (back.length) h += '<div class="shelf">' + tr('Changed your mind?') + '</div><p class="lead">' + tr('A game unlocked in the last day can be locked again for every coin back, once.') + '</p><div class="chips wrap">'
+        + back.map((id) => '<button class="chip-btn" data-do="relock" data-id="' + id + '">' + tr(PN.GAMES[id].title) + ' · ' + tr('{0} back', st.unlocks[id].paid) + '</button>').join('') + '</div>';
       return h;
     },
     shop(st) {
@@ -574,6 +577,7 @@
     else if (act === 'borrow') game.borrow();
     else if (act === 'game') game.startGame(id);
     else if (act === 'unlock') game.unlockGame(id);
+    else if (act === 'relock') game.relockGame(id);
     else if (act === 'skip') game.skipGame(id);
     else if (act === 'dive') game.dive();
     else if (act === 'instrument') game.setSetting('instrument', id);
