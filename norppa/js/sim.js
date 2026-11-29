@@ -71,8 +71,12 @@
   const drain = () => { const e = events; events = []; return e; };
 
   const localHour = (t) => { const d = new Date(t); return d.getHours() + d.getMinutes() / 60; };
-  const isNight = (t) => { const h = localHour(t); return h >= 21.5 || h < 7; };
-  const isBedtime = (t) => { const h = localHour(t); return h >= 19 || h < 7; };   // tucked in from 19:00, she sleeps the night through
+  // Her night follows the player's own bedtime and wake-up time from Settings (21:30 and 07:00 to begin with).
+  let bedH = 21.5, wakeH = 7;
+  const syncSleep = (state) => { const st = (state && state.dev && state.settings) || {};   /* developer mode only for now */ bedH = st.bed >= 0 ? st.bed : 21.5; wakeH = st.wake >= 0 ? st.wake : 7; };
+  const within = (h, a, b) => (a <= b ? h >= a && h < b : h >= a || h < b);
+  const isNight = (t) => within(localHour(t), bedH, wakeH);
+  const isBedtime = (t) => within(localHour(t), (bedH - 2.5 + 24) % 24, wakeH);   // tucked in from 2.5 hours before bedtime, she sleeps the night through
   const dayKey = (t) => {
     const d = new Date(t), p = (n) => (n < 10 ? '0' : '') + n;
     return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
@@ -119,7 +123,7 @@
       taste: {}, tasteGoal: {}, tasteAt: now, tasteRollAt: 0, tasteKey: '', skip: [],
       counters: { pets: 0, feeds: 0, washes: 0, tucks: 0, poops: 0, dives: 0, games: 0, balls: 0,
         bestCatch: 0, bestBall: 0, bestPairs: 0, saunas: 0, forgiven: 0, pupsLost: 0, pupsGrown: 0 },
-      settings: { sound: true, music: true, instrument: 'original', sky: 'live', haptics: true, medicine: false, stats: true, mumMode: false, energyCard: true },   // medicine: the daily pill routine is off until it is switched on in Settings
+      settings: { bed: 21.5, wake: 7, sound: true, music: true, instrument: 'original', sky: 'live', haptics: true, medicine: false, stats: true, mumMode: false, energyCard: true },   // medicine: the daily pill routine is off until it is switched on in Settings
       tut: 0, pupsFresh: 1,   // pupsFresh: pups at home when skill points arrived were started again, once; a new seal never needs it
     };
     PN.Appearance.born(s, s.seed);
@@ -291,7 +295,7 @@
 
     let foodRate = T.food;
     if (nursing) foodRate += T.nurseCost * state.pups.length;
-    const nightSleep = asleep && state.sleepKind === 'night';
+    const nightSleep = asleep && state.sleepKind === 'night' && state.dev;   // developer mode only for now
     if (nightSleep) foodRate *= T.nightFood;
     let joyRate = nightSleep ? T.nightJoy : asleep ? T.joyAsleep : T.joyAwake;
     if (s.food < 25) joyRate *= 1.5;
@@ -385,9 +389,10 @@
   /* Her daily medicine resets at 5am. Before then, keep yesterday's dose and photo credit.
      The routine begins on the medicine day after it first appears. */
   function medInfo(state, now) {
+    syncSleep(state);
     const today = medDayKey(now), m = state.med;
     const taken = m.day === today;
-    return { taken, photo: m.photoDay === today, late: !!state.settings.medicine && !taken && today > m.since && localHour(now) >= T.medHour };
+    return { taken, photo: m.photoDay === today, late: !!state.settings.medicine && !taken && today > m.since && localHour(now) >= (state.dev ? Math.max(T.medHour, wakeH) : T.medHour) };   // due from her wake-up time, never before 5am
   }
   function medSync(state, now) {
     const late = medInfo(state, now).late;
@@ -417,6 +422,7 @@
     return { ok: first || coins > 0 || wasLate, first, coins };
   }
   function advance(state, now, opts) {
+    syncSleep(state);
     const away = !!(opts && opts.away);
     const sum = { ms: 0, sleptH: 0, poops: 0, neglectH: 0, xpLost: 0, hungry: false, sulk: false,
       sick: false, cured: false, pupSick: [], pupLost: [], pupWell: [] };
@@ -507,6 +513,7 @@
   }
 
   function tuck(state, now) {
+    syncSleep(state);
     const s = state.stats;
     if (state.asleep) return no('asleep');
     if (s.energy > 88) return no('awake');
@@ -575,7 +582,8 @@
     if (!state.asleep) return 0;
     const target = state.sleepKind === 'night' ? 99.5 : state.wakeAt;
     let ms = Math.max(0, target - state.stats.energy) / (T.energyAsleep * (state.sick ? 0.6 : 1)) * H;
-    if (state.sleepKind === 'night') { const h = localHour(Date.now()); if (isBedtime(Date.now())) ms = Math.max(ms, ((7 - h + 24) % 24) * H); }
+    syncSleep(state);
+    if (state.sleepKind === 'night') { const h = localHour(Date.now()); if (isBedtime(Date.now())) ms = Math.max(ms, ((wakeH - h + 24) % 24) * H); }
     return ms;
   }
 
@@ -1231,6 +1239,6 @@
     feed, pet, tuck, wake, sleepLeft, energyCans, cleanPoop, playBall, canPlay, gameOwned, unlockGame, canDive, diveResult, gameReward, gamePay, gameMult, happyBonus, gameJoy, joyScale, gameMoods, setSkip, tasteSync,
     buy, wear, place, saunaNeed, canSauna, saunaDone, dailyGift, canEvolve, evolve, pupDue, pupNews, pupBirthDue, addPup, pupLook, visitStatus, callWait, callPup, visitTick, sendHome, presentsLeft, visiting, cuddlePup, graduatePup,
     pupLevel, pupSpent, pupFree, spendPoint, specOf, pupSpec, topSkills, pupXp, familyBonus, helpers, diveHelp, muckCost, careSlow,
-    sulkNeeds, medInfo, medSync, setMedicine, takeMed, price, devOn, devOff, devRestore, devHasBackup, giveFish, canBorrow, spare, borrow, save, load, wipe, exportCode, importCode, isNight, dayKey, localHour };
+    sulkNeeds, medInfo, medSync, setMedicine, takeMed, price, devOn, devOff, devRestore, devHasBackup, giveFish, canBorrow, spare, borrow, save, load, wipe, exportCode, importCode, isNight, isBedtime, syncSleep, dayKey, localHour };
 })(window.PN = window.PN || {});
 
