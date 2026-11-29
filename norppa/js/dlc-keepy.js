@@ -237,14 +237,14 @@
     });
   }
 
-  /* Frame the pitch for the shape of the screen: the same height on every screen, and as much width as the lens gives. */
+  /* The seal's Nose Ball camera exactly (World's game camera): the same lens, distance, height and tilt, so the whole pitch shows
+     (about 3.3 each way on a phone, past the walls at 2.85). */
   function fit() {
     const w = window.innerWidth, h = window.innerHeight; shownW = w + h * 1000;
-    camera.aspect = W.aspect || w / h; camera.fov = 40; camera.updateProjectionMatrix();
-    // Nose Ball's lane: 2.5 either way on every screen, with the walls 0.35 further out. A tall screen steps back to show as much of
-    // it as the seal's game does (about 2.15 each way).
-    const tan = Math.tan(camera.fov * Math.PI / 360), d = Math.max(11.5, 2.15 / (tan * camera.aspect));
-    camera.position.set(0, 3.2, d); camera.lookAt(0, 2.5, 0);
+    camera.aspect = W.aspect || w / h; camera.fov = W.camera.fov; camera.updateProjectionMatrix();
+    const portrait = camera.aspect < 0.8, dist = portrait ? 13.5 : 12.5, tan = Math.tan(camera.fov * Math.PI / 360);
+    const ty = Math.min(portrait ? 5.0 : 2.7, dist * 0.6 * tan), el = 0.03;
+    camera.position.set(0, ty + Math.sin(el) * dist, 0.6 + Math.cos(el) * dist); camera.lookAt(0, ty, 0.6);
     half = 2.5;
   }
   const ray = new T.Raycaster(), ndc = new T.Vector2();
