@@ -469,7 +469,7 @@
     'Time': 'Aika',
     'Packing the snow': 'Lunta lapioidaan',
     'Anonymous play numbers': 'Nimettömiä pelitietoja',
-    '<p>This is an early test, so the game sends the maker anonymous numbers: which games get played, for how long, and how far people get. No name, no account, nothing personal.</p><p>You can change this any time in Settings under Share play stats.</p>': '<p>Tämä on varhainen testi, joten peli lähettää tekijälle nimettömiä lukuja: mitä pelejä pelataan, kuinka kauan ja kuinka pitkälle pelaajat pääsevät. Ei nimeä, ei tiliä, ei mitään henkilökohtaista.</p><p>Voit muuttaa tämän milloin tahansa Asetuksissa kohdasta Jaa pelitilastot.</p>',
+    '<p>This is an early test, so the game sends the maker anonymous numbers: which games get played, for how long, and how far people get. No account and nothing personal. Your seal\'s name and best scores go on the leaderboards.</p><p>You can change this any time in Settings under Share play stats.</p>': '<p>Tämä on varhainen testi, joten peli lähettää tekijälle nimettömiä lukuja: mitä pelejä pelataan, kuinka kauan ja kuinka pitkälle pelaajat pääsevät. Ei tiliä eikä mitään henkilökohtaista. Norppasi nimi ja parhaat tulokset näkyvät tulostauluilla.</p><p>Voit muuttaa tämän milloin tahansa Asetuksissa kohdasta Jaa pelitilastot.</p>',
     'Fine by me': 'Sopii minulle',
     'Turn it off': 'Kytke pois',
     'This game needs WebGL, and this browser has it switched off. Try another browser, or turn on hardware acceleration in the browser settings.': 'Tämä peli tarvitsee WebGL:n, ja selaimessasi se on pois päältä. Kokeile toista selainta tai ota laitteistokiihdytys käyttöön selaimen asetuksista.',
