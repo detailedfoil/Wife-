@@ -27,6 +27,7 @@
     close: '<path d="M6 6l12 12M18 6L6 18"/>',
     check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
     star: '<path d="M12 3l2.7 5.6 6.1.8-4.5 4.3 1.1 6.1L12 16.9 6.6 19.8l1.1-6.1L3.2 9.4l6.1-.8z"/>',
+    trophy: '<path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4.5a2.5 2.5 0 0 0 2.6 3.6M17 6h2.5a2.5 2.5 0 0 1-2.6 3.6"/><path d="M12 14v3.5M8 20.5h8M9.5 17.5h5v3h-5z"/>',
     zzz: '<path d="M5 6h7l-7 8h7M14 12h5l-5 6h5"/>',
     cloud: '<path d="M7 18a4 4 0 0 1-.6-8 5.5 5.5 0 0 1 10.7-1.2A4.6 4.6 0 0 1 17.4 18H7z"/>',
     snow: '<path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9"/><path d="M9.5 4.5L12 6.5l2.5-2M9.5 19.5l2.5-2 2.5 2"/>',
@@ -363,6 +364,7 @@
       let h = onlineCard + tiredBanner + (moods.muck > 0 ? '<div class="sulk-card"><b>' + tr('{0} is mucky.', esc(st.name)) + '</b> ' + tr('Every game pays {0}% less until {seal} has had a sauna.', moods.muck) + '</div>' : '')
         + happyCard + '<p class="lead">' + tr('The heart by a game shows whether it lifts happiness (arrow up) or lowers it (arrow down), and by how much for every minute you play it. Each play wears a game out a little and makes the others more fun.') + '</p>';
       h += '<div class="rows">';
+      if (st.dev && PN.Board && !(PN.Theme && PN.Theme.geezer)) h += row({ icon: 'trophy', tint: 'warm', title: tr('Leaderboards'), text: tr('Every game\u2019s best scores: everyone, and the seals you have met online.'), act: 'boards', side: '' });
       h += row({ icon: 'dive', tint: 'sea', title: tr('Dive'), text: tr('Send {0} down the ice hole and see what comes back up.', esc(st.name)) + '<em class="risk">' + tr('High risk, high reward. {seal} might come back angry.') + '</em>', act: 'dive', cls: off(dive), side: dive.ok ? tr('ready') : dive.why === 'wait' ? mins(st.dive.readyAt - now) : why(dive) });
       PN.GAME_ORDER.forEach((id) => {
         const gm = PN.GAMES[id], best = st.counters[gm.best];
@@ -536,6 +538,7 @@
         + (st.dev || PN.Theme.geezer ? '<button class="row dev-row" data-do="geezer"><span class="ic-wrap">' + ic('star') + '</span><span class="txt"><b>' + tr('British DLC (in progress)') + '</b><span class="d">' + tr('Big Dave in his lounge instead of the seal on the shore. He has his own save, so the seal stays exactly as it is.') + '</span></span><span class="toggle' + (PN.Theme.geezer ? ' on' : '') + '"></span></button>' : '')
         + (st.dev ? '<button class="row dev-row" data-do="devenergy"><span class="ic-wrap">' + ic('bolt') + '</span><span class="txt"><b>' + tr('Fill energy') + '</b><span class="d">' + tr('Top up the energy bar whenever you like.') + '</span></span></button>' : '')
         + (st.dev ? '<button class="row dev-row" data-do="devdirty"><span class="ic-wrap">' + ic('drop') + '</span><span class="txt"><b>' + tr('Make {seal} dirty') + '</b><span class="d">' + tr('Drop cleanliness to zero, to test the sauna.') + '</span></span></button>' : '')
+        + (st.dev && PN.Board ? '<button class="row dev-row" data-do="devboardme"><span class="ic-wrap">' + ic('star') + '</span><span class="txt"><b>' + tr('Leaderboards: this is me') + '</b><span class="d">' + tr('Mark this phone as yours (needs the feedback passcode), so your scores show as Developer on every board.') + '</span></span><span class="toggle' + (PN.Board.owner() ? ' on' : '') + '"></span></button>' : '')
         + (st.dev ? '<button class="row dev-row" data-do="devtut"><span class="ic-wrap">' + ic('refresh') + '</span><span class="txt"><b>' + tr('Reset tutorials') + '</b><span class="d">' + tr('Show the first-time game tutorials again, for testing.') + '</span></span></button>' : '')
         + (st.dev ? [
           ['new', 'New pup now', 'Welcome a pup straight away, with the naming. If {seal} is not grown yet, that happens first. Two pups is the most.', 'seal'],
@@ -597,6 +600,8 @@
     else if (act === 'tiredcard') { UI.closeSheet(); game.tiredCard('sheet'); }
     else if (act === 'devdirty') game.devDirty();
     else if (act === 'devtut') game.devTutorials();
+    else if (act === 'devboardme') game.devBoardMe();
+    else if (act === 'boards') { UI.closeSheet(); PN.Board.open(id || null); }
     else if (act === 'devcreate') PN.Clinic.create({ mock: true });
     else if (act === 'devpeek') game.previewGame(id);
     else if (act === 'devmed') game.devMed();
