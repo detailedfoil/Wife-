@@ -2436,6 +2436,9 @@
     let view = null, el = null, wordEl = null, countEl = null, barEl = null, boxEl = null, inEl = null, phEl = null, livesEl = null, streakEl = null, cardEl = null;
     let fishes = [], puffs = null, fish = null, flight = 0, fishI = 0, sealScreenY = 0, besideCard = false, camX = 0, halfW = 3;
     let kb = null, keys = {}, keyList = [], space = null, fins = [], finAlt = 0;
+    /* Some keyboards (HeliBoard on Android 15) keep their own copy of the text and send all of it again with the next letter, even after the box was emptied.
+       lastRaw is what the keyboard last said the text was; ghost is what it held when a word ended or a letter was thrown away. New letters are what comes after the ghost. */
+    let ghost = '', lastRaw = '', composing = false;
     let paintRoom, pixelsPerUnit = 107;
     const mp = new T.Vector3(), kp = new T.Vector3();
     let mode = 'idle', t = 0, word = '', typed = 0, n = 0, lives = 3, maxLives = 3, streak = 0, typo = false, win = 1, lang = 'en', recent = [], said = -1, wait = 0, mum = false, shown = '';
@@ -2522,6 +2525,14 @@
     }
     function focus() { try { inEl.focus({ preventScroll: true }); } catch (e) { /* the browser said no: a tap will do it */ } }
 
+    /* Empty the box for the next try, and remember what the keyboard still thinks is in it (see ghost). After a typo, a keyboard that is mid-word is told to
+       let go of it by taking focus away and giving it back straight away. */
+    function forgetText(typo) {
+      if (lastRaw) ghost = lastRaw;
+      lastRaw = '';
+      inEl.value = '';
+      if (typo && composing) { composing = false; try { inEl.blur(); inEl.focus({ preventScroll: true }); } catch (e) { /* a tap will do it */ } }
+    }
     function nextWord(again) {   // again: a typo, so the same word starts over
       if (!again) word = pick();
       const first = n === 0 || again;   // the first word of a run and a restart after a typo get the 3, 2, 1; other words start as they appear
@@ -2530,7 +2541,7 @@
       cardEl.className = first ? 'ty-card show' : 'ty-card'; countEl.className = 'ty-count'; countEl.textContent = '';
       if (first) { boxEl.classList.add('wait'); boxEl.classList.remove('live'); }   // nothing to type yet: the box stays out of sight (the keyboard stays up)
       barEl.style.width = '100%'; barEl.className = '';
-      inEl.value = '';
+      forgetText(again);
       wordEl.innerHTML = ''; paintWord(); setPh();
       if (!first) startTyping();
     }
@@ -2670,9 +2681,19 @@
       boxEl = document.getElementById('tyBox'); inEl = document.getElementById('tyIn'); phEl = document.getElementById('tyPh'); livesEl = document.getElementById('tyLives');
       streakEl = document.getElementById('tyStreak'); cardEl = document.getElementById('tyCard');
       inEl.setAttribute('aria-label', tr('Type the word'));
-      inEl.addEventListener('input', () => {
-        if (mode !== 'type') { inEl.value = ''; return; }
-        const v = inEl.value;
+      inEl.addEventListener('compositionstart', () => { composing = true; });
+      inEl.addEventListener('compositionend', () => { composing = false; });
+      inEl.addEventListener('input', (e) => {
+        const raw = inEl.value, del = /^delete/.test(e.inputType || '');
+        let v = raw;
+        if (ghost) {
+          if (del && ghost.startsWith(raw)) { ghost = raw; v = ''; }   // backspacing through the old text
+          else if (!del && raw.length > ghost.length && raw.startsWith(ghost)) v = raw.slice(ghost.length);   // the old text came back with the new letters after it
+          else if (!del && raw === ghost) { ghost = ''; }   // the very same letters typed again: a new start
+          else ghost = '';
+        }
+        if (mode !== 'type') { ghost = raw; lastRaw = ''; inEl.value = ''; return; }   // typed when it did not count: the keyboard still has it, so it is the ghost now
+        lastRaw = raw;
         if (v.length <= typed) { inEl.value = word.slice(0, typed); return; }   // a backspace: nothing to take back
         chars(v.slice(typed));
       });
@@ -2725,13 +2746,13 @@
         K.hint(coarse() ? 'Tap the box and type the word.' : 'Press any key and type the word.');
         wordEl.innerHTML = ''; wordEl.style.fontSize = ''; wordEl.textContent = tr('Ready?');
         countEl.className = 'ty-count'; countEl.textContent = ''; cardEl.className = 'ty-card'; barEl.style.width = '100%'; barEl.className = '';
-        inEl.value = ''; boxEl.className = 'ty-box';
+        inEl.value = ''; ghost = ''; lastRaw = ''; composing = false; boxEl.className = 'ty-box';
         lifeRow(-1); streakText(); setPh();
         el.hidden = false;
         sizeBoard();
         if (!coarse()) focus();
       },
-      stop() { if (el) { el.hidden = true; inEl.blur(); inEl.value = ''; } mode = 'idle'; if (kb && kb.parent) kb.parent.remove(kb); if (actor && actor.g) { actor.flipL.position.set(0.66, 0.2, 0.36); actor.flipR.position.set(-0.66, 0.2, 0.36); } },
+      stop() { if (el) { el.hidden = true; inEl.blur(); inEl.value = ''; ghost = ''; lastRaw = ''; } mode = 'idle'; if (kb && kb.parent) kb.parent.remove(kb); if (actor && actor.g) { actor.flipL.position.set(0.66, 0.2, 0.36); actor.flipR.position.set(-0.66, 0.2, 0.36); } },
       go() { K.score(0, true); },
       pointer() {},
       key(k) {
