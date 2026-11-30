@@ -334,6 +334,17 @@ textarea.field { font: 600 12px/1.3 ui-monospace, Menlo, Consolas, monospace; te
 .ty.shallow .ty-card { padding: 7px 8px; }
 .ty.shallow .ty-stamp { display: none; }
 .ty.shallow .ty-word { font-size: 24px; }
+.ty.tiny { top: calc(52px + var(--st)); gap: 4px; }
+.ty.tiny .ty-info { grid-column: auto; position: absolute; right: 100%; top: 0; margin-right: 6px; min-height: 0; padding: 0; }
+.ty.tiny .ty-lives { flex-direction: column; padding: 4px 3px; gap: 2px; }
+.ty.tiny .ty-lives .ic { width: 16px; height: 16px; }
+.ty.tiny .ty-streak { display: none; }
+.ty.tiny .ty-card { padding: 4px 8px 3px; }
+.ty.tiny .ty-word { font-size: 20px; }
+.ty.tiny .ty-bar { margin-top: 3px; height: 5px; }
+.ty.tiny .ty-count { min-width: 22px; height: 18px; font-size: 13px; top: 3px; left: 4px; }
+.ty.tiny .ty-box { height: 34px; border-width: 2px; }
+.ty.tiny .ty-box input { font-size: 18px; }
 @media (min-width: 700px) and (min-height: 600px) { .ty-word { font-size: 52px; } }
 /* Puffer Sweep: floes of ice on dark water. Opening a tile leaves the water, with a number on it. */
 .pf { position: absolute; left: 50%; bottom: calc(10px + var(--sb)); transform: translateX(-50%); width: max-content; pointer-events: auto; padding: 7px; border-radius: 22px;
