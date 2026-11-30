@@ -187,6 +187,7 @@
     if (PN.Online) PN.Online.joinPending();       // back into a room after a reload
     S.save(state);
     if (PN.Track) PN.Track.start(() => state);
+    if (PN.Board) PN.Board.start(() => state);
   }
 
   /* From the second day on, once a day, until they have sent a note: a friendly ask for feedback. */
@@ -403,6 +404,7 @@
     UI.refresh();
   }
   function save() { if (!noSave) S.save(state); }
+  G.save = () => save();
 
   function drainEvents() {
     const list = S.drain();
@@ -1352,6 +1354,7 @@
     if (!r) return;
     if (id === 'sauna' || id === 'loyly') { await saunaResult(r); return; }
     const gm = PN.GAMES[id], lost = gm.low && !score;      // a timed game: the score is the seconds it took, and none means it was lost
+    const lbNew = !!(PN.Board && PN.Board.played(state, id, score)), boards = state.dev && PN.Board && PN.Board.has(id) && !(PN.Theme && PN.Theme.geezer);   // leaderboards: developer mode only for now
     seal.gesture(lost ? 'sad' : r.best ? 'happy' : 'clap'); A.play(lost ? 'sad' : r.best ? 'award' : 'coin');
     const title = tr(gm.title);
     const unit = tr((state.settings.mumMode && gm.mumUnit) || gm.unit || (id === 'catch' ? 'fish caught' : (score === 1 ? 'bounce' : 'bounces')));
@@ -1376,8 +1379,9 @@
     const joyText = (nextJoy > 0 ? '+' : nextJoy < 0 ? '−' : '') + Math.abs(nextJoy);
     const replay = tr('Play again · {0} happiness', joyText);
     if (again) html += '<p class="result-estimate">' + tr('Happiness shown is for a full game.') + '</p>';
-    const v = await UI.modal({ title, layout: 'game-result', html, actions: (again ? [{ label: replay, value: 1 }] : []).concat([{ label: tr(again ? 'Enough for now' : 'Lovely'), value: 0 }]) });
+    const v = await UI.modal({ title, layout: 'game-result', html, actions: (again ? [{ label: replay, value: 1 }] : []).concat([{ label: tr(again ? 'Enough for now' : 'Lovely'), value: 0 }], boards && !lbNew ? [{ label: tr('Leaderboard'), value: 2 }] : []) });
     save();
+    if (boards && (lbNew || v === 2)) { await PN.Board.open(id, { slide: lbNew }); save(); }   // a new best: the board comes up by itself and slides to the new place
     if (v === 1) G.startGame(id);
     else if (!tiredSeen && !state.asleep) tiredCard('result');
   };
@@ -1711,6 +1715,28 @@
     state.med.day = ''; state.med.photoDay = ''; state.med.since = '2000-01-01';
     state.medLate = false; S.medSync(state, new Date().setHours(12, 30));
     A.play('tap'); UI.closeSheet(); UI.refresh(); save();
+  };
+  /* Leaderboards, "This is me": marks this phone's seal as the owner's, so its scores show as Developer. The feedback passcode is checked on the server. */
+  G.devBoardMe = async function () {
+    if (!state.dev || !PN.Board) return;
+    if (PN.Board.owner()) {
+      const v = await UI.modal({ title: tr('You are the Developer'), html: '<p>' + tr('Scores from this phone show as Developer on the leaderboards.') + '</p>', actions: [{ label: tr('Keep it'), value: 0 }, { label: tr('Stop on this phone'), value: 1 }] });
+      if (v !== 1) return;
+      const r = await PN.Board.claim(localStorage.getItem('pikkunorppa.lbpass') || '', false);
+      UI.toast(tr(r === 'ok' ? 'This phone is no longer marked as you.' : 'Could not reach the leaderboard. Try again later.'), 'star');
+      UI.renderSheet(); return;
+    }
+    const code = await UI.modal({
+      title: tr('This is me'),
+      html: '<p>' + tr('Type the passcode from the feedback page. From then on, every score from this phone shows as Developer, in or out of developer mode.') + '</p><input class="field" id="lbPass" type="password" autocomplete="off" maxlength="80" placeholder="' + tr('Passcode') + '">',
+      actions: [{ label: tr('That is me'), value: 'ok' }, { label: tr('Cancel'), value: 'no' }],
+      result(v, card) { return v === 'ok' ? card.querySelector('#lbPass').value : null; },
+    });
+    if (!code) return;
+    const r = await PN.Board.claim(code, true);
+    if (r === 'ok') { A.play('award'); UI.toast(tr('Done. Your scores show as Developer.'), 'star'); PN.Board.sync(); }
+    else { A.play('nope'); UI.toast(tr(r === 'pass' ? 'That passcode is not right.' : 'Could not reach the leaderboard. Try again later.'), 'star', 'bad'); }
+    UI.renderSheet();
   };
   G.devTutorials = function () {
     if (!state.dev) return;
