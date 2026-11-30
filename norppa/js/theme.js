@@ -1,6 +1,6 @@
 /* Pikku Norppa: theme packs (28 Nov 2026).
    The British DLC ("geezer") is a theme pack inside the same app: Big Dave in his lounge instead of the seal on the shore.
-   It is in progress, so it can only be switched on in developer mode (Settings). Dave has his own save slot: the seal's
+   It is in progress, so it can only be switched on in developer mode (Settings), and it is only ever loaded while it is on (index.html). Dave has his own save slot: the seal's
    save is never touched while he is on, and switching back brings the seal back exactly as it was.
    Later stages hang their words, items, art and sounds off PN.Theme; the rules of the game stay the same underneath. */
 (function (PN) {
@@ -9,8 +9,12 @@
   const KEY = 'pikkunorppa.theme';
   const THEMES = { seal: { save: '' }, geezer: { save: '.geezer' } };
   let id = 'seal';
+  /* The DLC needs developer mode, and developer mode is the seal's own save (Dave's save is always "developer"). When the seal's developer mode is
+     off, whatever left the switch on (turned off while playing Dave, a restored save, an old build) is cleared and the seal it is. Nothing is deleted:
+     Dave's save waits in its own slot. */
+  const sealDev = () => { try { const s = JSON.parse(localStorage.getItem('pikkunorppa.save.v1') || 'null'); return !!(s && s.dev === true); } catch (e) { return false; } };
   try {
-    if (localStorage.getItem(KEY) === 'geezer') id = 'geezer';
+    if (localStorage.getItem(KEY) === 'geezer') { if (sealDev()) id = 'geezer'; else localStorage.removeItem(KEY); }
     localStorage.removeItem('pikkunorppa.geezer');        // the old look-only prototype switch, replaced by this
   } catch (e) { /* private browsing: the seal it is */ }
 

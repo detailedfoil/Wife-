@@ -1670,6 +1670,15 @@
       if (v !== 1) return;
       if (!S.devOn(state)) { A.play('nope'); UI.toast(tr('Could not keep a copy of the save, so developer mode stays off.'), 'bolt', 'bad', 4500); return; }
       A.play('award');
+    } else if (PN.Theme.geezer) {   // the British DLC needs developer mode: turning it off takes the game back to the seal
+      const v = await UI.modal({ title: tr('Turn off developer mode?'), html: '<p>' + tr('The British DLC goes with it: Dave is saved, and the game starts again with your seal.') + '</p>',
+        actions: [{ label: tr('Turn off'), value: 1 }, { label: tr('Keep it on'), value: 0 }] });
+      if (v !== 1) return;
+      if (!noSave) save();
+      if (!S.sealDevOff() || !PN.Theme.set('seal')) { A.play('nope'); return; }
+      noSave = true;
+      location.reload();
+      return;
     } else {
       const v = await UI.modal({ title: tr('Turn off developer mode?'), html: '<p>' + tr('Prices come back. What you have now stays, and the old save is let go.') + '</p>',
         actions: [{ label: tr('Turn off'), value: 1 }, { label: tr('Keep it on'), value: 0 }] });

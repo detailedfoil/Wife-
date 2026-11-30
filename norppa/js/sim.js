@@ -1242,6 +1242,16 @@
     } catch (e) { return null; }
   }
   function devOff(state) { state.dev = false; try { localStorage.removeItem(DEV_KEY); } catch (e) { /* nothing to do */ } }
+  /* Developer mode turned off while playing Dave: the seal's own save is where developer mode lives, so it is switched off there (what it has now stays,
+     the copy from before developer mode is let go, as devOff does). Dave's save is not touched. */
+  function sealDevOff() {
+    try {
+      const raw = localStorage.getItem(SEAL_KEY);
+      if (raw) { const o = JSON.parse(raw); o.dev = false; localStorage.setItem(SEAL_KEY, JSON.stringify(o)); }
+      localStorage.removeItem(SEAL_KEY + '.beforedev');
+      return true;
+    } catch (e) { return false; }
+  }
   function wipe() { try { localStorage.removeItem(DEV_KEY); localStorage.removeItem(KEY); } catch (e) { /* nothing to do */ } }
 
   function exportCode(state) {
@@ -1253,6 +1263,7 @@
       if (str.indexOf('PN1.') !== 0) return null;
       const obj = JSON.parse(decodeURIComponent(escape(atob(str.slice(4)))));
       if (!obj || typeof obj !== 'object' || !obj.stats || typeof obj.name !== 'string') return null;
+      if (obj.theme === 'geezer' && !(PN.Theme && PN.Theme.geezer)) return null;   // Dave's save is not for the seal's slot (British DLC, developer mode)
       return migrate(obj);
     } catch (e) { return null; }
   }
@@ -1261,6 +1272,6 @@
     feed, pet, tuck, wake, sleepLeft, energyCans, cleanPoop, playBall, canPlay, gameOwned, unlockGame, canDive, diveResult, gameReward, gamePay, gameMult, happyBonus, gameJoy, joyScale, gameMoods, setSkip, tasteSync,
     buy, wear, place, saunaNeed, canSauna, saunaDone, dailyGift, canEvolve, evolve, pupDue, pupNews, pupBirthDue, addPup, pupLook, visitStatus, callWait, callPup, visitTick, sendHome, presentsLeft, visiting, cuddlePup, graduatePup,
     pupLevel, pupSpent, pupFree, spendPoint, specOf, pupSpec, topSkills, pupXp, familyBonus, helpers, diveHelp, muckCost, careSlow,
-    sulkNeeds, medInfo, medSync, setMedicine, takeMed, price, devOn, devOff, devRestore, devHasBackup, giveFish, canBorrow, spare, borrow, save, load, wipe, exportCode, importCode, isNight, isBedtime, syncSleep, tryBuy, canRelock, relockGame, dayKey, localHour };
+    sulkNeeds, medInfo, medSync, setMedicine, takeMed, price, devOn, devOff, sealDevOff, devRestore, devHasBackup, giveFish, canBorrow, spare, borrow, save, load, wipe, exportCode, importCode, isNight, isBedtime, syncSleep, tryBuy, canRelock, relockGame, dayKey, localHour };
 })(window.PN = window.PN || {});
 

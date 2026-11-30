@@ -9,6 +9,7 @@
     /* ---------- leaderboards (30 Nov 2026) ---------- */
     'Leaderboard': 'Tulostaulu',
     'Leaderboards': 'Tulostaulut',
+    'The British DLC goes with it: Dave is saved, and the game starts again with your seal.': 'Brittiläinen lisäosa lähtee mukana: Dave on tallessa, ja peli alkaa alusta norppasi kanssa.',
     'Every game\u2019s best scores: everyone, and the seals you have met online.': 'Jokaisen pelin parhaat tulokset: kaikki pelaajat ja norpat, jotka olet tavannut netissä.',
     'Everyone': 'Kaikki',
     'Friends': 'Kaverit',
