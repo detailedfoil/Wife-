@@ -200,7 +200,7 @@ try{
 
 /* British DLC: Dave has his own save slot and the seal's save is never touched. */
 {
- const store=new Map([['pikkunorppa.theme','geezer'],['pikkunorppa.save.v1',JSON.stringify({...S.newState(now),name:'Pulla',coins:777,settings:{...S.newState(now).settings,lang:'fi'}})]]);
+ const store=new Map([['pikkunorppa.theme','geezer'],['pikkunorppa.save.v1',JSON.stringify({...S.newState(now),dev:true,name:'Pulla',coins:777,settings:{...S.newState(now).settings,lang:'fi'}})]]);
  const c2=vm.createContext({console,Date,Math,localStorage:{getItem:k=>store.has(k)?store.get(k):null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)}});
  c2.window=c2;
  for(const p of ['js/data.js','js/theme.js','js/appearance.js','js/sim.js']) vm.runInContext(fs.readFileSync(path.join(root,p),'utf8'),c2,{filename:p});
@@ -210,6 +210,36 @@ try{
  assert.equal(JSON.parse(store.get('pikkunorppa.save.v1')).coins,777,'seal save untouched by Dave saving or starting over');
  assert.ok(!store.has('pikkunorppa.save.v1.geezer'));
  console.log('PASS: British DLC save slot is separate from the seal.');
+}
+
+/* British DLC needs developer mode (30 Nov): with the seal's developer mode off the theme switch is cleared, Dave's save waits, Dave codes do not open in the seal. */
+{
+ const mk=(devOn)=>{
+  const store=new Map([['pikkunorppa.theme','geezer'],['pikkunorppa.save.v1',JSON.stringify({...S.newState(now),dev:devOn,name:'Pulla',coins:777})],['pikkunorppa.save.v1.geezer',JSON.stringify({...S.newState(now),theme:'geezer',dev:true,name:'Dave',coins:55})],['pikkunorppa.save.v1.beforedev',JSON.stringify({...S.newState(now),name:'Pulla',coins:1})]]);
+  const c=vm.createContext({console,Date,Math,btoa,atob,unescape,escape,localStorage:{getItem:k=>store.has(k)?store.get(k):null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)}});
+  c.window=c;
+  for(const p of ['js/data.js','js/theme.js','js/appearance.js','js/sim.js']) vm.runInContext(fs.readFileSync(path.join(root,p),'utf8'),c,{filename:p});
+  return {c,store};
+ };
+ const off=mk(false);
+ assert.ok(!off.c.PN.Theme.geezer,'dev mode off: no Dave');
+ assert.ok(!off.store.has('pikkunorppa.theme'),'dev mode off: a leftover theme switch is cleared');
+ assert.equal(off.c.PN.Sim.load().name,'Pulla','dev mode off: the seal loads');
+ assert.equal(JSON.parse(off.store.get('pikkunorppa.save.v1.geezer')).coins,55,'dev mode off: Dave\'s save is kept');
+ const on=mk(true);
+ assert.ok(on.c.PN.Theme.geezer,'dev mode on: Dave can be on');
+ const dave=on.c.PN.Sim.exportCode(on.c.PN.Sim.load());
+ assert.equal(on.c.PN.Sim.importCode(dave).name,'Dave','Dave code opens while Dave is on');
+ const seal=mk(true); seal.store.delete('pikkunorppa.theme');
+ // a seal game (theme off) refuses a Dave code
+ const c3=vm.createContext({console,Date,Math,btoa,atob,unescape,escape,localStorage:{getItem:k=>seal.store.has(k)?seal.store.get(k):null,setItem:(k,v)=>seal.store.set(k,v),removeItem:k=>seal.store.delete(k)}});
+ c3.window=c3; for(const p of ['js/data.js','js/theme.js','js/appearance.js','js/sim.js']) vm.runInContext(fs.readFileSync(path.join(root,p),'utf8'),c3,{filename:p});
+ assert.ok(!c3.PN.Theme.geezer); assert.equal(c3.PN.Sim.importCode(dave),null,'a Dave code does not open in the seal');
+ // turning developer mode off while playing Dave
+ assert.ok(on.c.PN.Sim.sealDevOff());
+ assert.equal(JSON.parse(on.store.get('pikkunorppa.save.v1')).dev,false); assert.equal(JSON.parse(on.store.get('pikkunorppa.save.v1')).coins,777);
+ assert.ok(!on.store.has('pikkunorppa.save.v1.beforedev')); assert.equal(JSON.parse(on.store.get('pikkunorppa.save.v1.geezer')).coins,55);
+ console.log('PASS: the British DLC needs developer mode, and switching it off goes back to the seal safely.');
 }
 
 // A healthy night's sleep must not leave her starving, filthy or glum (a level 16 player's seal woke up angry after 7 hours).
