@@ -103,6 +103,7 @@
     if (!isNew) go.note = () => tr(state.asleep ? '{0} is asleep in the den.' : '{0} is waiting for you.', state.name);
     UI.title.ready(isNew, go);
     if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { /* offline play is a bonus */ });
+    startAutoUpdate();
   }
 
   function applySettings() {
@@ -1600,6 +1601,11 @@
       if (!m) throw new Error('no stamp');
       if (!(PN.stampKey(m[1]) > PN.stampKey(PN.UPDATED))) { done(tr('You have the latest version.')); return; }
       say(tr('Updating...'));
+      await freshReload();
+    } catch (e) { done(tr('Could not check. Are you online?'), 3400); }
+  };
+  /* Save, fetch every file fresh, drop the old copies and reload. The save itself is never touched. */
+  async function freshReload() {
       if (state && !noSave) S.save(state);
       const files = ['./'].concat(Array.prototype.map.call(document.querySelectorAll('script[src], link[rel="stylesheet"]'), (el) => el.getAttribute('src') || el.getAttribute('href')));
       if (window.caches) { const keys = await caches.keys(); await Promise.all(keys.map((k) => caches.delete(k))); }
@@ -1607,8 +1613,44 @@
       await Promise.all(files.map((f) => fetch(f, { cache: 'reload' }).catch(() => null)));
       noSave = true;
       location.reload();
-    } catch (e) { done(tr('Could not check. Are you online?'), 3400); }
-  };
+  }
+
+  /* A game left open for days still updates itself. Every half hour, and whenever it comes back on screen, it asks the web for the
+     newest version stamp (the update stamp in data.js and the offline-copy name in sw.js). When there is a newer one it waits until
+     nothing is going on (no mini-game, card, menu or bedtime) and then reloads: straight away while the game is hidden, or with a short
+     card while it is on screen. The save is written first and never touched. */
+  const autoUpd = { base: null, due: false, last: 0 };
+  const swName = (t) => { const m = /const CACHE = '([^']*)'/.exec(t); return m ? m[1] : null; };
+  async function newestStamps() {
+    const [d, w] = await Promise.all(['js/data.js', 'sw.js'].map((f) => fetch(f + '?check=' + Date.now(), { cache: 'no-store' }).then((r) => (r.ok ? r.text() : '')).catch(() => '')));
+    const m = /PN\.UPDATED = '([^']*)'/.exec(d);
+    return { stamp: m ? m[1] : null, sw: swName(w) };
+  }
+  async function lookForUpdate() {
+    if (autoUpd.due || updating || !navigator.onLine) return;
+    autoUpd.last = Date.now();
+    const n = await newestStamps();
+    if (!n.sw && !n.stamp) return;
+    if (autoUpd.base === null) { autoUpd.base = n.sw; }   // the first look sets what this copy is
+    const newer = (n.stamp && PN.stampKey(n.stamp) > PN.stampKey(PN.UPDATED)) || (n.sw && autoUpd.base && n.sw !== autoUpd.base);
+    if (newer) { autoUpd.due = true; tryAutoUpdate(); }
+  }
+  const quiet = () => G.ready && !G.busy && !PN.Games.active && !UI.modalOpen && !UI.sheetName && !bedBusy && !(PN.Online && PN.Online.room) && $('title').hidden;
+  async function tryAutoUpdate() {
+    if (!autoUpd.due || updating) return;
+    if (document.hidden) { if (G.ready && !PN.Games.active && !(PN.Online && PN.Online.room)) { updating = true; await freshReload(); } return; }
+    if (!quiet()) return;
+    updating = true;
+    UI.toast(tr('A new version is here. Updating...'), 'refresh', '', 2500);
+    setTimeout(() => { freshReload(); }, 1600);
+  }
+  function startAutoUpdate() {
+    if (location.protocol !== 'https:' && !/[?&]autoupd=1/.test(location.search)) return;   // only on the real site (tests can switch it on)
+    setTimeout(lookForUpdate, 20e3);
+    setInterval(() => { if (Date.now() - autoUpd.last > 30 * 60e3) lookForUpdate(); tryAutoUpdate(); }, 15e3);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) tryAutoUpdate(); else if (Date.now() - autoUpd.last > 60e3) lookForUpdate(); });
+  }
+  G.autoUpdate = { look: lookForUpdate, state: autoUpd };
 
   /* Developer mode: tap the small print seven times in Settings to find it. */
   let devTaps = 0, devAt = 0;
