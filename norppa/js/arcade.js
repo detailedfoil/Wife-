@@ -2473,11 +2473,14 @@
       besideCard = visibleHeight <= 520 && window.innerWidth >= 480 && window.innerWidth > visibleHeight;
       el.classList.toggle('beside', besideCard);
       el.classList.toggle('shallow', visibleHeight <= 250 && besideCard);
-      // Developer mode (player feedback 29 Nov): if the phone keyboard would still cover the card or the box, lift the whole board until it sits just above it.
+      el.classList.toggle('tiny', visibleHeight <= 150 && besideCard);   // a landscape phone with a tall keyboard: hearts sit beside the card, everything squeezed
+      // Player feedback (29 and 30 Nov): if the phone keyboard (or a browser pan) would still cover the card or the box, lift the whole board until it sits
+      // just above the keyboard, on every phone and in both directions of turn. The visible part is the visual viewport, which iPhones also pan.
       el.style.top = '';
-      if (PN.isDev && PN.isDev() && !besideCard) {
-        const vv = window.visualViewport, bottom = (vv ? vv.offsetTop + vv.height : window.innerHeight) - 16, r = el.getBoundingClientRect();   // room for a word-suggestion strip
-        if (r.bottom > bottom) el.style.top = Math.max(54, r.top - (r.bottom - bottom)) + 'px';
+      {
+        const vv = window.visualViewport, vTop = vv ? vv.offsetTop : 0, bottom = (vv ? vv.offsetTop + vv.height : window.innerHeight) - 16, low = el.classList.contains('tiny') ? 52 : 54, r = el.getBoundingClientRect();   // room for a word-suggestion strip
+        if (r.bottom > bottom) el.style.top = Math.max(vTop + low, r.top - (r.bottom - bottom)) + 'px';
+        else if (vTop > 0 && r.top < vTop + low) el.style.top = (vTop + low) + 'px';
       }
       const bandTop = 48, bandBottom = besideCard ? visibleHeight : el.offsetTop;
       pixelsPerUnit = U.clamp((bandBottom - bandTop) * 0.78, 45, 125);
@@ -2684,6 +2687,7 @@
       const resize = () => { if (!el.hidden) sizeBoard(); };
       window.addEventListener('resize', resize);
       window.visualViewport?.addEventListener('resize', resize);
+      window.visualViewport?.addEventListener('scroll', resize);   // iPhones pan the page when the keyboard opens, without a resize
     }
     return {
       label: 'Words', nocount: true, hint: '',
