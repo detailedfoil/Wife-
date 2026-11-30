@@ -94,9 +94,9 @@
 
   /* ---------- keeping and sending this seal's bests ---------- */
   let getState = null, sending = {}, busy = false;
-  /* PUBLIC: players outside developer mode send their bests too. Off until the boards go public, because the privacy page says no
-     names are stored; when it goes on, add a line about seal names on the boards to privacy.html. Their bests are still kept in state.lb. */
-  let PUBLIC = false;
+  /* PUBLIC: players outside developer mode send their bests too (on since 30 Nov 2026; privacy.html says so under Leaderboards).
+     The boards themselves are still only shown in developer mode. */
+  let PUBLIC = true;
   const eligible = (st) => !!st && !dlc() && (!st.dev || isOwner()) && !(st.settings && st.settings.mumMode);
   const may = (st) => eligible(st) && (mock || !local) && (PUBLIC || st.dev) && !(st.settings && st.settings.stats === false);   // play stats switched off in Settings: nothing is sent here either
 
@@ -143,7 +143,7 @@
       st.lb = st.lb || {};
       if (!better(id, score, st.lb[id])) return false;
       st.lb[id] = score;
-      if (!st.dev) sync();            // boards are only shown in developer mode for now; others just send (once PUBLIC is on)
+      if (!st.dev) sync();            // boards are only shown in developer mode for now; others just send
       return true;
     },
     sync,
