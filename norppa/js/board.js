@@ -30,6 +30,52 @@
     if (!id) { id = Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4); store.set('pikkunorppa.oid', id); }
     return id;
   }
+  const preferenceKey = () => 'pikkunorppa.lbPreference.' + oid();
+  function preference() {
+    return JSON.parse(store.get(preferenceKey()) || 'null');
+  }
+  const optedOut = () => { const p = preference(); return !!p && (p.hidden || p.pending); };
+  const offMessage = 'Leaderboards are off. You can opt back in from Settings.';
+  let updating = false, retryTimer;
+  async function sendPreference() {
+    const p = preference();
+    if (!p || !p.pending || updating) return;
+    updating = true;
+    clearTimeout(retryTimer);
+    try {
+      const r = await rpc('lb_participation', { p_oid: oid(), p_key: p.key, p_hidden: p.hidden, p_revision: p.revision });
+      if (r?.ok && preference()?.revision === p.revision) {
+        p.pending = false;
+        store.set(preferenceKey(), JSON.stringify(p));
+        PN.UI.renderSheet();
+        if (!p.hidden) sync();
+      }
+    } catch { /* Keep the request until the connection returns. */ }
+    finally {
+      updating = false;
+      const next = preference();
+      if (next?.pending) retryTimer = setTimeout(sendPreference, next.revision === p.revision ? 30000 : 0);
+    }
+  }
+  async function setParticipation(hidden) {
+    if (!getState?.()?.dev || dlc()) return;
+    const change = () => {
+      const prev = preference();
+      const key = prev?.key || Array.from(crypto.getRandomValues(new Uint8Array(32)), n => n.toString(16).padStart(2, '0')).join('');
+      const p = { key, hidden, pending: true, revision: Math.max(Date.now(), (prev?.revision || 0) + 1) };
+      localStorage.setItem(preferenceKey(), JSON.stringify(p));
+    };
+    try {
+      if (navigator.locks) await navigator.locks.request(preferenceKey(), change);
+      else change();
+    } catch {
+      PN.UI.toast(tr('Could not save your leaderboard setting.'), 'trophy');
+      return;
+    }
+    PN.UI.renderSheet();
+    await sendPreference();
+    PN.UI.toast(tr(preference()?.pending ? 'Leaderboard change pending. It will sync when connected.' : hidden ? offMessage : 'Leaderboards are on.'), 'trophy');
+  }
   const friends = () => { try { const l = JSON.parse(store.get('pikkunorppa.friends') || '[]'); return Array.isArray(l) ? l.map((f) => f && f.oid).filter(Boolean).slice(0, 20) : []; } catch (e) { return []; } };
   const isOwner = () => store.get('pikkunorppa.lbdev') === '1';
   const pass = () => store.get('pikkunorppa.lbpass') || '';
@@ -68,12 +114,19 @@
       }
       return T[g];
     }
-    const sorted = (g) => board(g).slice().sort((a, b) => (low(g) ? a.s - b.s : b.s - a.s) || a.at - b.at);
-    const place = (g, k, s) => 1 + board(g).filter((r) => r.k !== k && (low(g) ? r.s < s : r.s > s)).length;
+    const hidden = new Set();
+    const visible = (g) => board(g).filter(r => !hidden.has(r.k));
+    const sorted = (g) => visible(g).slice().sort((a, b) => (low(g) ? a.s - b.s : b.s - a.s) || a.at - b.at);
+    const place = (g, k, s) => 1 + visible(g).filter((r) => r.k !== k && (low(g) ? r.s < s : r.s > s)).length;
     const meK = (o) => (isOwner() ? 'dev' : o);
     const out = (g, r, me) => ({ i: r.i, n: r.n, s: r.s, d: r.d, me: r.k === me, r: place(g, r.k, r.s) });
     return {
+      lb_participation(b) {
+        if (b.p_hidden) hidden.add(meK(b.p_oid)); else hidden.delete(meK(b.p_oid));
+        return { ok: true };
+      },
       lb_submit(b) {
+        if (hidden.has(meK(b.p_oid))) return { ok: false, why: 'hidden' };
         const g = b.p_game, me = meK(b.p_oid), list = board(g);
         let row = list.find((r) => r.k === me);
         const before = row ? row.s : null;
@@ -83,6 +136,7 @@
         return { ok: true, better: before == null || better(g, b.p_score, before), prev_rank: before == null ? null : place(g, me, before), rank: place(g, me, row.s), total: list.length };
       },
       lb_top(b) {
+        if (hidden.has(meK(b.p_oid))) return { ok: false, why: 'hidden' };
         const g = b.p_game, me = meK(b.p_oid), list = sorted(g), mine = list.find((r) => r.k === me);
         return { ok: true, total: list.length, top: list.slice(0, 50).map((r) => out(g, r, me)), mine: mine ? out(g, mine, me) : null,
           friends: list.filter((r) => r.k === me || r.k === 'dev' || r.k === 'm1' || r.k === 'm5').map((r) => out(g, r, me)) };
@@ -97,7 +151,7 @@
   /* PUBLIC: players outside developer mode send their bests too (on since 30 Nov 2026; privacy.html says so under Leaderboards).
      The boards themselves are still only shown in developer mode. */
   let PUBLIC = true;
-  const eligible = (st) => !!st && !dlc() && (!st.dev || isOwner()) && !(st.settings && st.settings.mumMode);
+  const eligible = (st) => !!st && !optedOut() && !dlc() && (!st.dev || isOwner()) && !(st.settings && st.settings.mumMode);
   const may = (st) => eligible(st) && (mock || !local) && (PUBLIC || st.dev) && !(st.settings && st.settings.stats === false);   // play stats switched off in Settings: nothing is sent here either
 
   function submit(st, id) {
@@ -107,7 +161,7 @@
     return rpc('lb_submit', { p_game: id, p_oid: oid(), p_name: String(st.name || '').slice(0, 20) || '?', p_score: s, p_dev: !!st.dev })
       .then((r) => {
         // done with this score: sent, or refused for good (out of range, removed, a developer-mode score from someone else)
-        if (r && (r.ok || r.why)) { st.lbSent = st.lbSent || {}; st.lbSent[id] = s; if (PN.Game && PN.Game.save) PN.Game.save(); }
+        if (r && (r.ok || (r.why && r.why !== 'hidden'))) { st.lbSent = st.lbSent || {}; st.lbSent[id] = s; if (PN.Game && PN.Game.save) PN.Game.save(); }
         return r;
       })
       .catch(() => null)
@@ -124,7 +178,7 @@
   }
 
   PN.Board = {
-    games, has,
+    games, has, optedOut, setParticipation, preferencePending: () => !!preference()?.pending,
     owner: isOwner,
     start(getter) {
       getState = getter;
@@ -132,10 +186,16 @@
       // the first time: bests from before there were boards count, unless they might be Mum Mode or developer mode scores
       if (st && !st.lb && !dlc()) {
         st.lb = {};
-        if (!st.dev && !(st.settings && st.settings.mumMode)) games().forEach((id) => { const b = st.counters[PN.GAMES[id].best]; if (b > 0) st.lb[id] = b; });
+        if (!optedOut() && !st.dev && !(st.settings && st.settings.mumMode)) games().forEach((id) => { const b = st.counters[PN.GAMES[id].best]; if (b > 0) st.lb[id] = b; });
       }
       setTimeout(() => sync(), 4000);
-      window.addEventListener('online', () => sync());
+      sendPreference();
+      window.addEventListener('online', () => { sendPreference(); sync(); });
+      window.addEventListener('storage', (e) => {
+        if (e.key !== preferenceKey()) return;
+        PN.UI.renderSheet();
+        if (optedOut()) document.querySelector('.lb')?.replaceChildren(document.createTextNode(tr(offMessage)));
+      });
     },
     /* A game ended. True when it is a new best for the boards (the board should open on it). */
     played(st, id, score) {
@@ -159,6 +219,7 @@
     open(id, o) {
       o = o || {};
       const st = getState && getState();
+      if (optedOut()) { PN.UI.toast(tr(offMessage), 'trophy'); return; }
       if (!has(id)) id = games()[0];
       let tab = 'all', data = null, moved = null, picked = null;
       const UI = PN.UI;
@@ -180,10 +241,10 @@
       };
       const html = '<div class="lb"><div class="chips lb-games">' + games().map((g) => '<button class="chip-btn' + (g === id ? ' on' : '') + '" data-g="' + g + '">' + tr(PN.GAMES[g].title) + '</button>').join('') + '</div>'
         + '<span class="seg lb-tabs"><button type="button" class="on" data-t="all">' + tr('Everyone') + '</button><button type="button" data-t="friends">' + tr('Friends') + '</button></span>'
-        + '<p class="lb-head"></p><div class="lb-box"></div><p class="lb-note">' + tr('Scores are sent from players’ phones and are not checked.') + '</p></div>';
+        + '<p class="lb-head"></p><div class="lb-box"></div><p class="lb-note">' + tr('Scores are sent from players’ phones and are not checked.') + '</p>' + (st?.dev ? '<p class="lb-note">' + tr('Opting out hides your previous scores. You can join again in Settings.') + '</p>' : '') + '</div>';
       let card = null;
       function paint(animate) {
-        if (!card) return;
+        if (!card?.querySelector('.lb-box') || optedOut()) return;
         card.querySelector('.lb-head').textContent = data && data.ok ? head() : '';
         const box = card.querySelector('.lb-box');
         box.innerHTML = body();
@@ -191,6 +252,7 @@
         if (animate && me && moved && tab === 'all') slide(box, me, moved); else if (me) box.scrollTop = Math.max(0, me.offsetTop - box.clientHeight / 2 + me.offsetHeight / 2);
       }
       function load(animate) {
+        if (optedOut()) return;
         data = null; paint(false);
         const want = id;
         rpc('lb_top', { p_game: id, p_oid: oid(), p_friends: friends() }).then((r) => r, () => ({ ok: false })).then((r) => {
@@ -211,12 +273,13 @@
       };
       return UI.modal({
         title: tr('Leaderboard'), html, layout: null,
-        actions: [{ label: tr('Close'), value: 0 }],
+        actions: [{ label: tr('Close'), value: 0 }].concat(st?.dev ? [{ label: tr('Opt out of leaderboards'), value: 'optout' }] : []),
         onOpen(c) {
           card = c; card.classList.add('lb-card');
+          if (optedOut()) { card.querySelector('.lb').textContent = tr(offMessage); return; }
           const chips = card.querySelector('.lb-games'), on = chips.querySelector('.on');
           if (on) chips.scrollLeft = on.offsetLeft - chips.clientWidth / 2 + on.offsetWidth / 2;
-          card.addEventListener('click', (e) => {
+          card.querySelector('.lb').addEventListener('click', (e) => {
             const g = e.target.closest('[data-g]'), t = e.target.closest('[data-t]'), rm = e.target.closest('[data-rm]'), row = e.target.closest('.lb-row');
             if (g && g.dataset.g !== id) { id = g.dataset.g; moved = null; picked = null; chips.querySelectorAll('.chip-btn').forEach((b) => b.classList.toggle('on', b === g)); PN.Audio.play('tap'); load(false); }
             else if (t && t.dataset.t !== tab) { tab = t.dataset.t; card.querySelectorAll('.lb-tabs button').forEach((b) => b.classList.toggle('on', b === t)); PN.Audio.play('tap'); paint(false); }
@@ -226,6 +289,9 @@
           });
           go();
         },
+      }).then((choice) => {
+        card = null;
+        if (choice === 'optout') return setParticipation(true);
       });
     },
   };

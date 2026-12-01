@@ -361,7 +361,7 @@
       const onl = PN.Online, inRoom = onl && onl.room, fr = onl && onl.friend;
       const onlineCard = onl ? '<button class="row online-row online-card" data-do="online"><span class="ic-wrap">' + ic('globe') + '</span><span class="txt"><b>' + tr('Play with a friend') + ' <span class="beta-tag">' + tr('Online beta') + '</span></b><span class="d">' + (inRoom ? (fr ? tr('Playing with {0} in room {1}', esc(fr.name || ''), inRoom) : tr('In room {0}. Waiting for a friend.', inRoom)) : tr('Make or join a room: both seals on the shore, and games against each other.')) + '</span></span></button>' : '';
       const tiredBanner = G().energyLow() ? '<div class="sulk-card"><b>' + tr('{0} is out of energy.', esc(st.name)) + '</b> ' + tr('No need to wait for sleep. An energy drink fills {seal} up right now.') + '<p style="margin:10px 0 0"><button class="btn small" data-do="tiredcard">' + ic('bolt') + tr('Energy drinks') + '</button></p></div>' : '';
-      const boardCard = st.dev && PN.Board && !(PN.Theme && PN.Theme.geezer) ? row({ icon: 'trophy', title: tr('Leaderboards'), text: tr('Every game\u2019s best scores: everyone, and the seals you have met online.'), act: 'boards', cls: 'board-row online-card' }) : '';   // developer mode only, right under the online button
+      const boardCard = st.dev && PN.Board && !(PN.Theme && PN.Theme.geezer) ? row({ icon: 'trophy', title: tr('Leaderboards'), text: PN.Board.optedOut?.() ? tr('Leaderboards are off. You can opt back in from Settings.') : tr('Every game\u2019s best scores: everyone, and the seals you have met online.'), act: 'boards', cls: 'board-row online-card' }) : '';   // developer mode only, right under the online button
       let h = onlineCard + boardCard + tiredBanner + (moods.muck > 0 ? '<div class="sulk-card"><b>' + tr('{0} is mucky.', esc(st.name)) + '</b> ' + tr('Every game pays {0}% less until {seal} has had a sauna.', moods.muck) + '</div>' : '')
         + happyCard + '<p class="lead">' + tr('The heart by a game shows whether it lifts happiness (arrow up) or lowers it (arrow down), and by how much for every minute you play it. Each play wears a game out a little and makes the others more fun.') + '</p>';
       h += '<div class="rows">';
@@ -510,7 +510,9 @@
       const skyText = st.dev ? (st.settings.sky === 'local' && st.settings.place ? tr(st.settings.place.name ? 'Where I am shows the real daylight and weather in {0}. Tap it again to look for a different place.' : 'Where I am shows the real daylight and weather where you are. Tap it again to look again.', esc(st.settings.place.name || '')) : tr('Where I am uses your location, or a town you type, for real daylight and weather. Lapland shows the daylight over Inari and the weather in Tampere.')) : tr('Real time shows the daylight over Inari in Lapland and the weather in Tampere as they are right now.');
       const lang = ['en', 'fi'].map((m) => '<button class="' + (PN.lang === m ? 'on' : '') + '" data-do="lang" data-id="' + m + '">' + { en: 'English', fi: 'Suomi' }[m] + '</button>').join('');
       return '<div class="rows">' + tog('sound', 'Sound', 'sound', 'Squeaks, splashes and chimes.') + tog('music', 'Music', 'music', 'Gentle little melodies, with room for quiet.')
-        + tog('mumMode', 'Mum Mode', 'heart', 'Slower minigames, fewer obstacles and more room for mistakes.')
+        + tog('mumMode', st.dev ? 'Easy Mode' : 'Mum Mode', 'heart', st.dev ? 'Slower minigames and fewer obstacles. You can view leaderboards, but Easy Mode scores do not count.' : 'Slower minigames, fewer obstacles and more room for mistakes.')
+        + (st.dev && !PN.Theme.geezer && PN.Board?.optedOut?.() ? row({ icon: 'trophy', title: tr('Opt back in to leaderboards'), act: 'boardoptin',
+          text: tr(PN.Board.preferencePending() ? 'Leaderboard change pending. It will sync when connected.' : 'Show your previous scores and record new ones.') }) : '')
         + '<div class="row"><span class="ic-wrap">' + ic('music') + '</span><span class="txt"><b>' + tr('Background instrument') + '</b><span class="d">' + tr('A random instrument each time you open the game. Change it here anytime.') + '</span><span class="music-choices">' + PN.Audio.instruments.map((i) => '<button class="music-choice' + (PN.Audio.instrument === i.id ? ' on' : '') + '" data-do="instrument" data-id="' + i.id + '" aria-pressed="' + (PN.Audio.instrument === i.id) + '"><b>' + tr(i.name) + '</b><span class="d">' + tr(i.description) + '</span></button>').join('') + '</span></span></div>'
         + (navigator.vibrate ? tog('haptics', 'Buzz', 'bolt', 'A little buzz under your finger when you stroke and tap.') : '')
         + tog('energyCard', 'Energy drink reminder', 'bolt', 'A card offers an energy drink when {seal} runs out of energy. The Play and Feed pages still show the hint when it is off.')
@@ -603,6 +605,7 @@
     else if (act === 'devdirty') game.devDirty();
     else if (act === 'devtut') game.devTutorials();
     else if (act === 'devboardme') game.devBoardMe();
+    else if (act === 'boardoptin') PN.Board.setParticipation(false);
     else if (act === 'boards') { UI.closeSheet(); PN.Board.open(id || null); }
     else if (act === 'devcreate') PN.Clinic.create({ mock: true });
     else if (act === 'devpeek') game.previewGame(id);

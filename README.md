@@ -11,6 +11,8 @@ On a phone, open the link and tap **Add to Home Screen** on the first screen to 
 - **Multiplayer Kantele Tiles.** The tiles start moving as soon as the shared countdown ends. Both players must have Developer Mode on and a build with this change. Solo play still starts when the player taps the Start tile.
 - **Online Play tab.** Solo-only games are greyed out and show “Available in solo play.” This also applies while the host is waiting for a friend.
 - **Minigame preview clips.** The purchase previews and the **Game preview videos** list in Developer Mode show successful play. The recorder checks for a score or other progress before saving each clip.
+- **Easy Mode and leaderboards.** Settings explains that Easy Mode scores do not qualify for leaderboards. Players can still view both boards. Choose **Opt out of leaderboards** on a board to stop recording scores and hide earlier entries from everyone and friends. Choose **Opt back in to leaderboards** in Settings to restore them. Offline changes wait for a connection. This device preference also applies when leaving Developer Mode. Play stats and save progress have their own settings and storage.
+- **Server setup for testing or release.** Apply `leaderboard/setup.sql` to the target Supabase database before testing participation there. Localhost uses a simulated board.
 
 ## What is in it
 

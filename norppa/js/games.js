@@ -195,6 +195,7 @@
   const GAME_LEN = 40;         // seconds of Fish Rain
   const FISH_W = [0, 64, 22, 8, 2.5, 0.7];
   const v1 = new T.Vector3(), look = new T.Vector3();
+  let skipLeaderboard = false;
   let g = null;                // the game in play
   /* Random numbers for what a game spawns. In an online race both players get the same seed, so the same things come in the same order. */
   const rnd = Games.rnd = () => (g && g.rng ? g.rng() : Math.random());
@@ -363,6 +364,8 @@
     if (Games.active) return;
     bind();
     Games.active = id;
+    const st = PN.Game.state;
+    skipLeaderboard = !!PN.Board?.optedOut?.() || (st.dev && st.settings.mumMode === true);
     UI.closeSheet();
     UI.setBubble(null);
     const seal = PN.Game.seal, ext = Games.ext[id];
@@ -664,6 +667,6 @@
     else if (!(quit && score === 0)) { reward = S.gameReward(PN.Game.state, id, score, caught, null, secs, Date.now(), id === 'piano' && Games.opts ? Games.opts.pay : 1); Games.opts = null; }
     else Games.opts = null;
     if (PN.Track) PN.Track.game(id, !!quit && !score, secs, score, reward, secs > 2 ? frames / secs : null, info, mum);   // 'gave up' = stopped with nothing; leaving after a finished game is a normal play
-    PN.Game.endGame(id, score, reward);
+    PN.Game.endGame(id, score, reward, skipLeaderboard);
   }
 })(window.PN = window.PN || {});

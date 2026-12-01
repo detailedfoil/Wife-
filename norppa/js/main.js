@@ -1341,7 +1341,7 @@
     seal.halt();
     PN.Games.start(id);
   };
-  G.endGame = async function (id, score, r) {
+  G.endGame = async function (id, score, r, skipLeaderboard) {
     W.stage(false); W.setCamMode('home');
     UI.showHud(true);
     resetBall();
@@ -1355,7 +1355,7 @@
     if (!r) return;
     if (id === 'sauna' || id === 'loyly') { await saunaResult(r); return; }
     const gm = PN.GAMES[id], lost = gm.low && !score;      // a timed game: the score is the seconds it took, and none means it was lost
-    const lbNew = !!(PN.Board && PN.Board.played(state, id, score)), boards = state.dev && PN.Board && PN.Board.has(id) && !(PN.Theme && PN.Theme.geezer);   // leaderboards: developer mode only for now
+    const lbNew = !!(!skipLeaderboard && PN.Board && PN.Board.played(state, id, score)), boards = state.dev && PN.Board && !PN.Board.optedOut?.() && PN.Board.has(id) && !(PN.Theme && PN.Theme.geezer);   // leaderboards: developer mode only for now
     seal.gesture(lost ? 'sad' : r.best ? 'happy' : 'clap'); A.play(lost ? 'sad' : r.best ? 'award' : 'coin');
     const title = tr(gm.title);
     const unit = tr((state.settings.mumMode && gm.mumUnit) || gm.unit || (id === 'catch' ? 'fish caught' : (score === 1 ? 'bounce' : 'bounces')));

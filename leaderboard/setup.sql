@@ -37,6 +37,33 @@ language sql immutable as $fn$
   ) as r(g, lo, hi, low) where r.g = lb_rule.g
 $fn$;
 
+-- This preference belongs to the same device identity as its leaderboard scores.
+create table if not exists lb_preferences (
+  oid text primary key, key_hash bytea not null, hidden boolean not null, revision bigint not null
+);
+alter table lb_preferences enable row level security;
+revoke all on table lb_preferences from public, anon, authenticated;
+
+create or replace function lb_participation(p_oid text, p_key text, p_hidden boolean, p_revision bigint)
+returns json language plpgsql security definer set search_path = public as $fn$
+declare pref lb_preferences;
+begin
+  if p_oid is null or length(p_oid) not between 4 and 64 or p_key is null or p_key !~ '^[0-9a-f]{64}$'
+     or p_hidden is null or p_revision is null or p_revision <= 0 then
+    return json_build_object('ok', false);
+  end if;
+  perform pg_advisory_xact_lock(hashtextextended(p_oid, 0));
+  insert into lb_preferences values (p_oid, sha256(convert_to(p_key, 'UTF8')), p_hidden, p_revision)
+    on conflict (oid) do update set hidden = excluded.hidden, revision = excluded.revision
+    where lb_preferences.key_hash = excluded.key_hash and lb_preferences.revision < excluded.revision;
+  select * into pref from lb_preferences where oid = p_oid;
+  return json_build_object('ok', pref.key_hash = sha256(convert_to(p_key, 'UTF8'))
+    and pref.hidden = p_hidden and pref.revision = p_revision);
+end
+$fn$;
+revoke all on function lb_participation(text, text, boolean, bigint) from public;
+grant execute on function lb_participation(text, text, boolean, bigint) to anon;
+
 -- The board for one game: one row per player, the owner's phones merged into one "dev" player.
 create or replace function lb_board(g text)
 returns table (k text, id bigint, name text, score int, dev boolean, at timestamptz)
@@ -45,6 +72,7 @@ language sql stable security definer set search_path = public as $fn$
     select case when d.oid is not null then 'dev' else s.oid end as k, s.id, s.name, s.score, d.oid is not null as dev, s.updated_at
     from lb_scores s left join lb_devs d on d.oid = s.oid
     where s.game = g and not s.removed
+      and not exists (select 1 from lb_preferences p where p.oid = s.oid and p.hidden)
   ) x
   order by k, case when (lb_rule(g)).low then score else -score end, updated_at
 $fn$;
@@ -66,6 +94,10 @@ begin
   select * into r from lb_rule(p_game);
   if r.hi is null then return json_build_object('ok', false, 'why', 'game'); end if;
   if p_oid is null or length(p_oid) not between 4 and 64 then return json_build_object('ok', false, 'why', 'id'); end if;
+  perform pg_advisory_xact_lock(hashtextextended(p_oid, 0));
+  if exists (select 1 from lb_preferences where oid = p_oid and hidden) then
+    return json_build_object('ok', false, 'why', 'hidden');
+  end if;
   p_name := left(btrim(coalesce(p_name, '')), 20);
   if length(p_name) = 0 then return json_build_object('ok', false, 'why', 'name'); end if;
   if p_score is null or p_score < r.lo or p_score > r.hi then return json_build_object('ok', false, 'why', 'range'); end if;
@@ -98,6 +130,9 @@ returns json language plpgsql stable security definer set search_path = public a
 declare me text; low boolean;
 begin
   if (select hi from lb_rule(p_game)) is null then return json_build_object('ok', false, 'why', 'game'); end if;
+  if exists (select 1 from lb_preferences where oid = p_oid and hidden) then
+    return json_build_object('ok', false, 'why', 'hidden');
+  end if;
   low := (lb_rule(p_game)).low;
   me := case when exists (select 1 from lb_devs where oid = p_oid) then 'dev' else p_oid end;
   return json_build_object('ok', true,
