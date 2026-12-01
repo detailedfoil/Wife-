@@ -6,6 +6,12 @@ A little ringed seal to look after, on a frozen lake in Finnish Lapland. A 3D vi
 
 On a phone, open the link and tap **Add to Home Screen** on the first screen to get it as an app with its own icon (Chrome, Edge and Samsung Internet open the browser's own install prompt; iPhone, iPad, Firefox and others show the steps instead). After the first visit it also opens with no signal.
 
+## Developer Mode playtest
+
+- **Multiplayer Kantele Tiles.** The tiles start moving as soon as the shared countdown ends. Both players must have Developer Mode on and a build with this change. Solo play still starts when the player taps the Start tile.
+- **Online Play tab.** Solo-only games are greyed out and show “Available in solo play.” This also applies while the host is waiting for a friend.
+- **Minigame preview clips.** The purchase previews and the **Game preview videos** list in Developer Mode show successful play. The recorder checks for a score or other progress before saving each clip.
+
 ## What is in it
 
 - **A seal that grows.** A white pup (kuutti) becomes a silver youngster and then a ringed grown-up, by friendship level, not by age: a youngster at level 6 and a grown-up at level 10, however many days old, so a level-10 seal is old enough to have pups. A grown seal who has earned 1,009 friendship xp (what it takes to reach level 10) and is awake, fed, happy and not sulking may have a pup of her own; seals already at level 10 who never had one are owed one the next time the game loads. Once she has the xp nothing happens while you play: close the game, and the next time it opens she has met a special someone while you were away, with a message to come back in 9 hours, which is when the pup is born and appears (you are told when you open the game after that). A birth is one pup, or twins about one time in seven; pups are grown and ready to swim off after 2 days, and the 1,009 xp for the next birth only starts counting once the last ones have left.

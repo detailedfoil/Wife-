@@ -315,7 +315,9 @@
     const k = uid(), seed = (Math.random() * 4294967296) >>> 0;
     askedK = k;
     race = { k, game, seed, lang: PN.isFi() ? 'fi' : 'en', me: { s: 0 }, them: { s: 0 }, state: 'asked', mine: true, mode: mode || 'fun', bet: null };
-    send('invite', { game, seed, k, lang: race.lang, mode: race.mode });
+    // Both players need the same start rule, including friends on an older build.
+    race.offerPianoAuto = game === 'piano' && PN.isDev();
+    send('invite', { game, seed, k, lang: race.lang, mode: race.mode, pianoAuto: race.offerPianoAuto });
     UI().toast(tr('Asked <b>{0}</b> to play against you at {1}...', fname(), gameTitle(game)), 'globe', '', 4000);
     setTimeout(() => { if (race && race.k === k && race.state === 'asked') { race = null; askedK = null; UI().toast(tr('<b>{0}</b> did not answer.', fname()), 'globe', 'bad', 3600); } }, 30000);
   }
@@ -339,7 +341,8 @@
     const why = canRace();
     if (why !== true) { send('answer', { k: m.k, yes: false, why: 'cannot' }); return; }
     race = { k: m.k, game: m.game, seed: m.seed >>> 0, lang: m.lang === 'fi' ? 'fi' : 'en', me: { s: 0 }, them: { s: 0 }, state: mode === 'stake' ? 'stakes' : 'wait', mode, bet: null };
-    send('answer', { k: m.k, yes: true });
+    race.pianoAuto = m.game === 'piano' && m.pianoAuto === true && PN.isDev();
+    send('answer', { k: m.k, yes: true, pianoAuto: race.pianoAuto });
     const k = m.k;
     if (mode === 'stake') { stakeScreen(); return; }
     setTimeout(() => { if (race && race.k === k && race.state === 'wait') { race = null; UI().toast(tr('The game was called off.'), 'globe', 'bad', 3600); } }, 8000);
@@ -407,6 +410,7 @@
       UI().toast(msg, 'globe', 'bad', 3600);
       return;
     }
+    race.pianoAuto = race.offerPianoAuto && m.pianoAuto === true;
     if (race.mode === 'stake') { race.state = 'stakes'; stakeScreen(); return; }
     if (canRace() !== true || PN.Games.active || UI().modalOpen) { race = null; return; }   // something came up here: the friend's 8 seconds run out and they are told
     send('go', { k: race.k });
@@ -417,7 +421,7 @@
   function startRace(lag) {
     race.state = 'on';
     if (friend) race.name = friend.p.name;     // kept with the race, in case they leave before it is over
-    const ok = PN.Game.raceStart(race.game, { seed: race.seed, lang: race.lang, name: friend ? friend.p.name : '', lent: !iOwn(race.game) && lendable(race.game) });
+    const ok = PN.Game.raceStart(race.game, { seed: race.seed, lang: race.lang, pianoAuto: race.pianoAuto, name: friend ? friend.p.name : '', lent: !iOwn(race.game) && lendable(race.game) });
     if (!ok) { send('end', { k: race.k, s: 0, quit: true }); race = null; return; }
     PN.Games.hold(true);
     countIn(race.k, lag || 0);
@@ -718,11 +722,15 @@
     get room() { return room; },
     get friend() { return friend ? friend.p : null; },
     get host() { return !!room && amHost(); },
+    supports: (id) => RACE_IDS.includes(id),
     racing: () => !!(race && (race.state === 'on' || race.state === 'over')),
     myEnd, verdict,
     /* A game tapped on the Play tab while a friend is in the room: nobody plays alone in a room. The host's tap starts a race with
        the friend, the guest is told to wait for the host. Returns true when it has dealt with the tap. */
     autoRace(id) {
+      if (room && PN.isDev() && !Online.supports(id)) {
+        PN.Audio.play('nope'); UI().toast(tr('Available in solo play.'), 'globe', '', 3600); return true;
+      }
       if (!room || !friend) return false;
       if (race) { PN.Audio.play('nope'); return true; }
       if (!amHost()) { PN.Audio.play('nope'); UI().toast(tr('<b>{0}</b> is the host and starts the games. Wait for their invite.', fname()), 'globe', 'bad', 4200); return true; }

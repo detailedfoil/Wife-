@@ -205,6 +205,8 @@
     'Left': 'Lähti',
     'Tap a game to play against your friend.': 'Napauta peliä, niin pelaat siinä kaveria vastaan.',
     '<b>{0}</b> is the host and starts the games. Wait for their invite.': '<b>{0}</b> on isäntä ja aloittaa pelit. Odota kutsua.',
+    'Available in solo play.': 'Pelattavissa yksinpelissä.',
+    'Tap each tile in order.': 'Napauta laattoja järjestyksessä.',
     'This game cannot be played online yet. Pick another one, or leave the room to play it alone.': 'Tätä peliä ei voi vielä pelata verkossa. Valitse toinen, tai lähde huoneesta pelataksesi yksin.',
     'Your stake': 'Haastekolikkosi',
     'You have {0} coins.': 'Sinulla on {0} kolikkoa.',

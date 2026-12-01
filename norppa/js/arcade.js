@@ -2047,7 +2047,7 @@
   /* ================= Ice Piano ================= */
   /* Piano tiles on the ice. A tune comes down four lanes as tiles, one tile a note, as long as the note is. Tap them in order,
      lowest first: each tap plays its note, so playing well plays the tune. The tune loops and gets faster. Tap a lane the next
-     tile is not in, or let a tile slide off the bottom, and it is over. The first tile waits for the first tap.
+     tile is not in, or let a tile slide off the bottom, and it is over. In solo play the first tile waits for the first tap.
      The score is the tiles played. Tunes live in data.js (PN.SONGS). */
   const piano = (() => {
     const LANES = 4, SPAN = 11, LINE = 0.74, START = 78, RISE = 7.5, MAX = 134, BOUNCE = 0.09;
@@ -2265,13 +2265,16 @@
         const c = read(song); chart = c.tiles; total = c.len;
         PN.Games.opts = { pay: song.pay || 1 };
         songTitle(song.title);   // keep the current tune visible throughout the round
-        pos = 0; next = 0; n = 0; mode = 'ready'; wait = 0; bad = -1; badTile = -1; lastLane = -1; lastAt = 0; bop = 0;
+        pos = 0; next = 0; n = 0; mode = G.versusInfo()?.pianoAuto ? 'count' : 'ready'; wait = 0; bad = -1; badTile = -1; lastLane = -1; lastAt = 0; bop = 0;
         el.hidden = false;
         size(); draw();
         A.hush(true);
       },
       stop() { songTitle(''); if (kantele.parent) kantele.parent.remove(kantele); actor.flipL.position.set(0.66, 0.2, 0.36); actor.flipR.position.set(-0.66, 0.2, 0.36); el.hidden = true; A.hush(false); if (view) view.rig.position.y = 0; },
-      go() { K.score(0, true); },
+      go() {
+        K.score(0, true);
+        if (mode === 'count') { mode = 'play'; K.hint(tr('Tap each tile in order.')); }
+      },
       pointer() {},
       key() {},
       update(dt, playing) {
