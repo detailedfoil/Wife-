@@ -17,6 +17,9 @@ On a phone, open the link and tap **Add to Home Screen** on the first screen to 
 - **Angy head pats.** The twentieth head pat gives hearts, and further pats give hearts while the seal waits for the rest of her requests.
 - **Sleeping on the shore.** A sleeping seal lowers her head onto the snow, including when she wears a scarf.
 - **Seal markings.** The creator offers cheek freckles under **Markings**, and Plastic Sturgeon offers them under **Face**. Both hide the cosmetic ring choice. A seal wearing those rings keeps them through other edits. Once you choose another pattern and confirm it, the cosmetic rings cannot be selected again in Developer Mode. The natural adult coat still grows its rings.
+- **Bedtime setup.** The seal asks when you usually sleep on first entry to Developer Mode. Change the hours later in **Settings → Bedtime**. The window follows your device's local clock, works in the daytime or across midnight, and can be at most 11 hours. Hunger, dirt and happiness decay more slowly during those hours, and you can still play. The defaults are 21:30–07:00.
+- **Sauna Stones (Löyly).** The regular difficulty has a green band five percentage points narrower and loses calm 25% faster while the needle is outside it. Easy Mode uses its original tuning.
+- **Play tab.** The paragraph explaining the hearts and game variety is hidden in the playtest. The happiness card and each game's indicator are still visible.
 
 ## What is in it
 

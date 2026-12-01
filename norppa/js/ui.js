@@ -106,7 +106,6 @@
     $('sheetClose').addEventListener('click', () => UI.closeSheet());
     $('sheetTabs').addEventListener('click', (e) => { const b = e.target.closest('.tab'); if (b) { PN.Audio.play('tap'); UI.tab = b.dataset.tab; UI.renderSheet(); } });
     $('sheetBody').addEventListener('click', onSheetClick);
-    $('sheetBody').addEventListener('change', (e) => { const k = e.target.dataset && e.target.dataset.set; if (k) G().setSetting(k, +e.target.value); });
     $('sheetBody').addEventListener('input', (e) => { if (e.target.classList.contains('dev-search')) { UI.devQuery = e.target.value; filterDev(); } });
     $('family').addEventListener('click', (e) => {
       if (e.target.closest('.fam-chip')) { PN.Audio.play('tap'); UI.openSheet('album', 'family'); return; }
@@ -363,7 +362,7 @@
       const tiredBanner = G().energyLow() ? '<div class="sulk-card"><b>' + tr('{0} is out of energy.', esc(st.name)) + '</b> ' + tr('No need to wait for sleep. An energy drink fills {seal} up right now.') + '<p style="margin:10px 0 0"><button class="btn small" data-do="tiredcard">' + ic('bolt') + tr('Energy drinks') + '</button></p></div>' : '';
       const boardCard = st.dev && PN.Board && !(PN.Theme && PN.Theme.geezer) ? row({ icon: 'trophy', title: tr('Leaderboards'), text: PN.Board.optedOut?.() ? tr('Leaderboards are off. You can opt back in from Settings.') : tr('Every game\u2019s best scores: everyone, and the seals you have met online.'), act: 'boards', cls: 'board-row online-card' }) : '';   // developer mode only, right under the online button
       let h = onlineCard + boardCard + tiredBanner + (moods.muck > 0 ? '<div class="sulk-card"><b>' + tr('{0} is mucky.', esc(st.name)) + '</b> ' + tr('Every game pays {0}% less until {seal} has had a sauna.', moods.muck) + '</div>' : '')
-        + happyCard + '<p class="lead">' + tr('The heart by a game shows whether it lifts happiness (arrow up) or lowers it (arrow down), and by how much for every minute you play it. Each play wears a game out a little and makes the others more fun.') + '</p>';
+        + happyCard + (st.dev ? '' : '<p class="lead">' + tr('The heart by a game shows whether it lifts happiness (arrow up) or lowers it (arrow down), and by how much for every minute you play it. Each play wears a game out a little and makes the others more fun.') + '</p>');
       h += '<div class="rows">';
       h += row({ icon: 'dive', tint: 'sea', title: tr('Dive'), text: tr('Send {0} down the ice hole and see what comes back up.', esc(st.name)) + '<em class="risk">' + tr('High risk, high reward. {seal} might come back angry.') + '</em>', act: 'dive', cls: off(dive), side: dive.ok ? tr('ready') : dive.why === 'wait' ? mins(st.dive.readyAt - now) : why(dive) });
       PN.GAME_ORDER.forEach((id) => {
@@ -502,6 +501,7 @@
         + '<p class="note">' + next + '</p><div class="btn-row"><button class="btn small ghost" data-do="rename">' + tr('Change name') + '</button></div>';
     },
     settings(st) {
+      const { bed, wake } = S.sleepTimes(st.settings);
       const updatedText = () => { try { return new Date(PN.UPDATED).toLocaleString(PN.lang === 'fi' ? 'fi-FI' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }); } catch (e) { return PN.UPDATED; } };
       const devShown = (s) => s.dev || (() => { try { return !!localStorage.getItem('pikkunorppa.devshown'); } catch (e) { return false; } })();
       const tog = (k, label, icon, text) => '<button class="row" data-do="toggle" data-id="' + k + '" role="switch" aria-checked="' + !!st.settings[k] + '"><span class="ic-wrap">' + ic(icon) + '</span><span class="txt"><b>' + tr(label) + '</b><span class="d">' + tr(text) + '</span></span><span class="toggle' + (st.settings[k] ? ' on' : '') + '"></span></button>';
@@ -517,12 +517,8 @@
         + (navigator.vibrate ? tog('haptics', 'Buzz', 'bolt', 'A little buzz under your finger when you stroke and tap.') : '')
         + tog('energyCard', 'Energy drink reminder', 'bolt', 'A card offers an energy drink when {seal} runs out of energy. The Play and Feed pages still show the hint when it is off.')
         + tog('medicine', 'Daily medicine', 'med', 'Off to begin with. Switch it on and {seal} needs medicine every day from 5am, starting today, or gets anxiety until it is taken.')
-        + (st.dev ? (() => {   // developer mode only for now: her night follows the player's own times
-          const hm = (v) => (Math.floor(v) < 10 ? '0' : '') + Math.floor(v) + ':' + (v % 1 ? '30' : '00');
-          const pick = (k, from, to, cur) => { let o = ''; for (let i = 0; i <= ((to - from + 24) % 24) * 2; i++) { const v = (from + i / 2) % 24; o += '<option value="' + v + '"' + (v === cur ? ' selected' : '') + '>' + hm(v) + '</option>'; } return '<select class="time-pick" data-set="' + k + '" aria-label="' + tr(k === 'bed' ? 'Bedtime' : 'Wake-up') + '">' + o + '</select>'; };
-          return '<div class="row"><span class="ic-wrap">' + ic('moon') + '</span><span class="txt"><b>' + tr('Bedtime') + '</b><span class="d">' + tr('{seal} sleeps when you do. During the night hunger, dirt and lost happiness build up much more slowly, so a good night\'s sleep never leaves {seal} hungry or grumpy. Daily medicine is due from wake-up time.') + '</span>'
-            + '<span class="time-picks"><label>' + tr('Bedtime') + pick('bed', 19, 2, st.settings.bed >= 0 ? st.settings.bed : 21.5) + '</label><label>' + tr('Wake-up') + pick('wake', 5, 11, st.settings.wake >= 0 ? st.settings.wake : 7) + '</label></span></span></div>';
-        })() : '')
+        + (st.dev && !PN.Theme.geezer ? row({ icon: 'moon', title: tr('Bedtime'), act: 'bedtime',
+          text: tr('Slower stat loss from {0} to {1}. Tap to change your hours.', clockLabel(bed), clockLabel(wake)) }) : '')
         + tog('stats', 'Share play stats', 'globe', 'Sends anonymous numbers (which games, how long, coins, progress, how the game runs) to the maker. No name or personal details.')
         + '<div class="row"><span class="ic-wrap">' + ic('globe') + '</span><span class="txt"><b>' + tr('Language') + '</b><span class="d">' + tr('Play in English or in Finnish.') + '</span><span class="seg" style="margin-top:8px;display:inline-flex">' + lang + '</span></span></div>'
         + '<div class="row"><span class="ic-wrap">' + ic('sun') + '</span><span class="txt"><b>' + tr('Sky') + '</b><span class="d">' + skyText + '</span><span class="seg" style="margin-top:8px;display:inline-flex">' + seg + '</span></span></div>'
@@ -592,6 +588,7 @@
     else if (act === 'toggle') game.setSetting(id, !game.state.settings[id]);
     else if (act === 'sky') { if (id === 'local') game.localSky(); else game.setSetting('sky', id); }
     else if (act === 'lang') game.setSetting('lang', id);
+    else if (act === 'bedtime') game.bedtime();
     else if (act === 'rename') game.rename();
     else if (act === 'update') game.checkUpdate();
     else if (act === 'devtap') game.devTap();
@@ -662,6 +659,34 @@
     });
     modalBusy = modalBusy.then(run, run);
     return modalBusy;
+  };
+
+  const clockLabel = (h) => String(Math.floor(h)).padStart(2, '0') + (h % 1 ? ':30' : ':00');
+  UI.askBedtime = function (settings, first) {
+    const { bed, wake } = S.sleepTimes(settings);
+    const picker = (id, label, selected) => '<label>' + tr(label) + '<select class="time-pick" id="' + id + '">'
+      + Array.from({ length: 48 }, (_, i) => '<option value="' + i / 2 + '"' + (i / 2 === selected ? ' selected' : '') + '>' + clockLabel(i / 2) + '</option>').join('')
+      + '</select></label>';
+    const times = (card) => ({ bed: +card.querySelector('#sleepBed').value, wake: +card.querySelector('#sleepWake').value });
+    return UI.modal({
+      title: tr(first ? 'When do you usually sleep?' : 'Bedtime'),
+      html: '<p>' + tr('Your seal gets hungry and dirty and loses happiness much more slowly during these hours. You can still play whenever you like.') + '</p>'
+        + '<p>' + tr('Choose a sleep window of up to {0} hours. Daytime and overnight both work.', S.sleepMax) + '</p>'
+        + '<div class="time-picks">' + picker('sleepBed', 'Bedtime', bed) + picker('sleepWake', 'Wake-up', wake)
+        + '</div><p class="note" role="status" id="sleepTimeError" hidden>' + tr('Choose different times that are no more than {0} hours apart from bedtime to wake-up.', S.sleepMax) + '</p>',
+      actions: [{ label: tr('Save times'), value: 'save' }, { label: tr(first ? 'Keep these times' : 'Cancel'), value: 'cancel' }],
+      onOpen(card) {
+        const validate = () => {
+          const { bed, wake } = times(card);
+          const valid = S.validSleepTimes(bed, wake);
+          card.querySelector('.actions [data-i="0"]').disabled = !valid;
+          card.querySelector('#sleepTimeError').hidden = valid;
+        };
+        card.querySelector('.time-picks').addEventListener('change', validate);
+        validate();
+      },
+      result(v, card) { return v === 'save' ? times(card) : null; },
+    });
   };
 
   /* Send feedback: a kind (bug, idea, other), up to 1000 letters, then a thank-you or a polite failure. */

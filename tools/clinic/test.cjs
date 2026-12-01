@@ -306,24 +306,45 @@ try{
 {
  for(const [bed,hrs] of [[22,7],[21,10]]){
   const t0=new Date(2026,10,29,bed).getTime(), st=S.newState(t0); st.dev=true; st.lastSeen=t0; st.poops=[];
+  assert.ok(S.setSleepTimes(st, bed, (bed + hrs) % 24));
   Object.assign(st.stats,{food:75,joy:75,clean:75,energy:40}); st.asleep=true; st.sleepKind='night'; st.wakeAt=100;
   S.advance(st,t0+hrs*3600e3,{away:true});
   assert.ok(st.stats.food>40&&st.stats.joy>50&&st.stats.clean>40,`after ${hrs} h asleep from ${bed}:00 she is fine: ${JSON.stringify(st.stats)}`);
  }
- const n=S.newState(now); n.lastSeen=now; Object.assign(n.stats,{food:75,joy:75,clean:75,energy:3}); n.asleep=true; n.sleepKind='nap'; n.wakeAt=60;
- n.dev=true; S.advance(n,now+3600e3,{away:true}); assert.ok(n.stats.food<65,'a daytime nap keeps the usual hunger pace');
+ const napAt=new Date(2026,10,29,12).getTime();
+ const n=S.newState(napAt); Object.assign(n.stats,{food:75,joy:75,clean:75,energy:3}); n.asleep=true; n.sleepKind='nap'; n.wakeAt=60;
+ n.dev=true; S.advance(n,napAt+3600e3,{away:true}); assert.ok(n.stats.food<65,'a daytime nap keeps the usual hunger pace');
  console.log('PASS: a night\'s sleep slows hunger, dirt and lost happiness; naps do not.');
 }
 
 // Bedtime and wake-up from Settings (developer mode only for now).
 {
- const at=(h)=>new Date(2026,10,29,h).getTime();
+ const at=(h)=>new Date(2026,10,29,Math.floor(h),h % 1 * 60).getTime();
  const off=S.newState(at(12)); off.settings.bed=23; off.settings.wake=9; S.syncSleep(off);
  assert.ok(S.isNight(at(22))&&!S.isNight(at(8)),'without developer mode the night stays 21:30 to 7:00');
  const st=S.newState(at(12)); st.dev=true; st.settings.bed=23; st.settings.wake=9; S.syncSleep(st);
  assert.ok(!S.isNight(at(22))&&S.isNight(at(23.5))&&S.isNight(at(8))&&!S.isNight(at(9.5)),'her night follows the chosen times');
  st.settings.bed=1; S.syncSleep(st); assert.ok(!S.isNight(at(0))&&S.isNight(at(2)),'a bedtime after midnight works');
- st.settings.bed=21.5; st.settings.wake=7; S.syncSleep(st);
+ assert.ok(S.setSleepTimes(st, 9, 17), 'night-shift players can select daytime hours');
+ assert.ok(!S.isNight(at(8.5)) && S.isNight(at(9)) && S.isNight(at(16.5)) && !S.isNight(at(17)));
+ assert.ok(S.setSleepTimes(st, 21, 8), '11 hours across midnight is valid');
+ assert.equal(S.setSleepTimes(st, 21, 8.5), false, '11.5 hours is rejected');
+ assert.equal(S.setSleepTimes(st, 10, 10), false);
+ assert.equal(S.setSleepTimes(st, -1, 10), false);
+ assert.equal(st.settings.wake, 8, 'rejected edits keep the previous times');
+ const old=S.migrate({...st,settings:{...st.settings,bed:19,wake:11}});
+ assert.equal(old.settings.bed,19); assert.equal(old.settings.wake,6,'overlong old settings are capped at 11 hours');
+ const awake=(start) => {
+   const seal=S.newState(at(start)); seal.dev=true;
+   S.setSleepTimes(seal,9,17);
+   Object.assign(seal.stats,{food:90,joy:90,clean:90,energy:90});
+   S.advance(seal,at(start+1),{away:true});
+   assert.equal(seal.asleep,false,'protection does not force an energetic seal to sleep');
+   assert.ok(S.canPlay(seal).ok,'minigames are available during the sleep window');
+   return seal.stats;
+ };
+ const protectedStats=awake(16), regularStats=awake(17);
+ for (const key of ['food','joy','clean']) assert.ok(protectedStats[key] > regularStats[key],key+' decays slower within the window');
  const plain=S.newState(now); plain.lastSeen=now; Object.assign(plain.stats,{food:75,joy:75,clean:75,energy:40}); plain.asleep=true; plain.sleepKind='night'; plain.wakeAt=100;
  S.advance(plain,now+3*3600e3,{away:true}); assert.ok(plain.stats.food<45,'without developer mode a night sleep keeps the old hunger pace');
  console.log('PASS: bedtime and wake-up times move her night, only in developer mode.');

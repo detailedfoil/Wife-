@@ -2308,6 +2308,7 @@
     let ladle, water, stream, pour = 0;
     const stoveX = -0.95, lip = new T.Vector3(), target = new T.Vector3(stoveX, 0.03, 1.0), up = new T.Vector3(0, 1, 0), delta = new T.Vector3();
     let view = null, steam = null, stones = null, el = null, zoneEl = null, pinEl = null, calmEl = null, padEl = null;
+    let tighterHeat = false;
     let goal = 7, lvl = 0, band = 0, bandV = 0, size = 0.3, pin = 0.4, pinT = 0.5, pinV = 0, hop = 0, calm = 0.35, round = 0, hold = false, live = false, rest = 0, splash = 0;
     function build() {
       view = stage('#3a2114', '#6b4023', { ground: 0x5a3a22, hemi: 1.7, key: 1.3 });
@@ -2343,7 +2344,7 @@
     }
     function newRound() {
       lvl = round * 2 / 7;                       // a gentle increase across the whole visit
-      size = G.mumMode ? 0.66 : Math.max(0.32, 0.42 - lvl * 0.018);
+      size = G.mumMode ? 0.66 : Math.max(0.28, (tighterHeat ? 0.37 : 0.42) - lvl * 0.018);
       band = 0.2; bandV = 0; pin = 0.3; pinT = 0.4; pinV = 0; hop = 0.9; calm = G.mumMode ? 0.62 : 0.5; rest = 0;
     }
     function paint() {
@@ -2361,6 +2362,7 @@
         actor.g.position.set(-0.5, 0, -0.75);
         face(0.25);
         goal = (PN.Games.opts && PN.Games.opts.need) || 7;
+        tighterHeat = !!PN.isDev?.() && !G.mumMode;
         round = 0; live = false; hold = false; pour = 0; splash = 0; stream.visible = false; ladle.rotation.z = 0; steam.clear();
         newRound();
         el.hidden = false; padEl.hidden = false; padEl.classList.remove('on'); paint();
@@ -2409,7 +2411,9 @@
         pinV += ((pinT - pin) * 9 * k - pinV * 4.6) * dt;
         pin = U.clamp(pin + pinV * dt, 0, 1);
         const inside = pin >= band && pin <= band + size;
-        calm = U.clamp(calm + (inside ? (G.mumMode ? 0.21 : 0.16) : (G.mumMode ? -0.035 : -0.08)) * dt, 0, 1);
+        const calmGain = G.mumMode ? 0.21 : 0.16;
+        const calmLoss = G.mumMode ? 0.035 : tighterHeat ? 0.10 : 0.08;
+        calm = U.clamp(calm + (inside ? calmGain : -calmLoss) * dt, 0, 1);
         paint();
         if (calm >= 1) {
           round++; K.score(round, true); document.getElementById('gScore').textContent = round + '/' + goal;

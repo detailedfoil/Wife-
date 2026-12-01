@@ -173,11 +173,12 @@
     W.setCamMode('home');
     started = true;
     askPersist();
-    if (isNew) { await intro(); state.pupPointsSeen = 1; }
+    if (isNew) { await G.bedtime(true); await intro(); state.pupPointsSeen = 1; }
     else {
       UI.showHud(true); UI.refresh();
       await wait(0.8);
       await welcomeBack(sum);
+      await G.bedtime(true);
       await offerLook();
       await newsPupSkills();
     }
@@ -1512,6 +1513,16 @@
   };
 
   /* ---------- settings ---------- */
+  G.bedtime = async function (first = false) {
+    if (!state.dev || PN.Theme.geezer || (first && state.settings.sleepSetupSeen)) return;
+    const times = await UI.askBedtime(state.settings, first);
+    if (times) {
+      S.advance(state, Date.now());
+      S.setSleepTimes(state, times.bed, times.wake);
+    }
+    if (first || times) state.settings.sleepSetupSeen = true;
+    save(); UI.renderSheet(); UI.refresh();
+  };
   G.setSetting = function (k, val) {
     if (k === 'medicine') { S.setMedicine(state, val, Date.now()); UI.refresh(); }
     else state.settings[k] = val;
@@ -1670,6 +1681,8 @@
       if (v !== 1) return;
       if (!S.devOn(state)) { A.play('nope'); UI.toast(tr('Could not keep a copy of the save, so developer mode stays off.'), 'bolt', 'bad', 4500); return; }
       A.play('award');
+      save();
+      await G.bedtime(true);
     } else if (PN.Theme.geezer) {   // the British DLC needs developer mode: turning it off takes the game back to the seal
       const v = await UI.modal({ title: tr('Turn off developer mode?'), html: '<p>' + tr('The British DLC goes with it: Dave is saved, and the game starts again with your seal.') + '</p>',
         actions: [{ label: tr('Turn off'), value: 1 }, { label: tr('Keep it on'), value: 0 }] });
