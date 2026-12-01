@@ -16,7 +16,9 @@ const LANG = process.argv[3] || 'en';
     await enter(page); await page.waitForTimeout(800);
     await page.evaluate(() => PN.UI.openSheet('settings')); await page.waitForTimeout(500);
     await page.click('button[data-do="sky"][data-id="local"]');
-    if (how === 'town') { await page.waitForSelector('#townIn'); await page.fill('#townIn', 'Leeds'); await page.waitForTimeout(300); await page.screenshot({ path: OUT + 'sky_town_ask_' + LANG + '.png' }); await page.click('.modal .actions button >> nth=0').catch(async () => { await page.keyboard.press('Enter'); }); }
+    await page.waitForTimeout(600);
+    await page.locator('#modalCard .actions button').nth(how === 'gps' ? 0 : 1).click();
+    if (how === 'town') { await page.waitForSelector('#townIn'); await page.fill('#townIn', 'Leeds'); await page.waitForTimeout(300); await page.screenshot({ path: OUT + 'sky_town_ask_' + LANG + '.png' }); await page.locator('#modalCard .actions button').first().click(); await page.waitForSelector('#modalCard.places'); await page.waitForTimeout(600); await page.locator('#modalCard.places button').first().click(); }
     await page.waitForTimeout(1200);
     await page.evaluate(() => { const b = document.querySelector('button[data-do="sky"][data-id="local"]'); if (b) b.closest('.row').scrollIntoView({ block: 'center' }); });
     await page.waitForTimeout(300);

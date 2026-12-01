@@ -141,6 +141,20 @@ console.log('PASS: atomic purchases, level/coin gates, monotonic prices, paid re
  // A brand new seal's first pup is never reset by a reload.
  const fresh=S.newState(now); fresh.stage=2; const f1=S.addPup(fresh,now,'Uusi'); f1.xp=T.pupXpStep*2; assert.equal(S.pupLevel(S.migrate(clone(fresh)).pups[0]),2);
 }
+// The pillow follows the usual decor purchase and placement rules inside the playtest.
+{
+ const resident = S.newState(now);
+ assert.equal(S.buy(resident, 'unityyny').ok, false);
+ resident.dev = true;
+ assert.ok(S.buy(resident, 'unityyny').ok);
+ assert.ok(resident.placed.unityyny);
+ assert.ok(S.place(resident, 'unityyny').ok);
+ assert.equal(resident.placed.unityyny, false);
+ const restored = S.migrate(clone(resident));
+ assert.ok(restored.owned.unityyny);
+ restored.dev = false;
+ assert.equal(S.place(restored, 'unityyny').ok, false);
+}
 // Developer playtest uses family XP for the goodbye and preserves existing pups' investments.
 {
  const family = S.newState(now);
@@ -236,7 +250,8 @@ try{
  }
  // Measure the actual lowest point of the sleeping head relative to the snow.
  ctx.PN.isDev = () => true;
- for (const stage of [0,1,2]) for (const collar of [null,'scarf_blue']) {
+ for (const stage of [0,1,2]) for (const collar of [null,'scarf_blue']) for (const pillow of [false,true]) {
+   one.sleepPillow = pillow;
    one.setStage(stage); one.setWear('neck',collar); one.asleep = true;
    one.setAppearance({...pink, headSize:stage === 0 ? 1.2 : 0.85});
    const snow = (x,z) => 0.15 + z * 0.05;
@@ -248,7 +263,11 @@ try{
      point.fromBufferAttribute(vertices,i).applyMatrix4(one.head.matrixWorld);
      clearance = Math.min(clearance, point.y - snow(point.x,point.z));
    }
-   assert.ok(Math.abs(clearance) < 0.015, 'sleeping head on snow at stage ' + stage + ': ' + clearance);
+   const support = pillow ? new ctx.THREE.Box3().setFromObject(one.pillow) : null;
+   const pillowHeight = support ? support.max.y - snow(one.g.position.x, one.g.position.z + one.headP.position.z * one.size) : 0;
+   assert.ok(Math.abs(clearance - pillowHeight) < 0.015, 'head rests on its support at stage ' + stage);
+   one.asleep = false; one.update(1/60, 4, snow);
+   assert.ok(!one.pillow?.visible);
  }
  delete ctx.PN.isDev;
  // Repainting after backgrounding must not randomise a seal's markings.

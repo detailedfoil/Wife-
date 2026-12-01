@@ -1754,6 +1754,12 @@
       } };
     },
     /* ---- the cosy den: all of these sit on the den, in its own space (the door is at z 1.9) ---- */
+    unityyny() {
+      const g = new T.Group();
+      g.add(U.mesh(cushionGeo(1.25, 0.20, 0.80), U.mat(0x92bacd, { roughness: 0.95 }), 0, 0.10, 0));
+      g.add(U.mesh(cushionGeo(1.26, 0.035, 0.81), U.mat(0xe5eee8), 0, 0.10, 0));
+      return { g };
+    },
     tyynyt() {
       const g = new T.Group(), heap = new T.Group();
       const pillow = (col, w, d) => U.mesh(cushionGeo(w, 0.2, d), U.mat(col, { roughness: 0.95 }), 0, 0, 0);

@@ -151,13 +151,14 @@
       return fetch(url, { cache: 'no-store', signal: ctl ? ctl.signal : undefined })
         .then((r) => { clearTimeout(timer); if (!r.ok) throw new Error('weather ' + r.status); return r.json(); }, (e) => { clearTimeout(timer); throw e; });
     };
-    const url = wxUrl();
+    const url = wxUrl(), key = WX_KEY, generation = placeGeneration;
     return ask(url + ',cloud_cover').catch(() => ask(url)).then((j) => {
+      if (generation !== placeGeneration) return false;
       const obs = fromService(j && j.current);
       if (!take(obs, Date.now())) return false;
-      try { localStorage.setItem(WX_KEY, JSON.stringify({ at: live.at, obs })); } catch (e) { /* no room: never mind */ }
+      try { localStorage.setItem(key, JSON.stringify({ at: live.at, obs })); } catch (e) { /* no room: never mind */ }
       return true;
-    }).catch(() => false).then((ok) => { live.busy = false; return ok; });
+    }).catch(() => false).then((ok) => { if (generation === placeGeneration) live.busy = false; return ok; });
   }
   /* Start listening for the weather: once now, then every quarter of an hour while the game is on screen. */
   function startLive() {
@@ -181,12 +182,14 @@
   }
 
   /* Developer mode: the sun, moon and weather of the player's own spot ({ lat, lon, name }), or back to Inari's sky and Tampere's weather (null). */
+  let placeGeneration = 0;
   function setPlace(p) {
-    const own = p && isFinite(p.lat) && isFinite(p.lon);
+    const own = p && Number.isFinite(p.lat) && Number.isFinite(p.lon);
     const key = own ? 'pikkunorppa.wx.here.' + p.lat.toFixed(2) + ',' + p.lon.toFixed(2) : 'pikkunorppa.wx.tampere';
-    LAT = own ? clamp(p.lat, -89.9, 89.9) : 68.906; LON = own ? p.lon : 27.028; PLACE = own ? p.name || '' : 'Inari'; TZ = own ? null : 'Europe/Helsinki'; fmt = null;
+    LAT = own ? clamp(p.lat, -89.9, 89.9) : 68.906; LON = own ? p.lon : 27.028; PLACE = own ? p.name || '' : 'Inari'; TZ = own ? p.timezone || null : 'Europe/Helsinki'; fmt = null;
     WX_LAT = own ? +p.lat.toFixed(2) : 61.498; WX_LON = own ? +p.lon.toFixed(2) : 23.761; WX_PLACE = own ? p.name || '' : 'Tampere';
     if (key === WX_KEY) return;
+    placeGeneration++; live.busy = false;
     WX_KEY = key; live.now = live.prev = null; live.at = 0; live.tried = 0;
     try { const kept = JSON.parse(localStorage.getItem(WX_KEY) || 'null'); if (kept && kept.obs && Date.now() - kept.at < FRESH) { live.now = kept.obs; live.at = kept.at; } } catch (e) { /* no note */ }
     refresh();

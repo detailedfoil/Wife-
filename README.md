@@ -20,6 +20,9 @@ On a phone, open the link and tap **Add to Home Screen** on the first screen to 
 - **Bedtime setup.** The seal asks when you usually sleep on first entry to Developer Mode. Change the hours later in **Settings → Bedtime**. The window follows your device's local clock, works in the daytime or across midnight, and can be at most 11 hours. Hunger, dirt and happiness decay more slowly during those hours, and you can still play. The defaults are 21:30–07:00.
 - **Sauna Stones (Löyly).** The regular difficulty has a green band five percentage points narrower and loses calm 25% faster while the needle is outside it. Easy Mode uses its original tuning.
 - **Play tab.** The paragraph explaining the hearts and game variety is hidden in the playtest. The happiness card and each game's indicator are still visible.
+- **Sleep pillow.** Cozy Corner sells a blue pillow at a listed price of 860 coins. The usual Developer Mode discount applies. Put it out by the den and your seal rests its head on it when asleep. You can use it with the blanket or put it away from the shop.
+- **Custom daylight and weather.** In Settings, open **Sky → Custom**. Use **My location** or search for a town by name. Pick a result by district, region and country. Matching labels also show coordinates. The selected place supplies the daylight, local clock and weather on future visits.
+- **Finnish wording.** The playtest revises onboarding, care, family visits, minigame instructions, shops, online play and settings. For example, a mistyped word now costs a heart in plain Finnish: “Menetät sydämen, jos teet kirjoitusvirheen tai aika loppuu.”
 
 ## What is in it
 

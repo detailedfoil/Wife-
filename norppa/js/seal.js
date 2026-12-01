@@ -618,6 +618,7 @@
       this.releaseAppearance();
       this.ownedGeometry.forEach((g) => g.dispose()); this.ownedMaterial.forEach((m) => m.dispose());
       Object.values(this.worn).forEach((o) => { if (o) o.traverse((m) => { if (m.geometry) m.geometry.dispose(); }); });
+      if (this.pillow) this.pillow.traverse(m => { if (m.isMesh) { m.geometry.dispose(); m.material.dispose(); } });
       if (this.blanket) this.blanket.traverse((m) => { if (m.geometry) m.geometry.dispose(); if (m.material) m.material.dispose(); });
     }
     applyScale() { this.g.scale.setScalar(this.size); }
@@ -723,6 +724,8 @@
 
       // how it feels
       const restOnSnow = asleep && PN.isDev?.() && !this.move;
+      const onPillow = restOnSnow && this.sleepPillow;
+      if (this.pillow) this.pillow.visible = !!onPillow;
       if (asleep) {
         eye = 0; eyeMode = 2; sq -= 0.08; pitch -= 0.3; drop = 0.12; roll = 0.16; fl = -0.3; fr = -0.3; blush = 0.3;
         if (restOnSnow) {
@@ -732,6 +735,14 @@
             const reach = this.headP.position.z * this.size;
             surface = (groundY(this.g.position.x + Math.sin(this.g.rotation.y) * reach,
               this.g.position.z + Math.cos(this.g.rotation.y) * reach) - this.g.position.y) / this.size;
+          }
+          if (onPillow) {
+            if (!this.pillow) {
+              this.pillow = PN.Props.decor('unityyny').g;
+              this.g.add(this.pillow);
+            }
+            this.pillow.position.set(0, surface, this.headP.position.z);
+            surface += 0.20;
           }
           drop = this.headHeight - HR[1] * this.headP.scale.y - surface / sq;
         }

@@ -401,7 +401,7 @@
           h = '<button class="chip-btn" data-do="shopfront">' + tr('Back to shops') + '</button><h3 class="shelf">' + shop.icon + ' ' + title(shop) + '</h3>';
           if (shop.id === 'sturgeon') h += PN.Clinic.storefront(locked);
           if (locked) h += '<p class="lead">' + tr('Opens at level {0}', shop.level) + '</p>';
-          h += '<div class="grid">' + shop.items.map((id) => {
+          h += '<div class="grid">' + shop.items.filter(id => !PN.items[id].dev || st.dev).map((id) => {
             const it = PN.items[id], wear = it.kind === 'wear', own = st.owned[id];
             const on = wear ? st.wearing[it.slot] === id : st.placed[id];
             return cell(id, thumb(id) + names(it) + (own ? '<span class="tag">' + tr(wear ? 'Choose seal' : on ? 'Out' : 'Put out') + '</span>' : locked ? '<span class="tag">' + tr('Opens at level {0}', shop.level) + '</span>' : price(it)), locked && !own ? 'locked' : '', own ? wear ? 'wear' : 'place' : locked ? 'none' : 'buy');
@@ -409,7 +409,7 @@
         }
       } else {
         // one shelf for each kind of thing, with a row of shortcuts at the top
-        const wear = UI.tab === 'wear', cats = wear ? D.WEAR_CATS : D.DECOR_CATS, list = (wear ? D.WEAR : D.DECOR).filter((it) => !it.hidden && (st.owned[it.id] || (wear && st.pups.concat(st.family.filter((f) => S.visitStatus(f, Date.now()) === 'here')).some((p) => (p.owned && p.owned[it.id]) || Object.values(p.wear || {}).includes(it.id)))));
+        const wear = UI.tab === 'wear', cats = wear ? D.WEAR_CATS : D.DECOR_CATS, list = (wear ? D.WEAR : D.DECOR).filter((it) => !it.hidden && (!it.dev || st.dev) && (st.owned[it.id] || (wear && st.pups.concat(st.family.filter((f) => S.visitStatus(f, Date.now()) === 'here')).some((p) => (p.owned && p.owned[it.id]) || Object.values(p.wear || {}).includes(it.id)))));
         const one = (it) => {
           const own = true, on = wear ? st.wearing[it.slot] === it.id : st.placed[it.id];
           return cell(it.id, thumb(it.id) + names(it) + (own ? '<span class="tag' + (on ? ' on' : '') + '">' + tr(wear ? ((st.pups.length || st.family.some((f) => f.fate === 'grown' && S.visitStatus(f, Date.now()) === 'here')) ? 'Choose seal' : on ? 'Wearing' : 'tag|Wear') : (on ? 'Out' : 'Put out')) + '</span>' : price(it)), '', own ? (wear ? 'wear' : 'place') : 'buy');
@@ -505,9 +505,11 @@
       const updatedText = () => { try { return new Date(PN.UPDATED).toLocaleString(PN.lang === 'fi' ? 'fi-FI' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }); } catch (e) { return PN.UPDATED; } };
       const devShown = (s) => s.dev || (() => { try { return !!localStorage.getItem('pikkunorppa.devshown'); } catch (e) { return false; } })();
       const tog = (k, label, icon, text) => '<button class="row" data-do="toggle" data-id="' + k + '" role="switch" aria-checked="' + !!st.settings[k] + '"><span class="ic-wrap">' + ic(icon) + '</span><span class="txt"><b>' + tr(label) + '</b><span class="d">' + tr(text) + '</span></span><span class="toggle' + (st.settings[k] ? ' on' : '') + '"></span></button>';
-      const skyNames = st.dev ? { local: 'Where I am', live: 'Lapland', day: 'Day', night: 'Night' } : { live: 'Real time', day: 'Day', night: 'Night' };
+      const skyNames = st.dev ? { local: 'Custom', live: 'Lapland', day: 'Day', night: 'Night' } : { live: 'Real time', day: 'Day', night: 'Night' };
       const seg = Object.keys(skyNames).map((m) => '<button class="' + (st.settings.sky === m ? 'on' : '') + '" data-do="sky" data-id="' + m + '">' + tr(skyNames[m]) + '</button>').join('');
-      const skyText = st.dev ? (st.settings.sky === 'local' && st.settings.place ? tr(st.settings.place.name ? 'Where I am shows the real daylight and weather in {0}. Tap it again to look for a different place.' : 'Where I am shows the real daylight and weather where you are. Tap it again to look again.', esc(st.settings.place.name || '')) : tr('Where I am uses your location, or a town you type, for real daylight and weather. Lapland shows the daylight over Inari and the weather in Tampere.')) : tr('Real time shows the daylight over Inari in Lapland and the weather in Tampere as they are right now.');
+      const skyText = st.dev ? (st.settings.sky === 'local' && st.settings.place
+        ? tr('Daylight and weather for {0}.', esc(st.settings.place.name || tr('My location')))
+        : tr('Choose Custom to use your location or search for a town.')) : tr('Real time shows the daylight over Inari in Lapland and the weather in Tampere as they are right now.');
       const lang = ['en', 'fi'].map((m) => '<button class="' + (PN.lang === m ? 'on' : '') + '" data-do="lang" data-id="' + m + '">' + { en: 'English', fi: 'Suomi' }[m] + '</button>').join('');
       return '<div class="rows">' + tog('sound', 'Sound', 'sound', 'Squeaks, splashes and chimes.') + tog('music', 'Music', 'music', 'Gentle little melodies, with room for quiet.')
         + tog('mumMode', st.dev ? 'Easy Mode' : 'Mum Mode', 'heart', st.dev ? 'Slower minigames and fewer obstacles. You can view leaderboards, but Easy Mode scores do not count.' : 'Slower minigames, fewer obstacles and more room for mistakes.')
@@ -633,6 +635,7 @@
   UI.modal = function (o) {
     const run = () => new Promise((resolve) => {
       const m = $('modal'), card = $('modalCard');
+      card.classList.toggle('places', o.layout === 'places');
       card.classList.toggle('game-result', o.layout === 'game-result'); card.classList.toggle('spend', o.layout === 'spend'); card.classList.toggle('energy', o.layout === 'energy');
       m.classList.toggle('over', !!o.over);   // over: true lifts it above the first screen, which comes later in the page
       card.innerHTML = (o.art ? '<img class="art" src="' + o.art + '" alt="">' : '') + '<h3>' + o.title + '</h3>' + (o.html || '')

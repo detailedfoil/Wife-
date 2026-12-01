@@ -855,7 +855,7 @@
   }
   function buy(state, id, target) {
     const it = PN.items[id];
-    if (!it || it.price == null) return no('nosale');
+    if (!it || it.price == null || (it.dev && !state.dev)) return no('nosale');
     const outfit = it.kind === 'wear' ? wardrobe(state, target) : null;
     if (it.kind === 'wear' && !outfit) return no('none');
     if ((it.kind === 'wear' && outfit.owned[id]) || (it.kind === 'decor' && state.owned[id])) return no('owned');
@@ -896,7 +896,7 @@
   }
 
   function place(state, id) {
-    if (!state.owned[id]) return no('none');
+    if (!state.owned[id] || (PN.items[id]?.dev && !state.dev)) return no('none');
     state.placed[id] = !state.placed[id];
     return ok({ on: state.placed[id], away: state.placed[id] ? makeRoom(state, id) : null });
   }

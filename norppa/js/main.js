@@ -116,28 +116,51 @@
     if (!state.dev && W.skyMode === 'local') W.skyMode = 'live';
     if (PN.Astro.setPlace) PN.Astro.setPlace(here || null);
   }
-  /* Ask the phone where it is; if that is refused or fails, ask for a town and look it up. The spot is kept rounded to about a kilometre. */
+  let skyRequest = 0;
   G.localSky = async function () {
     if (!state.dev) return;
-    A.play('tap');
-    const spot = await new Promise((done) => {
-      if (!navigator.geolocation) return done(null);
-      try { navigator.geolocation.getCurrentPosition((p) => done({ lat: +p.coords.latitude.toFixed(2), lon: +p.coords.longitude.toFixed(2), name: '' }), () => done(null), { timeout: 12000, maximumAge: 6 * 3600e3 }); } catch (e) { done(null); }
-    });
-    let place = spot;
-    if (!place) {
-      const town = await UI.modal({ title: tr('Where are you?'), html: '<p>' + tr('Type the name of your town or city and the sky will show its daylight and weather.') + '</p><div class="pick"><input class="field" id="townIn" maxlength="40" autocomplete="off" placeholder="' + tr('Town or city') + '"></div>',
-        actions: [{ label: tr('Find it'), value: 'ok' }, { label: tr('Cancel'), value: 'no' }],
-        onOpen(card) { const i = card.querySelector('#townIn'); setTimeout(() => i.focus(), 50); },
-        result(v, card) { return v === 'ok' ? card.querySelector('#townIn').value.trim() : null; } });
-      if (!town) { UI.renderSheet(); return; }
-      try {
-        const r = await fetch('https://geocoding-api.open-meteo.com/v1/search?count=1&language=' + (PN.isFi() ? 'fi' : 'en') + '&name=' + encodeURIComponent(town));
-        const j = await r.json(), g = j && j.results && j.results[0];
-        if (g) place = { lat: +g.latitude.toFixed(2), lon: +g.longitude.toFixed(2), name: g.name };
-      } catch (e) { place = null; }
-      if (!place) { A.play('nope'); UI.toast(tr('Could not find {0}. Check the spelling, or try a bigger town nearby.', UI.esc(town)), 'sun', 'bad', 4500); UI.renderSheet(); return; }
+    const request = ++skyRequest;
+    const active = () => state.dev && request === skyRequest;
+    const mode = await UI.modal({ title: tr('Custom location'), actions: [
+      { label: tr('My location'), value: 'device' }, { label: tr('Search by place name'), value: 'search' }, { label: tr('Cancel'), value: null },
+    ] });
+    if (!mode || !active()) return;
+    let place;
+    if (mode === 'device') {
+      place = await new Promise(done => {
+        if (!navigator.geolocation) return done(null);
+        navigator.geolocation.getCurrentPosition(p => done({ lat: +p.coords.latitude.toFixed(2), lon: +p.coords.longitude.toFixed(2), name: '' }),
+          () => done(null), { timeout: 12000, maximumAge: 6 * 3600e3 });
+      }).catch(() => null);
+      if (!active()) return;
+      if (!place) UI.toast(tr('Location unavailable. Search for a town instead.'), 'sun');
     }
+    while (!place && active()) {
+      const town = await UI.modal({ title: tr('Search by place name'), html: '<label>' + tr('Town or city') + '<input class="field" id="townIn" maxlength="80" autocomplete="off"></label>',
+        actions: [{ label: tr('Find it'), value: true }, { label: tr('Cancel'), value: false }],
+        result(v, card) { return v ? card.querySelector('#townIn').value.trim() : null; } });
+      if (town == null || !active()) return;
+      if (!town) continue;
+      let matches;
+      try {
+        const r = await fetch('https://geocoding-api.open-meteo.com/v1/search?count=10&language=' + (PN.isFi() ? 'fi' : 'en') + '&name=' + encodeURIComponent(town), { signal: window.AbortSignal?.timeout?.(12000) });
+        if (!r.ok) throw Error('lookup');
+        matches = ((await r.json()).results || []).filter(g => Number.isFinite(g.latitude) && Number.isFinite(g.longitude));
+      } catch {
+        if (active()) UI.toast(tr('Place search is unavailable. Please try again.'), 'sun', 'bad');
+        return;
+      }
+      if (!active()) return;
+      if (!matches.length) { UI.toast(tr('Could not find {0}. Check the spelling, or try a bigger town nearby.', UI.esc(town)), 'sun'); continue; }
+      const names = matches.map(g => [...new Set([g.name, g.admin2, g.admin1, g.country || g.country_code].filter(Boolean))].join(', '));
+      const choices = matches.map((g, i) => {
+        const name = names.indexOf(names[i]) !== names.lastIndexOf(names[i]) ? names[i] + ' (' + g.latitude + ', ' + g.longitude + ')' : names[i];
+        return { label: UI.esc(name), value: { lat: g.latitude, lon: g.longitude, name, timezone: g.timezone } };
+      });
+      place = await UI.modal({ layout: 'places', title: tr('Choose a place'), actions: choices.concat([{ label: tr('Search again'), value: false }, { label: tr('Cancel'), value: null }]) });
+      if (place === null) return;
+    }
+    if (!active()) return;
     state.settings.place = place; state.settings.sky = 'local';
     applySettings(); UI.renderSheet(); save();
     UI.toast(place.name ? tr('The sky now shows the daylight and weather in {0}.', UI.esc(place.name)) : tr('The sky now shows the daylight and weather where you are.'), 'sun');
@@ -493,6 +516,9 @@
     seal.scared = state.medLate && awake && !bedBusy;
     // the snuggle blanket: over her while she sleeps in the den, folded by the door the rest of the time
     seal.cosy = !!state.placed.peitto;
+    const pillow = W.decorOf('unityyny');
+    seal.sleepPillow = !!pillow && state.dev;
+    if (pillow) pillow.g.children.forEach(mesh => { mesh.visible = !(seal.asleep && !seal.move); });
     const folded = W.decorOf('peitto');
     if (folded) folded.setOut(!(seal.blanket && seal.blanket.visible));
     const sulk = state.grudge > 0 && !state.medLate && awake && !bedBusy;
@@ -1524,6 +1550,7 @@
     save(); UI.renderSheet(); UI.refresh();
   };
   G.setSetting = function (k, val) {
+    if (k === 'sky') skyRequest++;
     if (k === 'medicine') { S.setMedicine(state, val, Date.now()); UI.refresh(); }
     else state.settings[k] = val;
     if (k === 'lang') UI.setLang(val);
@@ -1698,6 +1725,7 @@
       if (v !== 1) return;
       S.devOff(state); A.play('tap');
     }
+    applySettings(); W.setDecor(state.placed); PN.setLang(PN.lang);
     save(); UI.renderSheet(); UI.refresh();
   };
   /* British DLC on or off (developer mode for now, see theme.js). The save that is open now is kept, and the game starts again

@@ -35,7 +35,7 @@
   /* These sit on the den itself: x, y, z in the den's own space. */
   const ON_DEN = { rahi: [1.25, 0, 2.8], lantern: [0, 1.0, 1.55], lights: [0, 0, 0], viirit: [0, 0, 0], ulkotulet: [0, 0.02, 2.3], ilmapallot: [0.55, 1.2, 0.2],
     // Cushions sit inside the doorway beneath the sleeping seal. The other cosy things sit outside; they settle onto the ground themselves (it drops away to the ice on the right)
-    talja: [0, 0, 2.05], ryijy: [-0.3, 0, 3.75], peitto: [-1.3, 0, 2.75], tyynyt: [0, 0, 1.95], kynttilat: [0, 0, 0], verho: [0, 0, 0] };
+    talja: [0, 0, 2.05], ryijy: [-0.3, 0, 3.75], unityyny: [0.76, 0, 2.0], peitto: [-1.3, 0, 2.75], tyynyt: [0, 0, 1.95], kynttilat: [0, 0, 0], verho: [0, 0, 0] };
   W.SPOTS = SPOTS;
 
   /* ---------- the lie of the land ---------- */
@@ -480,7 +480,7 @@
   /* ---------- things on the shore ---------- */
   W.setDecor = function (placed) {
     Object.keys(SPOTS).concat(Object.keys(ON_DEN)).forEach((id) => {
-      const want = !!placed[id];
+      const want = !!placed[id] && (!PN.items[id]?.dev || PN.isDev?.());
       if (want && !decor[id]) {
         const d = id === 'lights' || id === 'viirit' ? PN.Props.decor(id, W.DEN.arch) : PN.Props.decor(id);
         if (d.conform) {
