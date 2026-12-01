@@ -264,7 +264,7 @@
     if (state.pupPointsSeen) return;
     state.pupPointsSeen = 1;
     if (!state.pups.length && !state.family.length) { S.save(state); return; }
-    const v = await UI.modal({ title: tr('New: pup skill points'), html: tr('<p>Pups now level up. Everything you do while they are at home earns them xp, and every level is a skill point (up to {0}) that you spend on their card: Swimming, Sports, Brains or Care. Where the points go is what they grow up to be.</p><p>A grown pup who visits gives +{1}% coins per point in the games of that skill, and each Care point makes happiness drop {2}% slower while you are away (visiting or not; only the best Care pup in the family counts). Every pup raised still adds {3}% to all game coins (up to {4}%).</p><p>Pups who are already here start again as if they were newborn, with the full two days to earn their points, and pups who have already grown up keep the bonus they had.</p>', S.T.pupMaxPoints, S.T.pointBonus, S.T.carePoint, S.T.famBonusEach, S.T.famBonusMax),
+    const v = await UI.modal({ title: tr('New: pup skill points'), html: state.dev ? tr('Pups gain levels with family XP. Each level earns a skill point. At level 10, your pup stays until you wave goodbye.') : tr('<p>Pups now level up. Everything you do while they are at home earns them xp, and every level is a skill point (up to {0}) that you spend on their card: Swimming, Sports, Brains or Care. Where the points go is what they grow up to be.</p><p>A grown pup who visits gives +{1}% coins per point in the games of that skill, and each Care point makes happiness drop {2}% slower while you are away (visiting or not; only the best Care pup in the family counts). Every pup raised still adds {3}% to all game coins (up to {4}%).</p><p>Pups who are already here start again as if they were newborn, with the full two days to earn their points, and pups who have already grown up keep the bonus they had.</p>', S.T.pupMaxPoints, S.T.pointBonus, S.T.carePoint, S.T.famBonusEach, S.T.famBonusMax),
       actions: [{ label: tr('See the family'), value: 1 }, { label: tr('Lovely'), value: 0 }] });
     S.save(state);
     if (v === 1) UI.openSheet('album', 'family');
@@ -871,7 +871,7 @@
     const how = p.sick ? tr('Poorly from hunger. Feed {0} well and give cloudberry juice.', plain())
       : p.ready ? tr('Big and strong, and ready to swim off into the lake.')
         : p.food < 20 ? tr('Hungry. Pups feed from their mother whenever the mother\'s tummy is above a third.')
-          : tr('Growing well. About {0} of good care to go.', span(left));
+          : state.dev ? tr('{0} more family XP until this pup is ready to leave.', S.pupXpLeft(p)) : tr('Growing well. About {0} of good care to go.', span(left));
     const free = S.pupFree(p);
     const acts = [{ label: tr('Cuddle'), value: 'cuddle' }];
     if (free) acts.unshift({ label: tr('Spend skill points ({0})', free), value: 'points' });
@@ -1855,11 +1855,11 @@
     }
     if (!P.length) { A.play('nope'); UI.toast(tr('There are no pups yet.'), 'bolt', 'bad'); return; }
     if (what === 'ready') {
-      P.forEach((p) => { p.grownMs = Math.max(p.grownMs, T.pupGrow); p.ready = true; p.sick = false; p.starveMs = 0; });
+      P.forEach((p) => { p.grownMs = Math.max(p.grownMs, T.pupGrow); p.xp = T.pupMaxPoints * T.pupXpStep; p.ready = true; p.sick = false; p.starveMs = 0; });
       A.play('sparkle');
     } else if (what === 'bye') {
       const i = Math.max(0, P.findIndex((p) => p.ready));
-      P[i].grownMs = Math.max(P[i].grownMs, T.pupGrow); P[i].ready = true; P[i].sick = false; P[i].starveMs = 0;
+      P[i].grownMs = Math.max(P[i].grownMs, T.pupGrow); P[i].xp = T.pupMaxPoints * T.pupXpStep; P[i].ready = true; P[i].sick = false; P[i].starveMs = 0;
       UI.closeSheet();
       await graduate(i);
       return;
@@ -1883,9 +1883,11 @@
         else PN.SKILL_ORDER.forEach((k) => { p.pts[k] = 0; });
         while (S.pupSpent(p) > S.pupLevel(p)) { const top = PN.SKILL_ORDER.slice().sort((a, b) => p.pts[b] - p.pts[a])[0]; p.pts[top]--; }
       });
+      S.pupReadiness(state);
       A.play('sparkle'); UI.toast(P.map((p) => UI.esc(p.name) + ': ' + tr('Level {0}.', S.pupLevel(p)) + ' ' + tr('Skill points to spend: {0}.', S.pupFree(p))).join(' '), 'star', '', 5200);
     } else if (what === 'train') {
       P.forEach((p) => { p.xp = Math.min(T.pupMaxPoints * T.pupXpStep, (S.pupLevel(p) + 1) * T.pupXpStep); });
+      S.pupReadiness(state);
       A.play('sparkle'); UI.toast(P.map((p) => UI.esc(p.name) + ': ' + tr('Level {0}.', S.pupLevel(p)) + ' ' + tr('Skill points to spend: {0}.', S.pupFree(p))).join(' '), 'star', '', 5200);
     }
     UI.refresh(); UI.renderSheet(); save();
@@ -2015,7 +2017,8 @@
     if (r.asleep) { if (strokeN % 4 === 0) FX.hearts(v1, 1); return; }
     if (r.sulking) {
       if (r.pat) { UI.refresh(); if (UI.sheetName === 'feed') UI.renderSheet(); A.play('tap', 0.2); }
-      if (strokeN % 3 === 0) { FX.huff(v1, 1); A.play('hmph', 1.4); }
+      if (r.patsMet) { FX.hearts(v1, 1); A.play('heart', 0.24); }
+      else if (strokeN % 3 === 0) { FX.huff(v1, 1); A.play('hmph', 1.4); }
       return;
     }
     FX.hearts(v1, 1);
@@ -2039,7 +2042,8 @@
       if (seal.asleep) { head(v1); FX.zzz(v1); return; }
       const r = S.pet(state, Date.now());
       if (r.sulking && state.medLate) { seal.gesture('surprise'); A.play('sad'); return; }
-      if (r.sulking) { seal.gesture('no'); A.play('hmph'); head(v1); FX.huff(v1, 1); if (r.pat) { UI.refresh(); if (UI.sheetName === 'feed') UI.renderSheet(); } return; }
+      if (r.patsMet && r.pat) UI.refresh();
+      if (r.sulking && !r.patsMet) { seal.gesture('no'); A.play('hmph'); head(v1); FX.huff(v1, 1); if (r.pat) { UI.refresh(); if (UI.sheetName === 'feed') UI.renderSheet(); } return; }
       seal.gesture('boop', true); A.play('squeak'); FX.hearts(head(), 1); buzz(10);
     } else if (type === 'poop') {
       const i = hit.pick.index;

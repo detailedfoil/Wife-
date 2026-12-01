@@ -463,7 +463,7 @@
       st.pups.forEach((p, i) => {
         const left = Math.max(0, S.T.pupGrow - p.grownMs);
         h += row({ icon: 'seal', img: face(p), tint: p.sick ? 'rose' : 'leaf', title: esc(p.name), text: (p.sick ? tr('Poorly. Feed {0} and give cloudberry juice.', esc(st.name)) : p.ready ? tr('Ready to set off into the lake.')
-          : p.food < 20 ? tr('Hungry. Pups feed from their mother, so keep {0} well fed.', esc(st.name)) : tr('Growing well. About {0} of good care to go.', mins(left).replace(/ \d+ min$/, '')))
+          : p.food < 20 ? tr('Hungry. Pups feed from their mother, so keep {0} well fed.', esc(st.name)) : st.dev ? tr('{0} more family XP until this pup is ready to leave.', S.pupXpLeft(p)) : tr('Growing well. About {0} of good care to go.', mins(left).replace(/ \d+ min$/, '')))
           + ' ' + tr('Level {0}.', S.pupLevel(p)) + (S.pupFree(p) ? ' ' + tr('Skill points to spend: {0}.', S.pupFree(p)) : '') + ' ' + tr('Heading for: {0}.', UI.headingFor(p)),
           side: tr('born {0}', day(p.bornAt)), act: 'pupinfo', id: i });
       });
@@ -481,7 +481,7 @@
         h += row({ icon: f.fate === 'grown' ? 'star' : 'heart', img: face(f), tint: stat !== 'home' ? 'leaf' : '', cls: f.fate === 'grown' ? 'done' : '', title: esc(f.name) + (f.fate === 'grown' && f.pts ? ' · ' + UI.specLabel(f) : ''), text: text + (f.fate === 'grown' && f.pts ? UI.radar(f.pts, 96, true) : ''),
           side: tr('{0} to {1}', day(f.bornAt), day(f.endAt)), act: f.fate === 'grown' ? 'callpup' : '', id: i });
       });
-      return h + '</div><p class="note">' + tr('Pups earn xp from everything the family does while they are at home, and every {0} xp is a skill point, up to {1}. Spend them on the pup card. A grown pup gives +{2}% coins per point in the games of that skill when they visit, and each Care point makes happiness drop {3}% slower while you are away (visiting or not; only the best Care pup in the family counts).', S.T.pupXpStep, S.T.pupMaxPoints, S.T.pointBonus, S.T.carePoint) + '</p>'
+      return h + '</div><p class="note">' + (st.dev ? tr('Pups gain levels with family XP. Each level earns a skill point. At level 10, your pup stays until you wave goodbye.') + ' ' + tr('Each point a grown pup has gives +{0}% coins in the games of that skill while they visit, and each Care point makes happiness drop {1}% slower while you are away (visiting or not; only the best Care pup in the family counts).', S.T.pointBonus, S.T.carePoint) : tr('Pups earn xp from everything the family does while they are at home, and every {0} xp is a skill point, up to {1}. Spend them on the pup card. A grown pup gives +{2}% coins per point in the games of that skill when they visit, and each Care point makes happiness drop {3}% slower while you are away (visiting or not; only the best Care pup in the family counts).', S.T.pupXpStep, S.T.pupMaxPoints, S.T.pointBonus, S.T.carePoint)) + '</p>'
         + '<p class="note">' + tr('Pups feed from their mother whenever the mother\'s tummy is above a third. If the mother goes hungry for long, so do they.') + '</p>';
     },
     profile(st) {
@@ -547,7 +547,7 @@
         + (st.dev ? [
           ['new', 'New pup now', 'Welcome a pup straight away, with the naming. If {seal} is not grown yet, that happens first. Two pups is the most.', 'seal'],
           ['visit', 'Call a pup home now', 'Call the first grown-up pup back and skip the hour of waiting, to see the visit and the 100 coins. Dev mode also ignores the 12 hour wait between calls.', 'seal'],
-          ['ready', 'Pups are ready to leave', 'Skip the two days of growing. Tap a pup, then Wave goodbye, to see it go.', 'star'],
+          ['ready', 'Pups are ready to leave', 'Raise pups to level 10 so you can wave goodbye.', 'star'],
           ['bye', 'Say farewell now', 'Send the first pup off into the lake straight away, with the wave, the coins and the splash.', 'heart'],
           ['dress', 'New outfits for the pups', 'Give every pup new random things to wear, different from each other.', 'star'],
           ['sick', 'Make the pups poorly', 'The pups go hungry and fall poorly, to see how they look and how they get better.', 'drop'],

@@ -156,7 +156,8 @@
     if (obj && !hadProg) obj.pupProg = (!obj.pupSeq && !(obj.family && obj.family.length) && obj.pups && !obj.pups.length) ? obj.xp : 0;   // a seal that has never had a pup counts all her xp; otherwise the count starts afresh
     if (obj.pups && obj.pups.length) obj.pups.forEach((q) => { if (!q.wear) q.wear = pupLook(obj); });   // pups born before outfits get one now
     if (obj.family && obj.family.length) obj.family.forEach((q) => { if (!q.wear) q.wear = pupLook(obj); });   // and so do the ones who have already left
-    (obj.pups || []).forEach((q) => pupPointsMigrate(q, !hadFresh));
+    (obj.pups || []).forEach((q) => pupPointsMigrate(q, !hadFresh && !(obj.dev && q.pts)));
+    if (obj.dev) pupReadiness(obj);
     obj.pupsFresh = 1;
     (obj.family || []).forEach((f) => { if (f.fate === 'grown') grownPointsMigrate(obj, f); });
     // One time only: pups now come at level 10, so a grown seal who is already there and has never had a pup has met someone: she is told on this load
@@ -362,7 +363,7 @@
         p.sick = true; sum.pupSick.push(p.name);
         if (!away) emit('pupSick', { name: p.name });
       }
-      if (p.sick && p.starveMs > T.pupStarveToLost) {
+      if (p.sick && p.starveMs > T.pupStarveToLost && !(state.dev && p.ready)) {
         state.pups.splice(i, 1);
         state.family.push({ name: p.name, bornAt: p.bornAt, endAt: t + dt, fate: 'lost', birthAppearance: p.birthAppearance, appearance: p.appearance, wear: p.wear || null });
         state.counters.pupsLost++;
@@ -375,7 +376,7 @@
       }
       if (p.sick && p.food >= 50 && p.starveMs <= 0) { p.sick = false; sum.pupWell.push(p.name); }
       if (!p.sick && p.food > 30) p.grownMs += dt * (1 + 0.25 * p.joy / 100);
-      if (!p.ready && p.grownMs >= T.pupGrow) p.ready = true;
+      if (!state.dev && !p.ready && p.grownMs >= T.pupGrow) p.ready = true;
     }
   }
 
@@ -509,7 +510,7 @@
     if (want && want.pats < T.sulkPats) { want.pats++; pat = true; state.grudge = Math.max(0, state.grudge - 100 * T.sulkPatCut / T.sulkPats); sulkCheck(state); }
     if (state.petWin.n < 10) { state.petWin.n++; addXp(state, 1); }
     check(state);
-    return ok({ sulking, pat });
+    return ok({ sulking, pat, patsMet: !!(state.dev && want && !state.medLate && want.pats >= T.sulkPats) });
   }
 
   function tuck(state, now) {
@@ -1017,7 +1018,14 @@
      A pup at home earns xp from everything the family does (see addXp) and gets a skill point every T.pupXpStep xp, up to T.pupMaxPoints. The points are hers
      to spend on her card, Swimming, Sports, Brains or Care, and are locked once spent. Where they go is what she becomes. */
   const zeroPts = () => { const o = {}; PN.SKILL_ORDER.forEach((k) => { o[k] = 0; }); return o; };
-  const pupLevel = (p) => Math.min(T.pupMaxPoints, Math.floor(((p && p.xp) || 0) / T.pupXpStep));
+  // Save progress in the original units so switching modes keeps levels and spent points.
+  const pupCap = T.pupMaxPoints * T.pupXpStep;
+  const pupGoal = xpFor(9) - xpFor(1);
+  const pupXpLeft = p => Math.max(0, Math.ceil((1 - (p.xp || 0) / pupCap) * pupGoal - 1e-8));
+  function pupReadiness(state) {
+    for (const p of state.pups || []) p.ready = state.dev ? pupLevel(p) === T.pupMaxPoints : p.grownMs >= T.pupGrow;
+  }
+  const pupLevel = (p) => Math.min(T.pupMaxPoints, Math.floor((((p && p.xp) || 0) + 1e-9) / T.pupXpStep));
   const pupSpent = (p) => PN.SKILL_ORDER.reduce((a, k) => a + ((p && p.pts && p.pts[k]) || 0), 0);
   const pupFree = (p) => Math.max(0, pupLevel(p) - pupSpent(p));
   /* What a set of points makes: her one best skill, or 'all' when she has none or two of her skills tie for best. */
@@ -1038,7 +1046,13 @@
     (state.pups || []).forEach((p) => {
       if (p.sick) return;
       const was = pupLevel(p);
-      p.xp = Math.min(T.pupMaxPoints * T.pupXpStep, (p.xp || 0) + n);
+      const gain = state.dev ? n * T.xpRate * pupCap / pupGoal : n;
+      p.xp = Math.min(pupCap, (p.xp || 0) + gain);
+      if (state.dev) {
+        const whole = Math.round(p.xp);
+        if (Math.abs(p.xp - whole) < 1e-9) p.xp = whole;
+        p.ready = pupLevel(p) === T.pupMaxPoints;
+      }
       const now = pupLevel(p);
       if (now > was) emit('pupLevel', { name: p.name, level: now, free: pupFree(p) });
     });
@@ -1096,7 +1110,7 @@
   function addPup(state, now, name) {
     const p = { id: ++state.pupSeq, name, bornAt: now, food: 85, joy: 75, sick: false, starveMs: 0, grownMs: 0, ready: false, wear: pupLook(state) };
     p.xp = 0; p.pts = zeroPts();
-    PN.Appearance.born(p, (now + p.id * 7919) | 0, state.birthAppearance);
+    PN.Appearance.born(p, (now + p.id * 7919) | 0, state.birthAppearance, state.dev);
     state.pups.push(p);
     state.pupProg = 0; state.pupMet = 0; state.pupBirthAt = 0;
     state.nextPupAt = now + T.pupGap;
@@ -1118,7 +1132,7 @@
 
   function graduatePup(state, i, now) {
     const p = state.pups[i];
-    if (!p || !p.ready) return no('notyet');
+    if (!p || !p.ready || (state.dev && pupLevel(p) < T.pupMaxPoints)) return no('notyet');
     const spec = pupSpec(p);   // her best skill is what she becomes
     state.pups.splice(i, 1);
     state.family.push({ name: p.name, bornAt: p.bornAt, endAt: now, fate: 'grown', birthAppearance: p.birthAppearance, appearance: p.appearance, owned: p.owned || {}, wear: p.wear || pupLook(state),
@@ -1226,7 +1240,7 @@
   function devOn(state) {
     try { if (!localStorage.getItem(DEV_KEY)) localStorage.setItem(DEV_KEY, JSON.stringify(Object.assign({}, state, { dev: false }))); }
     catch (e) { return false; }
-    state.dev = true;
+    state.dev = true; pupReadiness(state);
     return true;
   }
   function devHasBackup() { try { return !!localStorage.getItem(DEV_KEY); } catch (e) { return false; } }
@@ -1241,13 +1255,13 @@
       return obj;
     } catch (e) { return null; }
   }
-  function devOff(state) { state.dev = false; try { localStorage.removeItem(DEV_KEY); } catch (e) { /* nothing to do */ } }
+  function devOff(state) { state.dev = false; pupReadiness(state); try { localStorage.removeItem(DEV_KEY); } catch (e) { /* nothing to do */ } }
   /* Developer mode turned off while playing Dave: the seal's own save is where developer mode lives, so it is switched off there (what it has now stays,
      the copy from before developer mode is let go, as devOff does). Dave's save is not touched. */
   function sealDevOff() {
     try {
       const raw = localStorage.getItem(SEAL_KEY);
-      if (raw) { const o = JSON.parse(raw); o.dev = false; localStorage.setItem(SEAL_KEY, JSON.stringify(o)); }
+      if (raw) { const o = JSON.parse(raw); o.dev = false; pupReadiness(o); localStorage.setItem(SEAL_KEY, JSON.stringify(o)); }
       localStorage.removeItem(SEAL_KEY + '.beforedev');
       return true;
     } catch (e) { return false; }
@@ -1271,7 +1285,7 @@
   PN.Sim = { T, H, DAY, care, growth, newState, migrate, advance, level, xpFor, mood, check, learn, addXp, drain, emit,
     feed, pet, tuck, wake, sleepLeft, energyCans, cleanPoop, playBall, canPlay, gameOwned, unlockGame, canDive, diveResult, gameReward, gamePay, gameMult, happyBonus, gameJoy, joyScale, gameMoods, setSkip, tasteSync,
     buy, wear, place, saunaNeed, canSauna, saunaDone, dailyGift, canEvolve, evolve, pupDue, pupNews, pupBirthDue, addPup, pupLook, visitStatus, callWait, callPup, visitTick, sendHome, presentsLeft, visiting, cuddlePup, graduatePup,
-    pupLevel, pupSpent, pupFree, spendPoint, specOf, pupSpec, topSkills, pupXp, familyBonus, helpers, diveHelp, muckCost, careSlow,
+    pupXpLeft, pupReadiness, pupLevel, pupSpent, pupFree, spendPoint, specOf, pupSpec, topSkills, pupXp, familyBonus, helpers, diveHelp, muckCost, careSlow,
     sulkNeeds, medInfo, medSync, setMedicine, takeMed, price, devOn, devOff, sealDevOff, devRestore, devHasBackup, giveFish, canBorrow, spare, borrow, save, load, wipe, exportCode, importCode, isNight, isBedtime, syncSleep, tryBuy, canRelock, relockGame, dayKey, localHour };
 })(window.PN = window.PN || {});
 

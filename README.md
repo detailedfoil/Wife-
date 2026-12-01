@@ -13,6 +13,10 @@ On a phone, open the link and tap **Add to Home Screen** on the first screen to 
 - **Minigame preview clips.** The purchase previews and the **Game preview videos** list in Developer Mode show successful play. The recorder checks for a score or other progress before saving each clip.
 - **Easy Mode and leaderboards.** Settings explains that Easy Mode scores do not qualify for leaderboards. Players can still view both boards. Choose **Opt out of leaderboards** on a board to stop recording scores and hide earlier entries from everyone and friends. Choose **Opt back in to leaderboards** in Settings to restore them. Offline changes wait for a connection. This device preference also applies when leaving Developer Mode. Play stats and save progress have their own settings and storage.
 - **Server setup for testing or release.** Apply `leaderboard/setup.sql` to the target Supabase database before testing participation there. Localhost uses a simulated board.
+- **Pups and goodbyes.** A healthy newborn earns its ten skill points over 836 family XP, the same as taking the main seal from level 1 to level 9. The welcome earns the first 20 XP. The family card shows how much XP is left. Existing pups keep their level and spent points. A level-10 pup stays home until you choose **Wave goodbye**.
+- **Angy head pats.** The twentieth head pat gives hearts, and further pats give hearts while the seal waits for the rest of her requests.
+- **Sleeping on the shore.** A sleeping seal lowers her head onto the snow, including when she wears a scarf.
+- **Seal markings.** The creator offers cheek freckles under **Markings**, and Plastic Sturgeon offers them under **Face**. Both hide the cosmetic ring choice. A seal wearing those rings keeps them through other edits. Once you choose another pattern and confirm it, the cosmetic rings cannot be selected again in Developer Mode. The natural adult coat still grows its rings.
 
 ## What is in it
 

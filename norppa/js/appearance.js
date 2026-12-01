@@ -90,17 +90,18 @@
   A.equal = (a, b) => Object.keys(A.defaults).every((k) => a[k] === b[k]);
 
   /* Force a look back inside what a natural seal can be: natural colours, gentle proportions, no clinic extras. */
-  A.naturalOnly = function (input) {
+  A.naturalOnly = function (input, cheekFreckles = false) {
     const src = A.normalize(input), a = copy(A.defaults);
     a.seed = src.seed;
     ['coat', 'belly', 'marking', 'eye', 'nose'].forEach((k) => { if (!A.dream(src[k])) a[k] = src[k]; });
     a.pattern = src.pattern;
+    if (cheekFreckles) a.freckles = src.freckles;
     Object.keys(A.naturalRanges).forEach((k) => { const [lo, hi] = A.naturalRanges[k]; a[k] = round2(clamp(src[k], lo, hi)); });
     return a;
   };
 
   /* A natural seal: random, or taking after a parent (her natural traits only, never her makeovers). */
-  A.natural = function (seed, parent) {
+  A.natural = function (seed, parent, dev = false) {
     const r = rng(seed), a = copy(A.defaults), p = parent ? A.normalize(parent) : null;
     const choose = (k, values, fallback) => {
       if (p && r() < 0.65) return values.includes(p[k]) ? p[k] : fallback;
@@ -111,6 +112,10 @@
     a.belly = choose('belly', ['ivory', 'pearl', 'cream', 'original'], 'ivory');
     a.marking = choose('marking', ['pearl', 'ivory', 'grey', 'charcoal', 'brown', 'original'], 'pearl');
     a.pattern = choose('pattern', ['ring', 'ring', 'spots', 'freckles', 'mottled', 'plain', 'original'], 'ring');
+    if (dev) {
+      if (a.pattern === 'ring') { a.pattern = 'original'; a.freckles = 'cheeks'; }
+      else if (p?.freckles === 'cheeks' && r() < 0.65) a.freckles = 'cheeks';
+    }
     a.eye = choose('eye', ['dark', 'dark', 'brown', 'hazel'], 'dark');
     a.nose = choose('nose', ['dark', 'dark', 'brown', 'charcoal'], 'dark');
     Object.keys(A.naturalRanges).forEach((k) => {
@@ -121,22 +126,23 @@
     });
     return a;
   };
-  A.surprise = (seed) => A.natural(seed == null ? (Math.random() * 2147483647) | 0 : seed);
+  A.surprise = (seed, dev) => A.natural(seed == null ? (Math.random() * 2147483647) | 0 : seed, null, dev);
 
   /* Saves from before appearances keep their familiar age-based look. */
   A.ensure = function (seal) {
     if (!seal) return;
-    seal.birthAppearance = A.naturalOnly(seal.birthAppearance);
+    seal.birthAppearance = A.naturalOnly(seal.birthAppearance, true);
     seal.appearance = A.normalize(seal.appearance || seal.birthAppearance);
     seal.appearance.seed = seal.birthAppearance.seed;
   };
-  A.born = function (seal, seed, parent) {
-    seal.birthAppearance = A.natural(seed, parent);
+  A.born = function (seal, seed, parent, dev) {
+    seal.birthAppearance = A.natural(seed, parent, dev);
     seal.appearance = copy(seal.birthAppearance);
   };
   /* The creator at the start: free, natural traits only. Sets both layers. */
   A.create = function (seal, input) {
-    const a = A.naturalOnly(input);
+    const a = A.naturalOnly(input, seal.dev);
+    if (seal.dev && a.pattern === 'ring' && seal.appearance?.pattern !== 'ring') { a.pattern = 'original'; a.freckles = 'cheeks'; }
     a.seed = A.normalize(seal.birthAppearance).seed;
     seal.birthAppearance = a; seal.appearance = copy(a);
     seal.lookChosen = true;
@@ -193,8 +199,9 @@
   ];
   A.PROCEDURES = PROCEDURES;
 
-  A.quote = function (seal, input) {
+  A.quote = function (seal, input, dev) {
     const before = A.normalize(seal.appearance), birth = A.normalize(seal.birthAppearance), next = A.normalize(input);
+    if (dev && next.pattern === 'ring' && before.pattern !== 'ring') next.pattern = 'original';
     next.seed = birth.seed;
     const changed = (...keys) => keys.some((k) => before[k] !== next[k]);
     const lines = PROCEDURES.filter((p) => changed(...p.keys)).map((p) => ({ label: p.label, cost: p.cost(next, before, birth, changed) }));
@@ -205,7 +212,7 @@
     if (!A.unlocked(state)) return { ok: false, why: 'locked' };
     const target = A.target(state, id, now);
     if (!target) return { ok: false, why: 'away' };
-    const q = A.quote(target, input);
+    const q = A.quote(target, input, state.dev);
     if (!q.changed) return { ok: false, why: 'unchanged' };
     if (!state.dev && (!Number.isFinite(state.coins) || state.coins < q.total)) return { ok: false, why: 'coins' };
     const cost = state.dev ? 0 : q.total;

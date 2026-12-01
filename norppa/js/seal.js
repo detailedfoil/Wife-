@@ -722,8 +722,19 @@
       }
 
       // how it feels
+      const restOnSnow = asleep && PN.isDev?.() && !this.move;
       if (asleep) {
         eye = 0; eyeMode = 2; sq -= 0.08; pitch -= 0.3; drop = 0.12; roll = 0.16; fl = -0.3; fr = -0.3; blush = 0.3;
+        if (restOnSnow) {
+          // The head is an ellipsoid. Its lower edge rests at the local snow height.
+          let surface = 0;
+          if (groundY && !this.freeY) {
+            const reach = this.headP.position.z * this.size;
+            surface = (groundY(this.g.position.x + Math.sin(this.g.rotation.y) * reach,
+              this.g.position.z + Math.cos(this.g.rotation.y) * reach) - this.g.position.y) / this.size;
+          }
+          drop = this.headHeight - HR[1] * this.headP.scale.y - surface / sq;
+        }
       } else if (this.scared) {
         // anxious: wide eyes, hunched small, trembling, glancing about
         eye = 1; wide = 1.22; frown = 0.7; mouth = 0.12 + 0.06 * Math.sin(t * 17); sq -= 0.05; pitch -= 0.16; drop = 0.05; blush = 0.15;
@@ -791,6 +802,7 @@
       // ease everything toward its target
       const e = (key, target, rate) => { p[key] = U.damp(p[key], target, rate, dt); };
       e('yaw', yaw, 7); e('pitch', pitch, 7); e('roll', roll, 6); e('bPitch', bPitch, 14); e('bRoll', bRoll, 14); e('lift', lift, 22);
+      if (this.worn.neck && !restOnSnow) drop *= 0.1;
       e('eye', eye, 26); e('mouth', mouth, 20); e('frown', frown, 6); e('fl', fl, 14); e('fr', fr, 14); e('tail', tail, 14); e('drop', drop, 4); e('blush', blush, 4);
       // squash has a little bounce of its own
       this.sqVel += (sq - this.sqv) * 180 * dt; this.sqVel *= Math.exp(-13 * dt); this.sqv += this.sqVel * dt;
@@ -800,8 +812,7 @@
       this.sq.position.y = p.lift;
       this.sq.rotation.set(-p.bPitch, 0, p.bRoll);
       this.headP.rotation.set(-p.pitch, p.yaw, p.roll);
-      // A collar supports the chin: do not sink the sleeping head through it.
-      this.headP.position.y = this.headHeight - (this.worn.neck ? p.drop * 0.1 : p.drop);
+      this.headP.position.y = this.headHeight - p.drop;
       this.shadow.material.opacity = 0.55 * U.clamp(1 - p.lift * 1.6, 0.25, 1);
 
       this.eyes.forEach((E) => {

@@ -141,6 +141,49 @@ console.log('PASS: atomic purchases, level/coin gates, monotonic prices, paid re
  // A brand new seal's first pup is never reset by a reload.
  const fresh=S.newState(now); fresh.stage=2; const f1=S.addPup(fresh,now,'Uusi'); f1.xp=T.pupXpStep*2; assert.equal(S.pupLevel(S.migrate(clone(fresh)).pups[0]),2);
 }
+// Developer playtest uses family XP for the goodbye and preserves existing pups' investments.
+{
+ const family = S.newState(now);
+ family.stage = 2;
+ S.devOn(family);
+ const pup = S.addPup(family, now, 'Helmi');
+ const goal = S.xpFor(9) - S.xpFor(1);
+ assert.equal(S.pupXpLeft(pup), goal - 20, 'the birth already earns 20 family XP');
+ pup.grownMs = S.T.pupGrow;
+ S.advance(family, now + 60000);
+ assert.equal(pup.ready, false, 'the former timer cannot unlock goodbye');
+ for (let i = 20; i < goal - 1; i++) S.addXp(family, 1);
+ assert.equal(S.pupXpLeft(pup), 1); assert.equal(S.pupLevel(pup), 9);
+ assert.equal(S.graduatePup(family, 0, now).ok, false);
+ assert.ok(S.spendPoint(family, 0, 'care').ok);
+ const saved = clone(family); delete saved.pupsFresh;
+ const restored = S.migrate(saved), current = restored.pups[0];
+ assert.equal(S.pupLevel(current), 9); assert.equal(current.pts.care, 1);
+ S.addXp(restored, 1);
+ assert.equal(S.pupXpLeft(current), 0); assert.equal(S.pupLevel(current), 10); assert.ok(current.ready);
+ S.advance(restored, now + 12 * S.DAY, {away:true});
+ assert.equal(restored.pups[0], current, 'a grown pup stays until waved off');
+ assert.ok(S.graduatePup(restored, 0, now + 12 * S.DAY).ok);
+ S.devOff(family);
+ assert.ok(pup.ready, 'normal play again observes its care timer'); assert.equal(S.pupLevel(pup), 9);
+}
+{
+ const seal = S.newState(now); seal.dev = true; seal.grudge = 100;
+ for (let i = 1; i < S.T.sulkPats; i++) assert.equal(S.pet(seal, now).patsMet, false);
+ assert.ok(S.pet(seal, now).patsMet); assert.ok(seal.grudge > 0); assert.ok(S.pet(seal, now).patsMet);
+ seal.dev = false; assert.equal(S.pet(seal, now).patsMet, false);
+ seal.dev = true; seal.medLate = true; assert.equal(S.pet(seal, now).patsMet, false);
+ const inherited = {...A.defaults, pattern:'ring'};
+ for (let seed = 0; seed < 100; seed++) assert.notEqual(A.natural(seed, inherited, true).pattern, 'ring');
+ seal.appearance = {...inherited};
+ assert.ok(A.purchase(seal, 'main', {...inherited, freckles:'cheeks'}, now).ok);
+ assert.equal(seal.appearance.pattern, 'ring');
+ assert.ok(A.purchase(seal, 'main', {...seal.appearance, pattern:'spots'}, now).ok);
+ assert.notEqual(A.quote(seal, inherited, true).next.pattern, 'ring');
+ A.create(seal, {...A.defaults, freckles:'cheeks'});
+ assert.equal(S.migrate(clone(seal)).birthAppearance.freckles, 'cheeks');
+}
+console.log('PASS: Dev Mode pup XP, goodbye and saves, twentieth pat, freckles and grandfathered rings.');
 console.log('PASS: pup xp and levels, skill points up to 10, locked once spent, grow-up skill, capped family bonus, visiting perks scaled by points and old saves.');
 // Energy drinks at zero energy: a can wakes a napping seal once it leaves her a quarter full, a night's sleep holds, and the timer is honest.
 {
@@ -191,6 +234,23 @@ try{
    one.g.updateMatrixWorld(true);
    one.g.traverse(m=>{if(m.geometry){const p=m.geometry.attributes.position;for(let i=0;i<p.count;i++)assert.ok(Number.isFinite(p.getX(i))&&Number.isFinite(p.getY(i))&&Number.isFinite(p.getZ(i)));}});
  }
+ // Measure the actual lowest point of the sleeping head relative to the snow.
+ ctx.PN.isDev = () => true;
+ for (const stage of [0,1,2]) for (const collar of [null,'scarf_blue']) {
+   one.setStage(stage); one.setWear('neck',collar); one.asleep = true;
+   one.setAppearance({...pink, headSize:stage === 0 ? 1.2 : 0.85});
+   const snow = (x,z) => 0.15 + z * 0.05;
+   for (let frame = 0; frame < 180; frame++) one.update(1/60, frame/60, snow);
+   one.g.updateMatrixWorld(true);
+   const vertices = one.head.geometry.attributes.position, point = new ctx.THREE.Vector3();
+   let clearance = Infinity;
+   for (let i = 0; i < vertices.count; i++) {
+     point.fromBufferAttribute(vertices,i).applyMatrix4(one.head.matrixWorld);
+     clearance = Math.min(clearance, point.y - snow(point.x,point.z));
+   }
+   assert.ok(Math.abs(clearance) < 0.015, 'sleeping head on snow at stage ' + stage + ': ' + clearance);
+ }
+ delete ctx.PN.isDev;
  // Repainting after backgrounding must not randomise a seal's markings.
  const bytes=one.body.material.map.image.toBuffer('image/png');
  ctx.PN.U.repaint();assert.deepEqual(one.body.material.map.image.toBuffer('image/png'),bytes);

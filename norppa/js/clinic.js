@@ -96,7 +96,10 @@
       state.family.flatMap((seal, i) => PN.Sim.visitStatus(seal, Date.now()) === 'here' ? [{ id: 'family:' + i, seal }] : []));
     if (select) select.innerHTML = targets.map((p) => '<option value="' + p.id + '">' + esc(p.seal.name || 'Norppa') + '</option>').join('');
     let id = 'main', target = state, current = A.normalize(target.appearance), birth = A.normalize(target.birthAppearance);
-    let draft = opts.mock ? A.surprise() : creating ? A.naturalOnly(birth) : A.normalize(current);
+    let draft = opts.mock ? A.surprise(null, state.dev) : creating ? A.naturalOnly(birth, state.dev) : A.normalize(current);
+    if (state.dev && creating && draft.pattern === 'ring' && (!opts.legacy || current.pattern !== 'ring')) {
+      draft.pattern = 'original'; draft.freckles = 'cheeks';
+    }
     let tab = tabs[0][0], view = views[0][0], preview, renderer, scene, camera, raf, ro, yaw = 0, zoom = 1, alive = true, last = 0, ready = false;
     const drafts = {}, ranges = creating ? A.naturalRanges : A.ranges;
     const setZoom = (z) => { zoom = Math.min(2.8, Math.max(0.8, z)); };
@@ -128,7 +131,7 @@
     /* ---------- the bill (clinic only) ---------- */
     function bill() {
       if (creating) return;
-      const q = A.quote(target, draft), available = !!A.target(state, id, Date.now()), short = !state.dev && q.total > state.coins;
+      const q = A.quote(target, draft, state.dev), available = !!A.target(state, id, Date.now()), short = !state.dev && q.total > state.coins;
       $('.clinic-bill').innerHTML = '<details><summary><span>' + tr('Your makeover') + ' <b>' + num(q.total) + ' ' + tr('coins') + '</b></span><span>' + tr('You have {0} coins', num(Math.floor(state.coins))) + '</span></summary><div class="clinic-receipt">'
         + (q.lines.length ? q.lines.map((l) => '<div><span>' + tr(l.label) + '</span><b>' + num(l.cost) + '</b></div>').join('') : tr('No changes yet')) + '</div></details>';
       const buy = $('[data-c="buy"]');
@@ -147,7 +150,7 @@
     }
     function choices(c) {
       const opts = A.choices[c.key], art = c.key === 'pattern' || c.key === 'decal' || c.key === 'finish';
-      return '<fieldset><legend>' + tr(c.title) + '</legend><div class="' + (art ? 'clinic-patterns' : 'clinic-chips') + '">' + Object.keys(opts).map((v) =>
+      return '<fieldset><legend>' + tr(c.title) + '</legend><div class="' + (art ? 'clinic-patterns' : 'clinic-chips') + '">' + Object.keys(opts).filter(v => !(state.dev && c.key === 'pattern' && v === 'ring')).map((v) =>
         '<button data-field="' + c.key + '" data-value="' + v + '" aria-pressed="' + (draft[c.key] === v) + '">' + choiceArt(c.key, v) + esc(label(opts[v])) + '</button>').join('') + '</div>' + (c.note ? '<p class="clinic-hint">' + tr(c.note) + '</p>' : '') + '</fieldset>';
     }
     const pct = (key) => Math.round(draft[key] * 100) + '%';
@@ -162,6 +165,7 @@
       const keep = controls.scrollTop, list = tabs.find(([t]) => t === tab)[1];
       let html = list.filter((c) => !c.when || c.when(draft)).map((c) => c.type === 'swatch' ? swatches(c) : c.type === 'choice' ? choices(c) : c.type === 'slider' ? slider(c) : '<p class="clinic-hint">' + tr(c.text) + '</p>').join('');
       if (!creating) html += '<div class="clinic-natural"><button class="btn ghost small" data-c="natural">' + tr('Preview natural look') + '</button><p>' + tr('Returning to your natural look is a paid makeover too.') + '</p><p>' + tr('Pups inherit your natural traits, never your makeovers.') + '</p></div>';
+      if (state.dev && creating && tab === 'Markings') html += choices(ch('freckles', 'Cheek freckles'));
       controls.innerHTML = html; controls.scrollTop = keep;
     }
     function changed() {
@@ -212,14 +216,16 @@
       if (action === 'turn') yaw += Math.PI / 2;
       if (action === 'zoomin') setZoom(zoom * 1.35);
       if (action === 'zoomout') setZoom(zoom / 1.35);
-      if (action === 'surprise') { draft = A.surprise(); draft.seed = birth.seed; renderControls(); changed(); PN.Audio.play('sparkle'); }
+      if (action === 'surprise') { draft = A.surprise(null, state.dev); draft.seed = birth.seed; renderControls(); changed(); PN.Audio.play('sparkle'); }
       if (action === 'done') {
         if (opts.mock) { close(false); UI.toast(tr('Test only: nothing was saved.'), 'check'); return; }
         A.create(state, draft); game.refreshAppearance(); PN.Audio.play('chirp'); close(true);
       }
-      if (action === 'reset' || action === 'natural') { draft = A.normalize(action === 'natural' ? birth : current); renderControls(); changed(); }
+      if (action === 'reset' || action === 'natural') { draft = A.normalize(action === 'natural' ? birth : current);
+        if (state.dev && draft.pattern === 'ring' && current.pattern !== 'ring') draft.pattern = 'original';
+        renderControls(); changed(); }
       if (action === 'buy') {
-        const q = A.quote(target, draft), result = A.purchase(state, id, draft, Date.now());
+        const q = A.quote(target, draft, state.dev), result = A.purchase(state, id, draft, Date.now());
         if (!result.ok) { bill(); message(tr(result.why === 'away' ? 'This seal has gone home. Choose another seal.' : 'Nothing is spent until you confirm.')); return; }
         current = A.normalize(target.appearance); draft = A.normalize(current); delete drafts[id];
         game.refreshAppearance(); changed(); PN.Audio.play('buy');

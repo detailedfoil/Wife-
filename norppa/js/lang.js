@@ -628,6 +628,9 @@
     'paused while poorly': 'tauolla sairauden ajan',
     'Change name': 'Vaihda nimi',
 
+    '{0} more family XP until this pup is ready to leave.': 'Vielä {0} kokemuspistettä, niin kuutti on valmis lähtemään omille teilleen.',
+    'Pups gain levels with family XP. Each level earns a skill point. At level 10, your pup stays until you wave goodbye.': 'Kuutit kehittyvät perheen keräämillä kokemuspisteillä. Jokaisesta tasosta saa taitopisteen. Tasolla 10 kuutti jää luoksesi, kunnes vilkutat sille hyvästiksi.',
+    'Raise pups to level 10 so you can wave goodbye.': 'Nosta kuutit tasolle 10, jotta voit vilkuttaa niille hyvästiksi.',
     'Easy Mode': 'Helppo tila',
     'Slower minigames and fewer obstacles. You can view leaderboards, but Easy Mode scores do not count.': 'Pelit ovat hitaampia ja esteitä on vähemmän. Voit katsella tulostauluja, mutta helpon tilan tuloksia ei kirjata niihin.',
     'Opting out hides your previous scores. You can join again in Settings.': 'Jos jättäydyt pois, aiemmat tuloksesi piilotetaan. Voit liittyä takaisin asetuksista.',
