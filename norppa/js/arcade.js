@@ -2846,11 +2846,47 @@
       const o = ray.ray.origin, d = ray.ray.direction, t = (plane - o.z) / d.z;
       return { x: o.x + d.x * t, y: o.y + d.y * t };
     }
+    // Frame the cabin, its door and the ice hole together in the space beside the gauge.
+    // Use a camera offset, not a canvas transform, so projection and pointer raycasts agree.
+    const framePoints = [
+      [-1.55, CH + .24, .25], [1.50, CH + .24, .25], [.96, CH + .79, -.8],
+      [-1.42, 0, .12], [1.30, 0, .12], [1.91, .32, -.20],
+      [TUB.x - 1.31, .05, TUB.z], [TUB.x + 1.31, .05, TUB.z],
+      [TUB.x, -.10, TUB.z + 1.31],
+    ];
+    let fitW = 0, fitH = 0, fitFov = 0, fitGaugeRight = 0;
+    const frameV = new T.Vector3();
+    function sceneBounds(c, w, h) {
+      const xs = [], ys = [];
+      for (const [x, y, z] of framePoints) {
+        frameV.set(x, y, z).project(c);
+        xs.push((frameV.x * .5 + .5) * w);
+        ys.push((.5 - frameV.y * .5) * h);
+      }
+      return { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) };
+    }
     function fit() {
-      // framed like the sketch: the cabin fills most of the width, the heat bar sits to its right and the ice hole lies in front, low on the screen
-      const c = view.camera; c.aspect = W.aspect; c.fov = W.camera.fov; c.updateProjectionMatrix();
-      const tv = Math.tan(c.fov * PI / 360), k = Math.max(8.0 * 0.534 * 0.462 / (tv * c.aspect), 4.1 / tv) / 8.0;
-      c.position.set(0.27, 0.57 + 3.4 * k, 0.8 + 7.2 * k); c.lookAt(0.27, 0.57, 0.8); c.updateMatrixWorld(true);
+      const c = view.camera, w = window.innerWidth, h = window.innerHeight, fov = W.camera.fov;
+      if (w === fitW && h === fitH && fov === fitFov) return;
+      const gauge = layer.querySelector('.sx-bar').getBoundingClientRect();
+      const left = (gauge.width ? gauge.right : fitGaugeRight || 58) + 12;
+      if (gauge.width) {
+        fitW = w; fitH = h; fitFov = fov; fitGaugeRight = gauge.right;
+      }
+      const right = w - 14, tv = Math.tan(fov * PI / 360);
+      let k = Math.max(8.0 * 0.534 * 0.462 / (tv * (w / h)), 4.1 / tv) / 8.0;
+      c.clearViewOffset(); c.aspect = w / h; c.fov = fov; c.updateProjectionMatrix();
+      let bounds;
+      for (let i = 0; i < 9; i++) {
+        c.position.set(0, .57 + 3.4 * k, .8 + 7.2 * k);
+        c.lookAt(0, .57, .8); c.updateMatrixWorld(true);
+        bounds = sceneBounds(c, w, h);
+        const ratio = (bounds.right - bounds.left) / Math.max(1, right - left);
+        if (ratio <= 1) break;
+        k *= Math.max(1.03, ratio);
+      }
+      const shift = Math.round((left + right - bounds.left - bounds.right) * .5);
+      c.setViewOffset(w, h, -shift, 0, w, h);
     }
     function build() {
       view = stage('#1c2a4a', '#4a3a58', { ground: 0xdfe9f2, hemi: 1.15, key: 0.9 });
@@ -3036,7 +3072,8 @@
       if (!tutRound) round++;
       if (round >= need) { held = false; live = false; mode = 'done'; K.over(tr(score >= need ? 'Squeaky clean!' : 'All done!')); return; }
       // she stays in the water, cooled off: pull her out again and put her back in the sauna when you like
-      mode = 'dunked'; draining = true; newTarget(); heat();   // the bar runs down on its own, not all at once K.hint(tr('Cooled! Drag {seal} back up into the sauna.'));
+      mode = 'dunked'; draining = true; newTarget(); heat();   // the bar runs down on its own
+      K.hint(tr('Cooled! Drag {seal} back up into the sauna.'));
       if (tutRound) K.beat('cool');
     }
     /* the screen is split in two: above this line (the foot of the cabin) she is inside the sauna, below it she is outside. Crossing it takes her through the door by itself. */
@@ -3119,15 +3156,15 @@
       dbg() {
         const at = (x, y, zz) => { v3.set(x, y, zz).project(view.camera); return { x: (v3.x * 0.5 + 0.5) * window.innerWidth, y: (-v3.y * 0.5 + 0.5) * window.innerHeight }; };
         actor.headP.getWorldPosition(v3); v3.project(view.camera);
-        return { head: { x: (v3.x * 0.5 + 0.5) * window.innerWidth, y: (-v3.y * 0.5 + 0.5) * window.innerHeight }, door: at(0.7, 1.2, 0), out: at(1.0, 1.2, ZOUT), tub: at(TUB.x, 0.2, ZOUT), cabin: at(-0.4, 1.8, 0), bench: at(-0.45, 1.3, ZIN), hx: head.x, com: { x: com.x, y: com.y }, zone, mode, bar, target, tol, th, round, score };
+        return { head: { x: (v3.x * 0.5 + 0.5) * window.innerWidth, y: (-v3.y * 0.5 + 0.5) * window.innerHeight }, door: at(0.7, 1.2, 0), out: at(1.0, 1.2, ZOUT), tub: at(TUB.x, 0.2, ZOUT), cabin: at(-0.4, 1.8, 0), bench: at(-0.45, 1.3, ZIN), scene: sceneBounds(view.camera, window.innerWidth, window.innerHeight), hx: head.x, com: { x: com.x, y: com.y }, zone, mode, bar, target, tol, th, round, score };
       },
       start() {
         if (!view) build();
-        dress(); fit();
+        dress();
         need = (PN.Games.opts && PN.Games.opts.need) || 5;
         live = false; round = 0; score = 0; rippleT = 0; ptr = null; steam.clear(); splash.clear(); sparks.clear();
         tutRound = K.tutoring(); tutHold = false;   // the first time, round one is a guided practice that does not count
-        layer.hidden = false; toRest();
+        layer.hidden = false; fitW = 0; fit(); toRest();
         document.getElementById('gScore').textContent = '0/' + need;
       },
       stop() { live = false; held = false; if (layer) layer.hidden = true; untint(); if (actor && !actor.shadow.parent) actor.g.add(actor.shadow); },
