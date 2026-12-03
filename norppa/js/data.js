@@ -2,7 +2,7 @@
    Fish, food, things to wear, things for the shore, finds, Finnish words, awards. */
 (function (PN) {
   /* When the game was last changed. Stamped by hand each time the game is updated. */
-  PN.UPDATED = '29 Nov 2026, 22:50';
+  PN.UPDATED = '30 Nov 2026, 20:31';
   /* An update stamp as a number that sorts by time. Compared as text, "10 Dec" would come before "18 Nov". */
   PN.stampKey = function (s) {
     const m = /^\s*(\d{1,2}) ([A-Za-z]{3}) (\d{4}),? (\d{1,2}):(\d{2})\s*$/.exec(String(s || ''));
@@ -344,13 +344,13 @@
   /* Mini-games and what they cost to unlock. Nose Ball, Seal Seat Shuffle and Fish Rain are free from the start (with the dive, that is four things to do straight away); the rest are bought with coins. */
   const GAMES = {
     // len: about how many seconds a usual play lasts, so the Play menu can show what a game does to her happiness for a whole play
-    shuffle: { len: 55, price: 0, muck: 3, title: 'Seal Seat Shuffle', icon: 'seal', tint: 'sky', text: 'Choose an empty seat as far away from others as possible, be quick.', best: 'best_shuffle', pay: [0.181, 0.7], unit: 'points out of 2,000' },
-    ball: { len: 25, joyMul: 1.05, price: 0, muck: 7, title: 'Nose Ball', icon: 'up', tint: 'warm', text: 'Keep the ball in the air for as long as you can.', best: 'bestBall', pay: [0.588, 1.1] },
-    catch: { len: 45, joyMul: 1.05, price: 0, muck: 6, title: 'Fish Rain', icon: 'fish', tint: 'sea', text: 'Slide left and right to catch the fish.', best: 'bestCatch', pay: [0.779, 1] },
-    swim: { len: 55, price: 450, muck: 3, title: 'Swimmy Seal', icon: 'drop', tint: 'sea', text: 'Tap to swim. You get 3 goes, and the average of them determines your score.', best: 'best_swim', pay: [1.3, 1.03], unit: 'gaps swum on average', mumUnit: 'gaps swum' },
-    stack: { len: 60, price: 575, muck: 6, title: 'Ice Cream Stack', icon: 'stack', tint: 'sea', text: 'Tap to stack each scoop neatly. Overhanging bits tumble off.', best: 'best_stack', pay: [0.78, 0.96], unit: 'scoops stacked' },
-    puff: { len: 45, price: 650, muck: 5, title: 'Puffer Sweeper', icon: 'flag', tint: 'warm', text: 'Minesweeper-style game. Find and flag the pufferfish.', best: 'best_puff', pay: [60.5, -0.3], low: true, quick: 10, unit: 'to clear the ice' },
-    piano: { len: 75, price: 775, muck: 3, title: 'Kantele Tiles', icon: 'piano', tint: 'sky', text: 'Tap the musical tiles as they slide down the screen.', best: 'best_piano', pay: [0.2, 1], unit: 'tiles played' },
+    shuffle: { len: 55, price: 0, muck: 3, title: 'Seal Seat Shuffle', icon: 'seal', tint: 'sky', text: 'Choose an empty seat as far away from others as possible, be quick.', best: 'best_shuffle', pay: [0.172, 0.7], unit: 'points out of 2,000' },
+    ball: { len: 25, joyMul: 1.1, price: 0, muck: 7, title: 'Nose Ball', icon: 'up', tint: 'warm', text: 'Keep the ball in the air for as long as you can.', best: 'bestBall', pay: [0.617, 1.1] },
+    catch: { len: 45, joyMul: 1.1, price: 0, muck: 6, title: 'Fish Rain', icon: 'fish', tint: 'sea', text: 'Slide left and right to catch the fish.', best: 'bestCatch', pay: [0.74, 1] },
+    swim: { len: 45, price: 450, muck: 3, title: 'Swimmy Seal', icon: 'drop', tint: 'sea', text: 'Tap to swim. You get 3 goes, and the average of them determines your score.', best: 'best_swim', pay: [1.37, 1.03], unit: 'gaps swum on average', mumUnit: 'gaps swum' },
+    stack: { len: 40, joyMul: 1.05, price: 575, muck: 6, title: 'Ice Cream Stack', icon: 'stack', tint: 'sea', text: 'Tap to stack each scoop neatly. Overhanging bits tumble off.', best: 'best_stack', pay: [0.741, 0.96], unit: 'scoops stacked' },
+    puff: { len: 60, joyMul: 1.05, price: 650, muck: 5, title: 'Puffer Sweeper', icon: 'flag', tint: 'warm', text: 'Minesweeper-style game. Find and flag the pufferfish.', best: 'best_puff', pay: [63.5, -0.3], low: true, quick: 10, unit: 'to clear the ice' },
+    piano: { len: 35, joyMul: 1.05, price: 775, muck: 3, title: 'Kantele Tiles', icon: 'piano', tint: 'sky', text: 'Tap the musical tiles as they slide down the screen.', best: 'best_piano', pay: [0.19, 1], unit: 'tiles played' },
     toss: { len: 60, price: 700, muck: 10, title: 'Snowball Toss', icon: 'ball', tint: 'rose', text: 'Flick the snowball into the bucket, look out for the wind!', best: 'best_toss', pay: [3.2, 1], unit: 'baskets' },
     sauna: { price: 0, muck: 0, title: 'Sauna', icon: 'steam', tint: 'warm', text: 'Pull {0} out of the sauna when the heat is just right.', unit: 'rounds' },   // not a game to play for coins: it is how she gets clean (see Sim.saunaDone), so it is not in GAME_ORDER
     loyly: { price: 0, muck: 0, title: 'Löyly', icon: 'steam', tint: 'warm', text: 'Hold to throw water on the stones. Keep the heat just right.', unit: 'rounds' },   // the first sauna game, back as a choice on the Sauna button (developer mode, 29 Nov); like the sauna it is how she gets clean, not in GAME_ORDER
