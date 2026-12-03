@@ -27,7 +27,7 @@
      Seal Seat Shuffle has its own two-bus tutorial in arcade.js. */
   const TUTORIALS = {
     ball: {
-      start: { do: 'swipe', demo: 'swipe', at: 'top', lines: ['Slide your finger left or right to move the seal.', 'Get under the ball and keep it bouncing on {seal}\'s nose!'] },
+      start: { do: 'swipe', demo: 'swipe', at: 'top', lines: [PN.Theme?.geezer ? 'Slide your finger left or right to move the seal.' : 'Slide left or right, or use the arrow keys or A/D.', 'Get under the ball and keep it bouncing on {seal}\'s nose!'] },
       bounce: { at: 'top', lines: ["Nice bounce! That's a point.", 'Hit it off-centre to send it sideways. It falls faster the longer you go.'] },
     },
     catch: {
@@ -36,9 +36,9 @@
       snowball: { do: 'swipe', demo: 'swipe', at: 'top', lines: ['Snowball coming! Slide out of the way.', 'A hit knocks off a point and stuns you for a second.'] },
     },
     swim: {
-      start: { do: 'tap', demo: 'tap', at: 'bottom', lines: ['Tap to swim up. Stop tapping and you sink.', 'Slip through the gaps between the ice and the kelp.'] },
+      start: { do: 'tap', demo: 'tap', at: 'bottom', lines: [PN.Theme?.geezer ? 'Tap to swim up. Stop tapping and you sink.' : 'Tap or press Space to swim up. You sink between strokes.', 'Slip through the gaps between the ice and the kelp.'] },
       fish: { at: 'bottom', lines: ['Yum! A fish in a gap is a bonus point.'] },
-      again: { do: 'tap', demo: 'tap', at: 'bottom', lines: ['Bonk! You get three goes, and the average counts.', 'Tap to start your next go.'] },
+      again: { do: 'tap', demo: 'tap', at: 'bottom', lines: ['Bonk! You get three goes, and the average counts.', PN.Theme?.geezer ? 'Tap to start your next go.' : 'Tap or press Space to start your next go.'] },
     },
     stack: {
       now: { do: 'tap', demo: 'tap', at: 'bottom', lines: ['Tap now to drop the scoop!', 'It is right over the tower, so it lands perfectly.'] },
@@ -340,11 +340,26 @@
     return list[0];
   }
 
+  const ballLeft = ['ArrowLeft', 'a'], ballRight = ['ArrowRight', 'd'];
   function bind() {
     if (bound) return;
     bound = true;
     $('gQuit').addEventListener('click', () => { A.play('tap'); if (g) finish(true); });
     window.addEventListener('keydown', (e) => {
+      if (g && (g.ballKeys || (g.id === 'swim' && !PN.Theme?.geezer))) {
+        if (e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || g.phase !== 'play') return;
+        const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+        const ball = !!g.ballKeys;
+        if (ball ? !ballLeft.includes(key) && !ballRight.includes(key) : key !== ' ' && key !== 'ArrowUp' && key !== 'w') return;
+        if (e.target?.closest?.('input, textarea, select, [contenteditable]') || (key === ' ' && e.target?.closest?.('button, [role="button"]'))) return;
+        if (g.paused && !g.gate) return;   // e.g. waiting for the other player before an online race
+        e.preventDefault();
+        if (!ball && e.repeat) return;   // one stroke (or retry) per press
+        if (g.gate) gateDone();
+        if (ball) g.ballKeys.add(key);
+        else g.ext.key(key);
+        return;
+      }
       if (g && g.gate) gateDone();   // a key press counts as making the move
       if (!g || g.paused) return;
       if (g.ext && g.ext.key && g.phase === 'play' && !e.repeat) g.ext.key(e.key);
@@ -352,10 +367,12 @@
       else if (e.key === 'ArrowRight' || e.key === 'd') g.keyR = 1;
     });
     window.addEventListener('keyup', (e) => {
+      if (g?.ballKeys) g.ballKeys.delete(e.key.length === 1 ? e.key.toLowerCase() : e.key);
       if (!g) return;
       if (e.key === 'ArrowLeft' || e.key === 'a') g.keyL = 0;
       else if (e.key === 'ArrowRight' || e.key === 'd') g.keyR = 0;
     });
+    window.addEventListener('blur', () => { g?.ballKeys?.clear(); });
   }
 
   /* versus: an online race ({ seed, name }); no tutorial, no Mum Mode, and a seeded random so both players get the same game. */
@@ -369,6 +386,11 @@
     const mumMode = !versus && PN.Game.state.settings.mumMode === true && id !== 'coffee' && id !== 'shuffle' && id !== 'stack';
     UI.showHud(false);
     $('gamehud').hidden = false;
+    if ((id === 'ball' && !ext) || (id === 'swim' && !PN.Theme?.geezer)) {
+      const surface = $('gl');
+      surface.tabIndex = -1;
+      surface.focus({ preventScroll: true });   // the Play button can otherwise keep focus through the sheet's closing animation
+    }
     $('gScoreLabel').textContent = ext ? tr(ext.label) : tr(id === 'catch' ? 'label|Fish' : 'Bounces');
     $('gTimeWrap').hidden = ext ? !ext.label2 : id !== 'catch';
     $('gTimeLabel').textContent = tr((ext && ext.label2) || 'Time');
@@ -378,8 +400,9 @@
     else if (quit.classList.contains('back')) { quit.classList.remove('back'); quit.innerHTML = UI.ic('close'); quit.setAttribute('aria-label', tr('Stop the game')); }
     $('gTime').textContent = GAME_LEN;
     $('gBig').textContent = '';
-    const hint = ext ? ext.hint : id === 'catch' ? 'Slide left and right to catch the fish. Mind the snowballs.' : 'Slide to get under the ball. Keep it off the snow.';
-    $('gHint').textContent = tr(mumMode ? PN.MUM_GAME_TEXT?.[id] || hint : hint);
+    const hint = ext ? ext.hint : id === 'catch' ? 'Slide left and right to catch the fish. Mind the snowballs.' : 'Slide or use ←/→ or A/D to get under the ball.';
+    const mumHint = id === 'swim' && !PN.Theme?.geezer ? 'Tap or press Space to swim up through the gaps. You get one go.' : PN.MUM_GAME_TEXT?.[id];
+    $('gHint').textContent = tr(mumMode ? mumHint || hint : hint);
     if (ext) {
       g = { id, ext, seal, mumMode, phase: 'count', clock: 0, said: -1, score: 0, items: [], caught: {}, keyL: 0, keyR: 0, secs: 0 };
       if (versus) { g.versus = versus; g.rng = seeded(versus.seed); }
@@ -396,7 +419,7 @@
     seal.moveTo(0, LANE_Z, { speed: 3.2, face: 0 });
     g = { id, seal, mumMode, saves: mumMode ? 2 : 0, phase: 'count', clock: 0, said: -1, tx: 0, vx: 0, score: 0, time: GAME_LEN, items: [], caught: {}, spawn: 0.5, stun: 0,
       keyL: 0, keyR: 0, z: LANE_Z, lastTick: 99, b: null, secs: 0 };
-    if (id === 'ball') { g.homeBallMaterial = W.ball.material; W.ball.material = matchBallMaterial(); }
+    if (id === 'ball') { g.ballKeys = new Set(); g.homeBallMaterial = W.ball.material; W.ball.material = matchBallMaterial(); }
     if (versus) { g.versus = versus; g.rng = seeded(versus.seed); g.clock = 2.25; g.said = 2; }   // the race counted 3, 2, 1 together already: straight to Go
     else if (TUTORIALS[id] && !Games.tutorial.seen(id)) g.tut = { shown: {}, count: 0 };
   };
@@ -481,7 +504,7 @@
 
   function steer(dt) {
     const s = g.seal;
-    const key = g.keyR - g.keyL;
+    const key = g.ballKeys ? Number(ballRight.some(k => g.ballKeys.has(k))) - Number(ballLeft.some(k => g.ballKeys.has(k))) : g.keyR - g.keyL;
     if (key) g.tx = U.clamp(g.tx + key * 7 * dt, -HALF, HALF);
     if (g.stun > 0) { g.stun -= dt; g.vx = 0; }
     else {

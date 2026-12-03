@@ -349,7 +349,7 @@
     const speed0 = () => (dead ? 0 : live ? 2.7 + Math.min(1.5, score * 0.06) : 1.2);
     const tap = () => { if (dead) { if (go < goes && wait <= 0) nextGo(); } else flap(); };
     return {
-      label: 'Gaps', label2: 'Go', hint: 'Tap to swim up. Three goes, and the average counts.',
+      label: 'Gaps', label2: 'Go', hint: 'Tap or press Space to swim up. Three goes, and the average counts.',
       view: () => view,
       start() {
         if (!view) build();
@@ -414,7 +414,7 @@
         });
         bubbles.update(dt, -dx, 0);
         if (live && !dead && rnd() < dt * 2) bubbles.emit(sx + 0.5, y + 0.1, 0.2, 1, 0.2, 0.05, 1, -2.2);
-        if (dead && go < goes && wait > 0 && playing) { wait -= dt; if (wait <= 0) { K.hint(tr('Average so far: {0}. Tap for go {1} of {2}.', avg, go + 1, goes)); K.beat('again'); } }
+        if (dead && go < goes && wait > 0 && playing) { wait -= dt; if (wait <= 0) { K.hint(tr('Average so far: {0}. Tap or press Space for go {1} of {2}.', avg, go + 1, goes)); K.beat('again'); } }
         actor.update(dt, clock, null);
       },
     };
@@ -3065,7 +3065,15 @@
         let tx = w.x, ty = w.y;
         if (zone === 'in') {
           tx = U.clamp(tx, -0.55, 0.9); ty = Math.min(ty, CH - 0.1);
-        } else { tx = U.clamp(tx, -0.75, 1.1); ty = U.clamp(ty, Math.abs(tx - TUB.x) < TUB.r * 0.9 ? -1.2 : 0.3, CH - 0.1); }
+        } else {
+          // The finger holds her head, not her centre. Aim her body into the hole when the
+          // player is dragging over the water so a swinging tail cannot catch on the lip.
+          if (mode === 'out' && z > ZOUT - 0.25 && w.y <= 0.25 && Math.abs(w.x - TUB.x) < TUB.r) {
+            tx = TUB.x + hv.x;
+            ty = Math.min(ty, 0.05);
+          } else ty = Math.max(ty, Math.abs(tx - TUB.x) < TUB.r * 0.9 ? -1.2 : 0.3);
+          tx = U.clamp(tx, -0.75, 1.1); ty = U.clamp(ty, -1.2, CH - 0.1);
+        }
         const px = head.x, py = head.y, k = 1 - Math.exp(-dt * 16);
         head.x += (tx - head.x) * k; head.y += (ty - head.y) * k;
         const nvx = (head.x - px) / dt, nvy = (head.y - py) / dt;
@@ -3090,8 +3098,9 @@
         if (com.y <= fy) { com.y = fy; vel.y = vel.y < -1.2 ? -vel.y * 0.25 : 0; grounded = true; vel.x *= Math.exp(-7 * dt); }
         if (grounded) { const tt = Math.round(th / (2 * PI)) * 2 * PI; om += (-70 * (th - tt) - 10 * om) * dt; } else om *= Math.exp(-0.4 * dt);
         th += om * dt; hvec(); head.x = com.x + hv.x; head.y = com.y + hv.y;
-        // Developer mode (player feedback 29 Nov: she got stuck by the door): lying on the ice outside before her dunk, she slides down into the ice hole by herself.
-        if (PN.isDev && PN.isDev() && zone === 'out' && (mode === 'out' || mode === 'dunked') && grounded && Math.abs(com.x - TUB.x) >= TUB.r * 0.3) { com.x += Math.sign(TUB.x - com.x) * Math.min(1.6 * dt, Math.abs(TUB.x - com.x)); head.x = com.x + hv.x; }
+        // Once out, letting go near the door lets her slide down the ice instead of
+        // leaving her stranded on the rim. This does not move her back in after a dunk.
+        if (mode === 'out' && grounded && Math.abs(com.x - TUB.x) >= TUB.r * 0.3) { com.x += Math.sign(TUB.x - com.x) * Math.min(1.6 * dt, Math.abs(TUB.x - com.x)); head.x = com.x + hv.x; }
         const inHole = Math.abs(com.x - TUB.x) < TUB.r * 0.85 && zone === 'out';
         if (inHole && com.y < 0.1) { vel.y *= Math.exp(-3 * dt); vel.x *= Math.exp(-3 * dt); if (mode === 'out' && clockT - outAt > 0.5) dunk(); }
       }

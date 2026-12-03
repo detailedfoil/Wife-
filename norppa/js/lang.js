@@ -6,6 +6,14 @@
   'use strict';
 
   const FI = {
+    /* ---------- Nose Ball and Swimmy Seal controls ---------- */
+    'Slide left or right, or use the arrow keys or A/D.': 'Liu’uta vasemmalle tai oikealle tai käytä nuolinäppäimiä tai A- ja D-näppäimiä.',
+    'Slide or use ←/→ or A/D to get under the ball.': 'Liu’uta tai käytä ←/→- tai A/D-näppäimiä päästäksesi pallon alle.',
+    'Tap or press Space to swim up. You sink between strokes.': 'Ui ylös napauttamalla tai painamalla välilyöntiä. Vetojen välissä vajoat.',
+    'Tap or press Space to start your next go.': 'Aloita seuraava yritys napauttamalla tai painamalla välilyöntiä.',
+    'Tap or press Space to swim up. Three goes, and the average counts.': 'Ui ylös napauttamalla tai painamalla välilyöntiä. Kolmesta yrityksestä lasketaan keskiarvo.',
+    'Tap or press Space to swim up through the gaps. You get one go.': 'Ui aukoista napauttamalla tai painamalla välilyöntiä. Saat yhden yrityksen.',
+    'Average so far: {0}. Tap or press Space for go {1} of {2}.': 'Keskiarvo tähän asti: {0}. Aloita yritys {1}/{2} napauttamalla tai painamalla välilyöntiä.',
     /* ---------- leaderboards (30 Nov 2026) ---------- */
     'Leaderboard': 'Tulostaulu',
     'Leaderboards': 'Tulostaulut',
