@@ -81,7 +81,8 @@
       slide: { do: 'tap', target: '.bj-slide', demo: 'swipe', at: 'top', lines: ['You can bet more now! Slide to choose how much to bet.', 'The most you can bet is a third of your tokens.'] },
     },
     sauna: {
-      start: { at: 'top', lines: ['Welcome to the sauna! Watch the heat bar fill up on the right.', '{seal} cooks as it rises. Pull {seal} out when the bar is on the gold line.'] },
+      // the heat bar sits on the side away from the playing hand (left for right-handed players, see PN.lefty)
+      start: { at: 'top', get lines() { return [PN.lefty() ? 'Welcome to the sauna! Watch the heat bar fill up on the right.' : 'Welcome to the sauna! Watch the heat bar fill up on the left.', '{seal} cooks as it rises. Pull {seal} out when the bar is on the gold line.']; } },
       gold: { do: 'drag', demo: 'drag', at: 'bottom', lines: ['Perfect temperature! The bar stops the moment {seal} leaves the sauna.', 'Hold {seal} by the head and drag down out of it.'] },
       out: { at: 'top', lines: ['Well done!', 'Now dunk {seal} in the ice water to cool off and reset the bar.'] },
       cool: { at: 'top', lines: ['Lovely and cool! Drag {seal} back up into the sauna for the next round.'] },

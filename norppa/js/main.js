@@ -115,6 +115,7 @@
     const here = state.dev && state.settings.sky === 'local' && state.settings.place;
     if (!state.dev && W.skyMode === 'local') W.skyMode = 'live';
     if (PN.Astro.setPlace) PN.Astro.setPlace(here || null);
+    document.documentElement.classList.toggle('lefty', !!state.dev && state.settings.hand === 'left');   // developer mode for now
   }
   /* Ask the phone where it is; if that is refused or fails, ask for a town and look it up. The spot is kept rounded to about a kilometre. */
   G.localSky = async function () {
@@ -1685,7 +1686,7 @@
       if (v !== 1) return;
       S.devOff(state); A.play('tap');
     }
-    save(); UI.renderSheet(); UI.refresh();
+    applySettings(); save(); UI.renderSheet(); UI.refresh();
   };
   /* British DLC on or off (developer mode for now, see theme.js). The save that is open now is kept, and the game starts again
      with the other one: Dave's own save, or the seal's. */

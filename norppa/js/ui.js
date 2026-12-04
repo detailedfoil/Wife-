@@ -50,6 +50,7 @@
     puff: '<circle cx="11" cy="12" r="5.6"/><path d="M11 3.2v1.9M11 18.9v1.9M2.2 12h1.9M4.8 5.8l1.3 1.3M4.8 18.2l1.3-1.3M15.6 6.6l1-1M15.6 17.4l1 1M16.6 12l4.6-2.6v5.2z"/><circle class="f" cx="9" cy="10.8" r="1"/>',
     stack: '<rect x="7" y="4" width="9" height="4.5" rx="1.5"/><rect x="5" y="9.75" width="12" height="4.5" rx="1.5"/><rect x="4" y="15.5" width="16" height="4.5" rx="1.5"/>',
     up: '<path d="M12 19V6M6 11l6-6 6 6"/>',
+    hand: '<path d="M8 12.5V6a1.5 1.5 0 0 1 3 0v5M11 10.5V4.5a1.5 1.5 0 0 1 3 0v6M14 10.5V6a1.5 1.5 0 0 1 3 0v7a7 7 0 0 1-7 7h-.4a5 5 0 0 1-4-2l-2.8-3.9a1.6 1.6 0 0 1 2.5-2L8 14"/>',
     heartfull: '<path class="f" d="M12 21s-8.5-5.2-8.5-11.4A4.7 4.7 0 0 1 12 6.6a4.7 4.7 0 0 1 8.5 3C20.5 15.8 12 21 12 21z"/>',
     heartup: '<path class="f" d="M12 21s-8.5-5.2-8.5-11.4A4.7 4.7 0 0 1 12 6.6a4.7 4.7 0 0 1 8.5 3C20.5 15.8 12 21 12 21z"/><path d="M12 17v-6.5M8.9 13.2L12 10l3.1 3.2" stroke="#fff" stroke-width="2.6"/>',
     heartdown: '<path class="f" d="M12 21s-8.5-5.2-8.5-11.4A4.7 4.7 0 0 1 12 6.6a4.7 4.7 0 0 1 8.5 3C20.5 15.8 12 21 12 21z"/><path d="M12 9.5V16M8.9 13.2L12 16.4l3.1-3.2" stroke="#fff" stroke-width="2.7"/>',
@@ -509,6 +510,8 @@
       const lang = ['en', 'fi'].map((m) => '<button class="' + (PN.lang === m ? 'on' : '') + '" data-do="lang" data-id="' + m + '">' + { en: 'English', fi: 'Suomi' }[m] + '</button>').join('');
       return '<div class="rows">' + tog('sound', 'Sound', 'sound', 'Squeaks, splashes and chimes.') + tog('music', 'Music', 'music', 'Gentle little melodies, with room for quiet.')
         + tog('mumMode', 'Mum Mode', 'heart', 'Slower minigames, fewer obstacles and more room for mistakes.')
+        + (st.dev ? '<div class="row"><span class="ic-wrap">' + ic('hand') + '</span><span class="txt"><b>' + tr('Playing hand') + '</b><span class="d">' + tr('Games keep their bars on the other side, so the part you touch is under your thumb.') + '</span><span class="seg" style="margin-top:8px;display:inline-flex">'
+          + ['right', 'left'].map((m) => '<button class="' + ((st.settings.hand || 'right') === m ? 'on' : '') + '" data-do="hand" data-id="' + m + '">' + tr(m === 'left' ? 'Left-handed' : 'Right-handed') + '</button>').join('') + '</span></span></div>' : '')   // developer mode for now (4 Dec)
         + '<div class="row"><span class="ic-wrap">' + ic('music') + '</span><span class="txt"><b>' + tr('Background instrument') + '</b><span class="d">' + tr('A random instrument each time you open the game. Change it here anytime.') + '</span><span class="music-choices">' + PN.Audio.instruments.map((i) => '<button class="music-choice' + (PN.Audio.instrument === i.id ? ' on' : '') + '" data-do="instrument" data-id="' + i.id + '" aria-pressed="' + (PN.Audio.instrument === i.id) + '"><b>' + tr(i.name) + '</b><span class="d">' + tr(i.description) + '</span></button>').join('') + '</span></span></div>'
         + (navigator.vibrate ? tog('haptics', 'Buzz', 'bolt', 'A little buzz under your finger when you stroke and tap.') : '')
         + tog('energyCard', 'Energy drink reminder', 'bolt', 'A card offers an energy drink when {seal} runs out of energy. The Play and Feed pages still show the hint when it is off.')
@@ -588,6 +591,7 @@
     else if (act === 'toggle') game.setSetting(id, !game.state.settings[id]);
     else if (act === 'sky') { if (id === 'local') game.localSky(); else game.setSetting('sky', id); }
     else if (act === 'lang') game.setSetting('lang', id);
+    else if (act === 'hand') game.setSetting('hand', id);
     else if (act === 'rename') game.rename();
     else if (act === 'update') game.checkUpdate();
     else if (act === 'devtap') game.devTap();

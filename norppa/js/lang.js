@@ -635,6 +635,10 @@
     'Change name': 'Vaihda nimi',
 
     'Mum Mode': 'Äititila',
+    'Playing hand': 'Pelikäsi',
+    'Games keep their bars on the other side, so the part you touch is under your thumb.': 'Pelien palkit pysyvät toisella puolella, joten kosketettava kohta on peukalosi alla.',
+    'Right-handed': 'Oikeakätinen',
+    'Left-handed': 'Vasenkätinen',
     'Slower minigames, fewer obstacles and more room for mistakes.': 'Hitaammat minipelit, vähemmän esteitä ja enemmän varaa virheille.',
     'Tap to swim up and slip through the gaps. You get one go.': 'Napauta uidaksesi ylöspäin ja sujahda aukoista. Saat yhden yrityksen.',
     'gaps swum': 'läpäistyä aukkoa',
@@ -1101,6 +1105,7 @@
     'Too cold': 'Liian kylmä',
     'Too hot': 'Liian kuuma',
     'Welcome to the sauna! Watch the heat bar fill up on the right.': 'Tervetuloa saunaan! Katso, miten lämpöpalkki täyttyy oikealla.',
+    'Welcome to the sauna! Watch the heat bar fill up on the left.': 'Tervetuloa saunaan! Katso, miten lämpöpalkki täyttyy vasemmalla.',
     '{seal} cooks as it rises. Pull {seal} out when the bar is on the gold line.': 'Hän kuumenee palkin noustessa. Nosta hänet ulos, kun palkki on kultaisella viivalla.',
     'Perfect temperature! The bar stops the moment {seal} leaves the sauna.': 'Täydellinen lämpö! Palkki pysähtyy heti, kun hän lähtee saunasta.',
     'Hold {seal} by the head and drag down out of it.': 'Pidä hänestä kiinni päästä ja vedä hänet alas ulos.',
