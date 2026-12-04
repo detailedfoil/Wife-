@@ -8,7 +8,7 @@ const HAND = process.argv[4] || 'right';
 const ALL = ['ball', 'shuffle', 'catch', 'swim', 'stack', 'puff', 'toss', 'piano', 'coffee', 'curl', 'type', 'sled', 'bj', 'sauna', 'loyly'];
 const IDS = process.argv[5] ? process.argv[5].split(',') : ALL;
 (async () => {
-  const save = { dev: true, stage: 2, xp: 5000, maxLevel: 16, lookChosen: 1, statsSeen: 1, pupPointsSeen: 1, stats: { food: 90, joy: 80, energy: 95, clean: 10 },
+  const save = { dev: true, handAsked: 1, stage: 2, xp: 5000, maxLevel: 16, lookChosen: 1, statsSeen: 1, pupPointsSeen: 1, stats: { food: 90, joy: 80, energy: 95, clean: 10 },
     gift: { last: new Date().toLocaleDateString('en-CA') },
     settings: { sound: false, music: false, instrument: 'original', sky: 'day', haptics: false, lang: LANG, stats: false, hand: HAND } };
   const { browser, page, errors } = await launch({ width: W, height: H, save, init: () => {

@@ -115,7 +115,7 @@
     const here = state.dev && state.settings.sky === 'local' && state.settings.place;
     if (!state.dev && W.skyMode === 'local') W.skyMode = 'live';
     if (PN.Astro.setPlace) PN.Astro.setPlace(here || null);
-    document.documentElement.classList.toggle('lefty', !!state.dev && state.settings.hand === 'left');   // developer mode for now
+    document.documentElement.classList.toggle('lefty', state.settings.hand === 'left');   // games keep their bars away from the playing hand (PN.lefty)
   }
   /* Ask the phone where it is; if that is refused or fails, ask for a town and look it up. The spot is kept rounded to about a kilometre. */
   G.localSky = async function () {
@@ -179,6 +179,7 @@
       UI.showHud(true); UI.refresh();
       await wait(0.8);
       await welcomeBack(sum);
+      await askHand();
       await offerLook();
       await newsPupSkills();
     }
@@ -228,6 +229,7 @@
     const name = await UI.askName({ title: tr('A little kuutti!'), text: tr('A ringed seal pup has wriggled out of the snow den. What will you call it?'), ok: tr('That is the one') });
     state.name = name;
     state.settings.lang = PN.lang;
+    await askHand();
     state.lastSeen = Date.now();
     S.learn(state, 'norppa'); S.learn(state, 'kuutti');
     S.save(state);
@@ -236,6 +238,17 @@
     UI.toast(tr('Say hello to {0}. Stroke with a finger.', nm()), 'heart', '', 5200);
     state.tut = 1;
     G.busy = false;
+  }
+
+  /* Once per save (4 Dec): left- or right-handed. New players are asked straight after naming the pup, everyone else the first time
+     they open the game after this update. Saved at once, so a reload (the auto-update) never asks again. Settings > Playing hand changes it later. */
+  async function askHand() {
+    if (state.handAsked || (PN.Theme && PN.Theme.geezer)) return;
+    const v = await UI.modal({ title: tr('Left- or right-handed?'), html: '<p>' + tr('Games keep their bars on the other side, so the part you touch is under your thumb.') + '</p><p>' + tr('You can change this any time in Settings under Playing hand.') + '</p>',
+      actions: [{ label: tr('Right-handed'), value: 'right', cls: 'hand-pick' }, { label: tr('Left-handed'), value: 'left', cls: 'hand-pick' }] });
+    state.settings.hand = v === 'left' ? 'left' : 'right';
+    state.handAsked = 1;
+    applySettings(); S.save(state);
   }
 
   /* Seals born before the creator get to choose their natural look once, for free. */
