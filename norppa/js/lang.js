@@ -639,6 +639,8 @@
     'Games keep their bars on the other side, so the part you touch is under your thumb.': 'Pelien palkit pysyvät toisella puolella, joten kosketettava kohta on peukalosi alla.',
     'Right-handed': 'Oikeakätinen',
     'Left-handed': 'Vasenkätinen',
+    'Left- or right-handed?': 'Vasen- vai oikeakätinen?',
+    'You can change this any time in Settings under Playing hand.': 'Voit vaihtaa tämän milloin tahansa Asetuksista kohdasta Pelikäsi.',
     'Slower minigames, fewer obstacles and more room for mistakes.': 'Hitaammat minipelit, vähemmän esteitä ja enemmän varaa virheille.',
     'Tap to swim up and slip through the gaps. You get one go.': 'Napauta uidaksesi ylöspäin ja sujahda aukoista. Saat yhden yrityksen.',
     'gaps swum': 'läpäistyä aukkoa',

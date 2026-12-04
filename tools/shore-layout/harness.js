@@ -22,7 +22,7 @@ async function launch(opts = {}) {
       if (!localStorage.getItem('pikkunorppa.save.v1') && !window.__noSave) {
         const now = Date.now();
         const s = Object.assign({
-          name: 'Pip', createdAt: now - 20 * 864e5, lastSeen: now, stage: 1, ageMs: 7 * 864e5, xp: 300, maxLevel: 6,
+          name: 'Pip', handAsked: 1, createdAt: now - 20 * 864e5, lastSeen: now, stage: 1, ageMs: 7 * 864e5, xp: 300, maxLevel: 6,
           stats: { food: 90, joy: 80, energy: 95, clean: 95 }, coins: 5000, tut: 9,
           owned: { lantern: true, sauna: true, game_swim: true, game_stack: true, game_puff: true, game_piano: true, game_toss: true, game_coffee: true, game_curl: true, game_sled: true, game_bj: true },
           settings: { sound: false, music: false, instrument: 'original', sky: 'day', haptics: false, lang: 'en' },
