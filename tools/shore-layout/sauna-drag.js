@@ -3,7 +3,7 @@
 const assert = require('node:assert/strict');
 const { launch, enter, speed } = require('./harness');
 
-async function check(width, height, mobile) {
+async function check(width, height, mobile, lefty) {
   const { browser, context, page, errors } = await launch({
     width, height, mobile,
     save: { dev: false, statsSeen: 1, lookChosen: true, stats: { food: 90, joy: 80, energy: 95, clean: 15 } },
@@ -18,6 +18,8 @@ async function check(width, height, mobile) {
     await speed(page);
     await enter(page);
     assert.equal(await page.evaluate(() => PN.Game.ready), true, 'the shore must be ready');
+    // left-handed mode is a developer-mode setting; the class is what the games read, so set it straight on
+    if (lefty) await page.evaluate(() => document.documentElement.classList.add('lefty'));
     await page.evaluate(() => PN.Game.sauna());
     await page.waitForFunction(() => PN.Games.active === 'sauna' && PN.Games.live().phase === 'play');
     const read = () => page.evaluate(() => PN.Games.ext.sauna.dbg());
@@ -29,10 +31,12 @@ async function check(width, height, mobile) {
         stoneGaugeHidden: document.getElementById('saunaGauge').hidden };
     });
     assert(overlay.stoneGaugeHidden, 'the stone-splash gauge must stay hidden');
-    assert(overlay.bar.left >= 0 && overlay.bar.right < width / 4, 'the pull-out timing bar belongs on the left');
+    if (lefty) assert(overlay.bar.right <= width && overlay.bar.left > width * 3 / 4, 'left-handed: the pull-out timing bar belongs on the right');
+    else assert(overlay.bar.left >= 0 && overlay.bar.right < width / 4, 'the pull-out timing bar belongs on the left');
     assert(overlay.bar.top >= overlay.score.bottom && overlay.bar.bottom <= height - 65, 'the bar must clear the HUD and hints');
     assert(overlay.gold.height > 0 && overlay.gold.top > overlay.bar.top && overlay.gold.bottom < overlay.bar.bottom, 'the gold target must remain visible');
-    assert(initial.scene.left > overlay.gold.right && initial.scene.right < width, 'the gauge must not cover the cabin or ice hole');
+    if (lefty) assert(initial.scene.left > 0 && initial.scene.right < overlay.gold.left, 'the gauge must not cover the cabin or ice hole');
+    else assert(initial.scene.left > overlay.gold.right && initial.scene.right < width, 'the gauge must not cover the cabin or ice hole');
     assert(initial.scene.top >= 0 && initial.scene.bottom < height - 70, 'the scene must stay visible and the ice reachable');
     assert(initial.door.y < initial.tub.y, 'the downward path from the door must be preserved');
     const cdp = mobile && await context.newCDPSession(page);
@@ -71,7 +75,7 @@ async function check(width, height, mobile) {
     await release();
     assert.equal((await read()).round, 1, 'putting her back must not increment the round');
     assert.deepEqual(errors.filter((e) => e.startsWith('pageerror:')), []);
-    console.log(`${width}x${height} ${mobile ? 'touch' : 'mouse'}: sauna exit, one dunk, and return passed`);
+    console.log(`${width}x${height} ${mobile ? 'touch' : 'mouse'}${lefty ? ' left-handed' : ''}: sauna exit, one dunk, and return passed`);
   } finally {
     await browser.close();
   }
@@ -81,4 +85,6 @@ async function check(width, height, mobile) {
   await check(320, 568, true);
   await check(390, 844, true);
   await check(1280, 720, false);
+  await check(390, 844, true, true);
+  await check(1280, 720, false, true);
 })().catch((e) => { console.error(e); process.exitCode = 1; });

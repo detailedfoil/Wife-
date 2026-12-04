@@ -1830,15 +1830,17 @@
     let view = null, el = null, cells = [], prizeEl = null, modeEl = null, tipEl = null, fish = [];
     let mines = null, num = null, open = null, mark = null, left = 0, flags = 0, t = 0, mode = 'idle', flagging = false, wait = 0, press = null, shownT = -1, shownP = -1;
 
-    let framedWidth = 0, framedHeight = 0;
+    let framedWidth = 0, framedHeight = 0, framedLefty = null;
     function frameBoard() {
       const w = window.innerWidth, h = window.innerHeight;
-      if (w === framedWidth && h === framedHeight) return;
-      framedWidth = w; framedHeight = h;
+      const lefty = PN.lefty();
+      if (w === framedWidth && h === framedHeight && lefty === framedLefty) return;
+      framedWidth = w; framedHeight = h; framedLefty = lefty;
       const cam = view.camera;
       if (window.matchMedia('(orientation: landscape) and (min-width: 480px) and (max-height: 520px)').matches) {
-        const space = el.getBoundingClientRect().left;
-        cam.setViewOffset(w, h, (w - space) / 2, -h * 0.23, w, h);
+        // the seal goes in the space beside the board: on its left, or on its right for a left-handed player (the board is then on the left)
+        const r = el.getBoundingClientRect();
+        cam.setViewOffset(w, h, lefty ? -r.right / 2 : (w - r.left) / 2, -h * 0.23, w, h);
       } else if (cam.view && cam.view.enabled) cam.clearViewOffset();
     }
     /* A round little pufferfish for the water beside her. */
@@ -2304,7 +2306,7 @@
   const loyly = (() => {
     let ladle, water, stream, pour = 0;
     const stoveX = -0.95, lip = new T.Vector3(), target = new T.Vector3(stoveX, 0.03, 1.0), up = new T.Vector3(0, 1, 0), delta = new T.Vector3();
-    let view = null, steam = null, stones = null, el = null, zoneEl = null, pinEl = null, calmEl = null, padEl = null;
+    let view = null, kit = null, sgn = 1, steam = null, stones = null, el = null, zoneEl = null, pinEl = null, calmEl = null, padEl = null;
     let goal = 7, lvl = 0, band = 0, bandV = 0, size = 0.3, pin = 0.4, pinT = 0.5, pinV = 0, hop = 0, calm = 0.35, round = 0, hold = false, live = false, rest = 0, splash = 0;
     function build() {
       view = stage('#3a2114', '#6b4023', { ground: 0x5a3a22, hemi: 1.7, key: 1.3 });
@@ -2313,12 +2315,15 @@
       sc.add(U.box(9, 6, 0.2, wood, 0, 1.6, -1.7));
       for (let i = -5; i <= 5; i++) sc.add(U.box(0.035, 6, 0.03, dark, i * 0.8, 1.6, -1.58));
       sc.add(U.box(9, 0.2, 6, dark, 0, -1.05, 0.6));
-      sc.add(U.box(5.2, 0.16, 1.5, wood, -0.4, -0.08, -0.85));            // the bench she sits on
-      sc.add(U.box(5.2, 0.14, 0.9, wood, -0.4, -0.6, 0.25));              // the step below it
-      sc.add(U.box(1.0, 0.95, 0.9, U.mat(0x33363d, { roughness: 0.6, metalness: 0.4 }), stoveX, -0.62, 1.0));   // the stove
+      /* The bench, the stove and the ladle are built with the stove on the left and mirrored as a group for right-handed players, so the stove
+         and ladle sit on the side of the Hold pad and the gauge has the empty end of the bench (see start). */
+      kit = new T.Group(); sc.add(kit);
+      kit.add(U.box(5.2, 0.16, 1.5, wood, -0.4, -0.08, -0.85));            // the bench she sits on
+      kit.add(U.box(5.2, 0.14, 0.9, wood, -0.4, -0.6, 0.25));              // the step below it
+      kit.add(U.box(1.0, 0.95, 0.9, U.mat(0x33363d, { roughness: 0.6, metalness: 0.4 }), stoveX, -0.62, 1.0));   // the stove
       stones = new T.MeshStandardMaterial({ color: 0x6a3a24, emissive: 0xff5a1a, roughness: 1 });
-      for (let i = 0; i < 9; i++) sc.add(U.ball(0.17 + rnd() * 0.06, i % 3 ? U.mat(0x55524f, { roughness: 1 }) : stones, stoveX + rs(0.3), -0.1 + rnd() * 0.08, 1.0 + rs(0.26), 1, 0.8, 1, 8, 6));
-      const lamp = new T.PointLight(0xffa85a, 6, 9); lamp.position.set(stoveX, 0.5, 1.7); sc.add(lamp);
+      for (let i = 0; i < 9; i++) kit.add(U.ball(0.17 + rnd() * 0.06, i % 3 ? U.mat(0x55524f, { roughness: 1 }) : stones, stoveX + rs(0.3), -0.1 + rnd() * 0.08, 1.0 + rs(0.26), 1, 0.8, 1, 8, 6));
+      const lamp = new T.PointLight(0xffa85a, 6, 9); lamp.position.set(stoveX, 0.5, 1.7); kit.add(lamp);
       steam = Puffs(sc, 50, 0xffffff, 0.5);
       // Pivot at the bowl: the long wooden handle tips as water runs over its left lip.
       ladle = new T.Group(); ladle.position.set(stoveX + 0.3, 1.0, 1.25);
@@ -2326,7 +2331,7 @@
       ladle.add(U.mesh(new T.SphereGeometry(0.19, 24, 12, 0, PI * 2, PI / 2, PI / 2), ladleWood, 0, 0, 0));
       const rim = U.torus(0.19, 0.025, ladleWood, 0, 0, 0, PI * 2, 24); rim.rotation.x = PI / 2; ladle.add(rim);
       ladle.add(U.rod([0.15, -0.03, 0], [0.78, 0.22, 0], 0.035, ladleWood, 16));
-      water = U.cyl(0.155, 0.155, 0.012, U.mat(0x8ed9f5, { transparent: true, opacity: 0.85 }), 0, -0.035, 0, 24); ladle.add(water); sc.add(ladle);
+      water = U.cyl(0.155, 0.155, 0.012, U.mat(0x8ed9f5, { transparent: true, opacity: 0.85 }), 0, -0.035, 0, 24); ladle.add(water); kit.add(ladle);
       stream = U.cyl(0.018, 0.025, 1, U.mat(0x9cdef7, { transparent: true, opacity: 0.8 }), 0, 0, 0, 12); stream.visible = false; sc.add(stream);
 
       view.camera.position.set(0, 0.9, 5.6);
@@ -2355,8 +2360,10 @@
       start() {
         if (!view) build();
         cast(view, 0.62, true);
-        actor.g.position.set(-0.5, 0, -0.75);
-        face(0.25);
+        sgn = PN.lefty() ? 1 : -1;   // left-handed: the stove on the left, as built; right-handed: mirrored
+        kit.scale.x = sgn; kit.updateMatrixWorld(true); target.set(stoveX * sgn, 0.03, 1.0);
+        actor.g.position.set(-0.5 * sgn, 0, -0.75);
+        face(0.25 * sgn);
         goal = (PN.Games.opts && PN.Games.opts.need) || 7;
         round = 0; live = false; hold = false; pour = 0; splash = 0; stream.visible = false; ladle.rotation.z = 0; steam.clear();
         newRound();
@@ -2395,7 +2402,7 @@
         band += bandV * dt;
         if (band < 0) { band = 0; bandV = Math.abs(bandV) * 0.15; }
         if (band > 1 - size) { band = 1 - size; bandV = 0; }
-        if (pressing) { splash -= dt; if (splash <= 0) { splash = 0.16; steam.emit(stoveX, 0.2, 1.0, 2, 0.5, 0.16, 1.3, -1.6); if (rnd() < 0.25) A.play('bubble', 0.25); } }
+        if (pressing) { splash -= dt; if (splash <= 0) { splash = 0.16; steam.emit(stoveX * sgn, 0.2, 1.0, 2, 0.5, 0.16, 1.3, -1.6); if (rnd() < 0.25) A.play('bubble', 0.25); } }
         // the needle: wanders towards a spot, then picks another; the later the round, the jumpier
         const k = 1 + lvl * 0.12;
         hop -= dt;
@@ -2411,7 +2418,7 @@
         if (calm >= 1) {
           round++; K.score(round, true); document.getElementById('gScore').textContent = round + '/' + goal;
           A.play(round >= goal ? 'award' : 'match'); actor.gesture('happy', true);
-          steam.emit(stoveX, 0.25, 1.0, 14, 1.1, 0.2, 1.6, -1.4);
+          steam.emit(stoveX * sgn, 0.25, 1.0, 14, 1.1, 0.2, 1.6, -1.4);
           if (round >= goal) { live = false; hold = false; stream.visible = false; el.hidden = true; padEl.hidden = true; K.over(tr('Squeaky clean!')); return; }
           K.big(tr('Lovely!'));
           rest = 1.3;
@@ -2854,7 +2861,7 @@
       [TUB.x - 1.31, .05, TUB.z], [TUB.x + 1.31, .05, TUB.z],
       [TUB.x, -.10, TUB.z + 1.31],
     ];
-    let fitW = 0, fitH = 0, fitFov = 0, fitGaugeRight = 0;
+    let fitW = 0, fitH = 0, fitFov = 0, fitHand = null, fitGaugeRight = 0, fitGaugeLeft = 0;
     const frameV = new T.Vector3();
     function sceneBounds(c, w, h) {
       const xs = [], ys = [];
@@ -2866,14 +2873,16 @@
       return { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) };
     }
     function fit() {
-      const c = view.camera, w = window.innerWidth, h = window.innerHeight, fov = W.camera.fov;
-      if (w === fitW && h === fitH && fov === fitFov) return;
+      const c = view.camera, w = window.innerWidth, h = window.innerHeight, fov = W.camera.fov, lefty = PN.lefty();
+      if (w === fitW && h === fitH && fov === fitFov && lefty === fitHand) return;
+      // the gauge sits on the side away from the playing hand (left for right-handed players), and the scene fills the rest
       const gauge = layer.querySelector('.sx-bar').getBoundingClientRect();
-      const left = (gauge.width ? gauge.right : fitGaugeRight || 58) + 12;
+      const left = lefty ? 14 : (gauge.width ? gauge.right : fitGaugeRight || 58) + 12;
+      const right = lefty ? (gauge.width ? gauge.left : fitGaugeLeft || w - 58) - 12 : w - 14;
       if (gauge.width) {
-        fitW = w; fitH = h; fitFov = fov; fitGaugeRight = gauge.right;
+        fitW = w; fitH = h; fitFov = fov; fitHand = lefty; fitGaugeRight = gauge.right; fitGaugeLeft = gauge.left;
       }
-      const right = w - 14, tv = Math.tan(fov * PI / 360);
+      const tv = Math.tan(fov * PI / 360);
       let k = Math.max(8.0 * 0.534 * 0.462 / (tv * (w / h)), 4.1 / tv) / 8.0;
       c.clearViewOffset(); c.aspect = w / h; c.fov = fov; c.updateProjectionMatrix();
       let bounds;

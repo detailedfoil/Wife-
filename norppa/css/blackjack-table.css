@@ -93,3 +93,7 @@
   .bj-top { width: auto; flex: 1; max-width: 330px; margin-top: 0; align-self: flex-start; padding-top: 6px; }
   .bj-panel { margin: 0; width: min(46vw, 340px); flex: none; }
 }
+/* left-handed (developer mode): the panel with the buttons on the left, under the thumb, and the cards on the right */
+@media (orientation: landscape) and (max-height: 560px) {
+  .lefty .bj { flex-direction: row-reverse; }
+}
