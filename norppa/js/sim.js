@@ -975,20 +975,22 @@
     return ok({ stage: state.stage });
   }
 
+  /* "Seal birth control" (Settings, developer mode for now): no new pup is met, and one already on the way waits, until it is switched off. */
+  const noPups = (state) => !!(state.dev && state.settings && state.settings.noPups);
   function pupDue(state, now) {
     const s = state.stats;
-    return state.stage === 2 && state.pups.length < T.maxPups && now >= state.nextPupAt
+    return !noPups(state) && state.stage === 2 && state.pups.length < T.maxPups && now >= state.nextPupAt
       && state.pupProg >= xpFor(T.pupLevel) && !state.pupMet && !state.asleep && !state.sick && state.grudge <= 0
       && s.food > 50 && s.joy > 50 && state.griefUntil < now;
   }
 
   /* The game was closed and has opened again: if she was ready, she has met a special someone and the pup is due pupWait from now. */
   function pupNews(state, now) {
-    if (state.pupMet !== 'ready' || state.pups.length >= T.maxPups) return null;
+    if (state.pupMet !== 'ready' || state.pups.length >= T.maxPups || noPups(state)) return null;
     state.pupMet = 'waiting'; state.pupBirthAt = now + T.pupWait;
     return { at: state.pupBirthAt, ms: T.pupWait };
   }
-  const pupBirthDue = (state, now) => state.pupMet === 'waiting' && now >= state.pupBirthAt && state.pups.length < T.maxPups && !state.asleep && !state.sick;
+  const pupBirthDue = (state, now) => !noPups(state) && state.pupMet === 'waiting' && now >= state.pupBirthAt && state.pups.length < T.maxPups && !state.asleep && !state.sick;
 
   /* Every pup is born with one little thing to wear, and one in ten gets a second, so the family can be told apart. They are picked from a cute list
      (not the shop's silliest), from different places on the body, and avoid what a brother or sister already has on. */
@@ -1270,7 +1272,7 @@
 
   PN.Sim = { T, H, DAY, care, growth, newState, migrate, advance, level, xpFor, mood, check, learn, addXp, drain, emit,
     feed, pet, tuck, wake, sleepLeft, energyCans, cleanPoop, playBall, canPlay, gameOwned, unlockGame, canDive, diveResult, gameReward, gamePay, gameMult, happyBonus, gameJoy, joyScale, gameMoods, setSkip, tasteSync,
-    buy, wear, place, saunaNeed, canSauna, saunaDone, dailyGift, canEvolve, evolve, pupDue, pupNews, pupBirthDue, addPup, pupLook, visitStatus, callWait, callPup, visitTick, sendHome, presentsLeft, visiting, cuddlePup, graduatePup,
+    buy, wear, place, saunaNeed, canSauna, saunaDone, dailyGift, canEvolve, evolve, pupDue, pupNews, pupBirthDue, noPups, addPup, pupLook, visitStatus, callWait, callPup, visitTick, sendHome, presentsLeft, visiting, cuddlePup, graduatePup,
     pupLevel, pupSpent, pupFree, spendPoint, specOf, pupSpec, topSkills, pupXp, familyBonus, helpers, diveHelp, muckCost, careSlow,
     sulkNeeds, medInfo, medSync, setMedicine, takeMed, price, devOn, devOff, sealDevOff, devRestore, devHasBackup, giveFish, canBorrow, spare, borrow, save, load, wipe, exportCode, importCode, isNight, isBedtime, syncSleep, tryBuy, canRelock, relockGame, dayKey, localHour };
 })(window.PN = window.PN || {});

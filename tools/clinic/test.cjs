@@ -280,3 +280,15 @@ try{
  old.owned.game_puff=true; assert.ok(!S.canRelock(old,'puff'),'games unlocked before this have no refund');
  console.log('PASS: a game can be locked again for a refund within a day, once.');
 }
+
+/* Seal birth control (Dec 2026): developer mode only; blocks new pups and holds a birth, until switched off. */
+{
+ const st=S.newState(now); st.stage=2; st.pupProg=S.xpFor(S.T.pupLevel); st.stats.food=90; st.stats.joy=90; st.nextPupAt=0; st.griefUntil=0;
+ assert.ok(S.pupDue(st,now),'a pup is due as usual');
+ st.settings.noPups=true; assert.ok(S.pupDue(st,now),'the toggle does nothing outside developer mode');
+ st.dev=true; assert.ok(!S.pupDue(st,now),'birth control stops a new pup');
+ st.pupMet='ready'; assert.equal(S.pupNews(st,now),null,'and a pup does not start');
+ st.pupMet='waiting'; st.pupBirthAt=now-1; assert.ok(!S.pupBirthDue(st,now),'and a pup on the way waits');
+ st.settings.noPups=false; assert.ok(S.pupBirthDue(st,now),'switched off, it comes');
+ console.log('PASS: seal birth control blocks pups only in developer mode and only while on.');
+}
