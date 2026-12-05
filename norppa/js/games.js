@@ -31,7 +31,7 @@
       bounce: { at: 'top', lines: ["Nice bounce! That's a point.", 'Hit it off-centre to send it sideways. It falls faster the longer you go.'] },
     },
     catch: {
-      start: { do: 'swipe', demo: 'swipe', at: 'top', lines: ['Slide your finger to move the seal under the falling fish.', 'Every fish is a point. Gold ones are worth 3!'] },
+      start: { do: 'swipe', demo: 'swipe', at: 'top', get lines() { return [desktopSteering() ? steeringHint : 'Slide your finger to move the seal under the falling fish.', 'Every fish is a point. Gold ones are worth 3!']; } },
       caught: { at: 'top', lines: ['Got one! Now and then a catch is yours to keep.'] },
       snowball: { do: 'swipe', demo: 'swipe', at: 'top', lines: ['Snowball coming! Slide out of the way.', 'A hit knocks off a point and stuns you for a second.'] },
     },
@@ -70,7 +70,7 @@
       blocks: { at: 'top', lines: ['Watch out! Blocks now slide across the ice. Hit one and you score nothing.'] },
     },
     sled: {
-      start: { do: 'swipe', demo: 'swipe', at: 'top', lines: ['Slide your finger left and right to steer down the hill.', 'Dodge the trees and rocks. One crash ends the run.'] },
+      start: { do: 'swipe', demo: 'swipe', at: 'top', get lines() { return [desktopSteering() ? steeringHint : 'Slide your finger left and right to steer down the hill.', 'Dodge the trees and rocks. One crash ends the run.']; } },
       fish: { at: 'top', lines: ['Grabbed a fish! That is +10 metres.'] },
       ramp: { at: 'top', lines: ['A ramp! You jump for +20 metres, and nothing can hit you while you are in the air.'] },
     },
@@ -185,7 +185,7 @@
     if (!src || g.tut.shown[key]) return false;
     const b = Object.assign({ key }, src);
     const lines = g.mumMode && MUM_TUTORIAL_LINES[g.id];
-    if (lines && lines[key]) b.lines = lines[key];
+    if (lines && lines[key]) b.lines = g.id === 'sled' && key === 'start' && desktopSteering() ? [steeringHint, ...lines[key].slice(1)] : lines[key];
     g.tut.shown[key] = 1; g.tut.count++;
     if (b.do) tutAsk(b, opts); else tutTip(b);
     return true;
@@ -203,7 +203,7 @@
   const rss = Games.rs = (k) => (rnd() - 0.5) * 2 * k;  // the same, seeded in a race
   /* A game with several goes or rounds calls this at the start of each, so every round is the same for both players however many random numbers the last one used. */
   Games.seeded = () => !!(g && g.versus);
-  Games.hold = (on) => { if (g) { g.paused = !!on; g.drawn = false; } };   // an online race waits, frozen, for the shared 3, 2, 1 (online.js)
+  Games.hold = (on) => { if (g) { g.paused = !!on; g.drawn = false; if (on) g.steerKeys?.clear(); } };   // an online race waits, frozen, for the shared 3, 2, 1 (online.js)
   Games.versusInfo = () => (g && g.versus) || null;   // { seed, name, lang } in an online race (a game can read the language both players use)
   Games.net = null;                                   // set by online.js during a race: { send(kind, data), tie() }
   Games.netIn = (m) => { if (g && g.ext && g.ext.remote) g.ext.remote(m); };   // a message from the other player, for games that talk to each other
@@ -235,7 +235,7 @@
     time(v) { $('gTime').textContent = v; },
     hint(text) { $('gHint').textContent = text; },
     over(text) { if (g && g.phase === 'play') { g.phase = 'over'; g.clock = 0; big(text); } },
-    keys: () => (g ? g.keyR - g.keyL : 0),
+    keys: steering,
     caught(id, n) { if (!g) return; g.caught[id] = (g.caught[id] || 0) + n; if (g.caught[id] <= 0) delete g.caught[id]; },   // what an arcade game caught, for the fish book and the pantry
     shown(n) { setScore(n); },                       // change the number on screen, not the result
     result(n) { if (g) g.score = n; },              // what the game will pay out for
@@ -341,7 +341,14 @@
     return list[0];
   }
 
-  const ballLeft = ['ArrowLeft', 'a'], ballRight = ['ArrowRight', 'd'];
+  const steerLeft = ['ArrowLeft', 'a'], steerRight = ['ArrowRight', 'd'];
+  function steering() {
+    if (!g) return 0;
+    if (!g.steerKeys) return g.keyR - g.keyL;
+    return Number(steerRight.some(k => g.steerKeys.has(k))) - Number(steerLeft.some(k => g.steerKeys.has(k)));
+  }
+  const desktopSteering = () => window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+  const steeringHint = 'Use ←/→ or A/D to steer.';
   function bind() {
     if (bound) return;
     bound = true;
@@ -357,17 +364,17 @@
         g.ext.key(e.key);
         return;
       }
-      if (g && (g.ballKeys || (g.id === 'swim' && !PN.Theme?.geezer))) {
+      if (g && (g.steerKeys || (g.id === 'swim' && !PN.Theme?.geezer))) {
         if (e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || g.phase !== 'play') return;
         const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-        const ball = !!g.ballKeys;
-        if (ball ? !ballLeft.includes(key) && !ballRight.includes(key) : key !== ' ' && key !== 'ArrowUp' && key !== 'w') return;
+        const steer = !!g.steerKeys;
+        if (steer ? !steerLeft.includes(key) && !steerRight.includes(key) : key !== ' ' && key !== 'ArrowUp' && key !== 'w') return;
         if (e.target?.closest?.('input, textarea, select, [contenteditable]') || (key === ' ' && e.target?.closest?.('button, [role="button"]'))) return;
         if (g.paused && !g.gate) return;   // e.g. waiting for the other player before an online race
         e.preventDefault();
-        if (!ball && e.repeat) return;   // one stroke (or retry) per press
+        if (e.repeat && (!steer || g.gate)) return;   // a held key cannot skip a tutorial or repeat a swim stroke
         if (g.gate) gateDone();
-        if (ball) g.ballKeys.add(key);
+        if (steer) g.steerKeys.add(key);
         else g.ext.key(key);
         return;
       }
@@ -378,12 +385,12 @@
       else if (e.key === 'ArrowRight' || e.key === 'd') g.keyR = 1;
     });
     window.addEventListener('keyup', (e) => {
-      if (g?.ballKeys) g.ballKeys.delete(e.key.length === 1 ? e.key.toLowerCase() : e.key);
+      if (g?.steerKeys) { g.steerKeys.delete(e.key.length === 1 ? e.key.toLowerCase() : e.key); return; }
       if (!g) return;
       if (e.key === 'ArrowLeft' || e.key === 'a') g.keyL = 0;
       else if (e.key === 'ArrowRight' || e.key === 'd') g.keyR = 0;
     });
-    window.addEventListener('blur', () => { g?.ballKeys?.clear(); });
+    window.addEventListener('blur', () => { g?.steerKeys?.clear(); });
   }
 
   /* versus: an online race ({ seed, name }); no tutorial, no Mum Mode, and a seeded random so both players get the same game. */
@@ -397,7 +404,7 @@
     const mumMode = !versus && PN.Game.state.settings.mumMode === true && id !== 'coffee' && id !== 'shuffle' && id !== 'stack';
     UI.showHud(false);
     $('gamehud').hidden = false;
-    if ((id === 'ball' && !ext) || (id === 'swim' && !PN.Theme?.geezer)) {
+    if (id === 'catch' || id === 'sled' || (id === 'ball' && !ext) || (id === 'swim' && !PN.Theme?.geezer)) {
       const surface = $('gl');
       surface.tabIndex = -1;
       surface.focus({ preventScroll: true });   // the Play button can otherwise keep focus through the sheet's closing animation
@@ -413,9 +420,10 @@
     $('gBig').textContent = '';
     const hint = ext ? ext.hint : id === 'catch' ? 'Slide left and right to catch the fish. Mind the snowballs.' : 'Slide or use ←/→ or A/D to get under the ball.';
     const mumHint = id === 'swim' && !PN.Theme?.geezer ? 'Tap or press Space to swim up through the gaps. You get one go.' : PN.MUM_GAME_TEXT?.[id];
-    $('gHint').textContent = tr(mumMode ? mumHint || hint : hint);
+    $('gHint').textContent = tr((id === 'catch' || id === 'sled') && desktopSteering() ? steeringHint : mumMode ? mumHint || hint : hint);
     if (ext) {
       g = { id, ext, seal, mumMode, phase: 'count', clock: 0, said: -1, score: 0, items: [], caught: {}, keyL: 0, keyR: 0, secs: 0 };
+      if (id === 'sled') g.steerKeys = new Set();
       if (versus) { g.versus = versus; g.rng = seeded(versus.seed); }
       else if (TUTORIALS[id] && !Games.tutorial.seen(id)) g.tut = { shown: {}, count: 0 };
       ext.start();
@@ -430,7 +438,8 @@
     seal.moveTo(0, LANE_Z, { speed: 3.2, face: 0 });
     g = { id, seal, mumMode, saves: mumMode ? 2 : 0, phase: 'count', clock: 0, said: -1, tx: 0, vx: 0, score: 0, time: GAME_LEN, items: [], caught: {}, spawn: 0.5, stun: 0,
       keyL: 0, keyR: 0, z: LANE_Z, lastTick: 99, b: null, secs: 0 };
-    if (id === 'ball') { g.ballKeys = new Set(); g.homeBallMaterial = W.ball.material; W.ball.material = matchBallMaterial(); }
+    if (id === 'ball' || id === 'catch') g.steerKeys = new Set();
+    if (id === 'ball') { g.homeBallMaterial = W.ball.material; W.ball.material = matchBallMaterial(); }
     if (versus) { g.versus = versus; g.rng = seeded(versus.seed); g.clock = 2.25; g.said = 2; }   // the race counted 3, 2, 1 together already: straight to Go
     else if (TUTORIALS[id] && !Games.tutorial.seen(id)) g.tut = { shown: {}, count: 0 };
   };
@@ -515,7 +524,7 @@
 
   function steer(dt) {
     const s = g.seal;
-    const key = g.ballKeys ? Number(ballRight.some(k => g.ballKeys.has(k))) - Number(ballLeft.some(k => g.ballKeys.has(k))) : g.keyR - g.keyL;
+    const key = steering();
     if (key) g.tx = U.clamp(g.tx + key * 7 * dt, -HALF, HALF);
     if (g.stun > 0) { g.stun -= dt; g.vx = 0; }
     else {

@@ -1087,6 +1087,7 @@
     'Average so far: {0}. Tap for go {1} of {2}.': 'Keskiarvo tähän asti: {0}. Napauta, niin alkaa yritys {1}/{2}.',
     'Pull back and let go to slide.': 'Vedä taaksepäin ja päästä irti liukuaksesi.',
     'Slide your finger to steer.': 'Ohjaa sormea liikuttamalla.',
+    'Use ←/→ or A/D to steer.': 'Ohjaa nuolinäppäimillä ←/→ tai näppäimillä A ja D.',
     'Wind': 'Tuuli',
     'Miss': 'Ohi',
     'Crash!': 'Rysähti!',
