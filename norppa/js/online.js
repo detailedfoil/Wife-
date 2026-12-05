@@ -481,6 +481,7 @@
   }
   function startFrames() {
     stopFrames(); frameFails = 0;
+    if (race.game === 'shuffle') return;
     if (race.game === 'piano') {                    // that game draws on its own flat canvas, which can be read at any time
       frameTimer = setInterval(() => { const c = document.getElementById('pianoCanvas'); if (c && c.width && !document.getElementById('pianoBoard').hidden) sendFrame(c); }, FRAME_EVERY);
     } else if (PN.World) PN.World.afterRender = (cv) => sendFrame(cv);
@@ -495,6 +496,7 @@
   const GREEN = '#3f7d5a', ICE = '#dff1fb';
   function startPip() {
     stopPip();
+    if (race && race.game === 'shuffle') return;   // Seat Shuffle: both players are on one shared bus, a second picture adds nothing (owner, 5 Dec)
     const box = document.createElement('div');
     box.className = 'vs-pip'; box.id = 'vsPip';
     box.innerHTML = '<canvas></canvas><div class="vs-pip-name"></div>';
@@ -524,6 +526,11 @@
     const th0 = race.them, real = th0.frameOk && th0.frameImg && th0.fw && (performance.now() - th0.frameAt < 1500 || th0.done || th0.gone);   // once they are done, their last picture stays
     let w = wide ? 132 : 96, h = wide ? 88 : 128;
     if (real) { w = race.game === 'type' ? (wide ? 176 : 150) : wide ? 160 : 108; h = Math.round(Math.min(w * th0.fh / th0.fw, window.innerHeight * 0.3)); }
+    if (pip.watch) {   // my game is over and I am watching theirs: a bigger picture, inside the waiting card
+      const maxW = Math.min(window.innerWidth - 90, 320), maxH = Math.round(window.innerHeight * (wide ? 0.4 : 0.36));
+      if (real) { w = maxW; h = Math.round(w * th0.fh / th0.fw); if (h > maxH) { h = maxH; w = Math.round(h * th0.fw / th0.fh); } }
+      else { const k = Math.min(maxW / w, maxH / h); w = Math.round(w * k); h = Math.round(h * k); }
+    }
     const cv = pip.cv;
     if (cv.width !== w * dpr) { cv.width = w * dpr; cv.height = h * dpr; cv.style.width = w + 'px'; cv.style.height = h + 'px'; }
     const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
@@ -658,9 +665,11 @@
       let closer = null;
       const ping = () => { if ((r.them.done || r.them.gone) && !needEarn() && closer) closer(); };
       r.waiter = () => { const el = document.getElementById('vsWait'); if (el) el.innerHTML = text(); ping(); };
-      await UI().modal({ title: tr('Your game is over'), html: '<p id="vsWait">' + text() + '</p><p class="note">' + tr('Your score: {0}', r.me.s) + '</p>',
+      await UI().modal({ title: tr('Your game is over'), html: (pip ? '<div class="vs-watch" id="vsWatch"></div>' : '') + '<p id="vsWait">' + text() + '</p><p class="note">' + tr('Your score: {0}', r.me.s) + '</p>',
         actions: [{ label: tr('Stop waiting'), value: 0, cls: 'ghost' }],
         onOpen(card) {
+          const slot = card.querySelector('#vsWatch');   // still watch their screen while they finish
+          if (slot && pip) { pip.watch = true; pip.box.classList.add('watch'); slot.appendChild(pip.box); }
           const t0 = performance.now();
           closer = () => setTimeout(() => { const b = card.querySelector('.actions .btn'); if (b) b.click(); }, Math.max(0, UI().modalDelay + 60 - (performance.now() - t0)));
           setTimeout(() => { if (closer) closer(); }, 5 * 60 * 1000);   // never wait for ever
