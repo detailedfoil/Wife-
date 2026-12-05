@@ -2054,13 +2054,20 @@
   const piano = (() => {
     const LANES = 4, SPAN = 11, LINE = 0.74, START = 78, RISE = 7.5, MAX = 134, BOUNCE = 0.09;
     const SEMI = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
-    let kantele = null, keyTip = null, keyRail = null;
+    let kantele = null, keyTip = null, keyRail = null, tipForRound = false;
+    const keyTipSeen = 'pikkunorppa.kantele.keyTipSeen';
+    let tipSeen = false;
+    try { tipSeen = localStorage.getItem(keyTipSeen) === '1'; } catch (e) { /* use the in-memory flag */ }
     const keyboardLayout = window.matchMedia('(hover: hover) and (pointer: fine)');
     const keyLane = (key) => /^[1-4]$/.test(key) ? Number(key) - 1 : -1;
     function showKeys() {
       const ready = mode === 'ready', desktop = keyboardLayout.matches;
-      keyTip.hidden = !(desktop && ready);
+      keyTip.hidden = !(desktop && ready && tipForRound);
       keyRail.hidden = !desktop;
+      if (!keyTip.hidden && !tipSeen) {
+        tipSeen = true;
+        try { localStorage.setItem(keyTipSeen, '1'); } catch (e) { /* once per session without storage */ }
+      }
       if (desktop && ready) K.hint('');
     }
     let view = null, el = null, cv = null, g2 = null, W = 0, H = 0, song = null, chart = [], total = 0;
@@ -2286,6 +2293,7 @@
         songTitle(song.title);   // keep the current tune visible throughout the round
         pos = 0; next = 0; n = 0; mode = 'ready'; wait = 0; bad = -1; badTile = -1; lastLane = -1; lastAt = 0; bop = 0;
         el.hidden = false;
+        tipForRound = !tipSeen;
         keyTip.textContent = tr('Press 1–4 to play the lanes, left to right.');
         showKeys();
         size(); draw();
