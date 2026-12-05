@@ -48,6 +48,7 @@
     piano: '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M9.2 4.5v15M14.8 4.5v15"/><path class="f" d="M7.6 4.5h3.2v8H7.6zM13.2 4.5h3.2v8h-3.2z"/>',
     flag: '<path d="M6 21V3.5"/><path class="f" d="M6 4h12l-3.2 4.2L18 12.4H6z"/><path d="M3.5 21h6.5"/>',
     puff: '<circle cx="11" cy="12" r="5.6"/><path d="M11 3.2v1.9M11 18.9v1.9M2.2 12h1.9M4.8 5.8l1.3 1.3M4.8 18.2l1.3-1.3M15.6 6.6l1-1M15.6 17.4l1 1M16.6 12l4.6-2.6v5.2z"/><circle class="f" cx="9" cy="10.8" r="1"/>',
+    canoe: '<path d="M2.5 12.5c3 4.5 16 4.5 19 0z"/><path d="M15.5 3.5l-6 13"/><path d="M9.5 16.5l-1.2 3.3"/>',
     stack: '<rect x="7" y="4" width="9" height="4.5" rx="1.5"/><rect x="5" y="9.75" width="12" height="4.5" rx="1.5"/><rect x="4" y="15.5" width="16" height="4.5" rx="1.5"/>',
     up: '<path d="M12 19V6M6 11l6-6 6 6"/>',
     hand: '<path d="M8 12.5V6a1.5 1.5 0 0 1 3 0v5M11 10.5V4.5a1.5 1.5 0 0 1 3 0v6M14 10.5V6a1.5 1.5 0 0 1 3 0v7a7 7 0 0 1-7 7h-.4a5 5 0 0 1-4-2l-2.8-3.9a1.6 1.6 0 0 1 2.5-2L8 14"/>',

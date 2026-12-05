@@ -535,6 +535,7 @@
     });
     const fell = new T.Mesh(new T.PlaneGeometry(136, 15), new T.MeshBasicMaterial({ map: fellMap, transparent: true, depthWrite: false, fog: false, toneMapped: false }));
     fell.position.set(0, 5.1, -62); fell.renderOrder = -1; scene.add(fell);
+    return fell;
   }
 
   /* ================= Snowball Toss =================
@@ -3470,6 +3471,7 @@
     },
   });
   G.ext.swim = swim; G.ext.stack = stack; G.ext.puff = puff; G.ext.piano = piano; G.ext.type = typer; G.ext.toss = toss; G.ext.curl = curl; G.ext.sled = sled; G.ext.bj = bj; G.ext.sauna = sauna; G.ext.loyly = loyly;
+  G.kit3d = { stage, lens, Puffs, winterFir, fellBackdrop, powderMap, sky };   // shared stage bits for games in their own files (canoe.js)
 })(window.PN = window.PN || {});
 
 /* Seal Seat Shuffle: a roofless Three.js bus, viewed from above. */
