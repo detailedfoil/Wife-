@@ -621,6 +621,26 @@ textarea.field { font: 600 12px/1.3 ui-monospace, Menlo, Consolas, monospace; te
 .g-vs.ahead b { color: #2f7d55; }   /* green: you are ahead of them */
 .g-vs.behind b { color: #b3412f; }
 .g-vs .vs-done .ic { width: 16px; height: 16px; }
+/* Ice Cream Stack Co-op (developer mode): whose turn it is, under the top bar. The active seal's name is lit; it pops at every turn change. */
+.co-turn { position: absolute; left: 50%; top: calc(58px + var(--st)); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 24px); display: flex; flex-direction: column; align-items: center; gap: 5px; pointer-events: none; }
+.co-names { display: flex; align-items: center; gap: 6px; }
+.co-who { padding: 4px 12px; border-radius: 15px; background: rgba(255, 255, 255, .72); color: var(--ink-soft); font: 800 13px var(--body); max-width: 9.5em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; box-shadow: 0 2px 6px rgba(23, 38, 77, .12); transition: transform .25s, background .25s; }
+.co-who.on { background: #e9799a; color: #fff; transform: scale(1.08); box-shadow: 0 0 0 3px rgba(255, 255, 255, .85), 0 3px 10px rgba(178, 64, 101, .35); }
+.co-who.gone { opacity: .45; text-decoration: line-through; }
+.co-and { font: 600 16px var(--display); color: #fff; text-shadow: 0 2px 0 rgba(13, 24, 60, .45); }
+.co-say { font: 600 17px/1.2 var(--display); color: #fff; text-align: center; text-shadow: 0 2px 0 rgba(13, 24, 60, .55), 0 0 12px rgba(13, 24, 60, .45); }
+.co-turn.mine .co-say { color: #fff3c4; }
+.co-turn.swap .co-names { animation: pop .45s cubic-bezier(.2, .9, .3, 1.4); }
+.co-turn.nudge .co-names { animation: co-nudge .35s; }
+@keyframes co-nudge { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+@media (orientation: landscape) and (max-height: 500px) { .co-turn { top: calc(8px + var(--st)); } .co-say { font-size: 15px; } }
+.co-result { margin: 12px auto 0; max-width: 320px; display: flex; flex-direction: column; gap: 6px; text-align: left; }
+.co-total { margin: 0 0 2px; text-align: center; font-weight: 800; }
+.co-row { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center; padding: 7px 12px; border-radius: 12px; background: rgba(255, 255, 255, .75); font-size: 14px; }
+.co-row b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.co-row span { color: var(--ink-soft); font-weight: 800; font-size: 13px; }
+.co-row.me { box-shadow: inset 0 0 0 2px #e9799a; }
+.co-result .note { margin: 2px 0 0; text-align: center; }
 .vs-board { display: flex; gap: 10px; justify-content: center; margin: 6px 0 10px; }
 .vs-board div { flex: 1; max-width: 140px; border-radius: 16px; background: rgba(60, 100, 150, .08); padding: 8px 6px; display: grid; gap: 2px; }
 .vs-board span { font-size: 13px; font-weight: 800; color: var(--ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

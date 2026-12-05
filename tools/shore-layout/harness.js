@@ -7,7 +7,7 @@ async function launch(opts = {}) {
   const { width = 390, height = 844, dpr = 1, save = {}, query = '?pr=0.4', mobile = true, init = null } = opts;
   const browser = await chromium.launch({
     executablePath: process.env.CHROME || '/usr/bin/google-chrome',
-    args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'],
+    args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'].concat(opts.args || []),
   });
   const context = await browser.newContext({
     viewport: { width, height }, deviceScaleFactor: dpr, isMobile: mobile, hasTouch: mobile, serviceWorkers: 'block',

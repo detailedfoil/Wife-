@@ -33,6 +33,11 @@
   const gameTitle = (id) => (PN.GAMES[id] ? tr(PN.GAMES[id].title) : id);
   const iOwn = (id) => { try { return PN.Sim.gameOwned(PN.Game.state, id); } catch (e) { return false; } };
   const RACE_GAMES = {}; RACE_IDS.forEach((id) => { RACE_GAMES[id] = id; });
+  /* Co-op games (developer mode, 5 Dec 2026): both players build one thing together instead of playing against each other. Started by the
+     host like any game, with the 'coop' mode (no stakes, no winner). The game itself talks through PN.Games.net (Ice Cream Stack Co-op sends
+     each drop as 'cs'). Both players need developer mode on until the owner releases them. */
+  const COOP_GAMES = { stackco: 1 };
+  const devOk = (id) => !(PN.GAMES[id] && PN.GAMES[id].dev) || !!(PN.Game.state && PN.Game.state.dev);
   const local = /^(localhost|127\.\d+\.\d+\.\d+|\[::1\])$/.test(location.hostname) || /[?&]mp=local\b/.test(location.search);
 
   const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
@@ -205,12 +210,12 @@
       }
       return;
     }
-    if (m.kind === 'seat') { if (race && race.k === m.k && PN.Games.netIn) PN.Games.netIn(m); return; }   // Seat Shuffle: where the other player sat
+    if (m.kind === 'seat' || m.kind === 'cs') { if (race && race.k === m.k && PN.Games.netIn) PN.Games.netIn(m); return; }   // Seat Shuffle: where the other player sat; Stack Co-op: their drop   // Seat Shuffle: where the other player sat
     if (m.kind === 'score' || m.kind === 'end') {
       if (!race || race.k !== m.k) return;
       race.them.s = m.s | 0; race.them.t = m.t;
       if (m.n) { race.them.snap = m.n; race.them.snapAt = performance.now(); }
-      if (m.kind === 'end') { race.them.done = true; race.them.quit = !!m.quit; }
+      if (m.kind === 'end') { race.them.done = true; race.them.quit = !!m.quit; if (race.mode === 'coop' && race.state === 'on' && m.quit && PN.Games.netIn) PN.Games.netIn({ kind: 'cogone' }); }
       paintRace();
       if (race.waiter) race.waiter();
     }
@@ -262,7 +267,7 @@
     if (!friend) return;
     friend = null;
     if (race && race.state === 'stakes') { closeStake(); race = null; }
-    if (race) { race.them.gone = true; if (race.waiter) race.waiter(); }
+    if (race) { race.them.gone = true; if (race.waiter) race.waiter(); if (race.mode === 'coop' && race.state === 'on' && PN.Games.netIn) PN.Games.netIn({ kind: 'cogone' }); }
     if (PN.Game.friendGo) PN.Game.friendGo();
     UI().toast(msg, 'seal', '', 4200);
     paint();
@@ -315,20 +320,26 @@
     const k = uid(), seed = (Math.random() * 4294967296) >>> 0;
     askedK = k;
     race = { k, game, seed, lang: PN.isFi() ? 'fi' : 'en', me: { s: 0 }, them: { s: 0 }, state: 'asked', mine: true, mode: mode || 'fun', bet: null };
-    send('invite', { game, seed, k, lang: race.lang, mode: race.mode });
-    UI().toast(tr('Asked <b>{0}</b> to play against you at {1}...', fname(), gameTitle(game)), 'globe', '', 4000);
+    // co-op: how far behind the friend's phone each phone shows the other's turn, the same number on both (about a round trip and a bit, in seconds)
+    if (race.mode === 'coop') race.lag = Math.min(1.2, Math.max(0.3, 0.15 + 1.2 * (rtt == null ? 300 : rtt) / 1000));
+    send('invite', { game, seed, k, lang: race.lang, mode: race.mode, lag: race.lag });
+    UI().toast(mode === 'coop' ? tr('Asked <b>{0}</b> to play {1} with you...', fname(), gameTitle(game)) : tr('Asked <b>{0}</b> to play against you at {1}...', fname(), gameTitle(game)), 'globe', '', 4000);
     setTimeout(() => { if (race && race.k === k && race.state === 'asked') { race = null; askedK = null; UI().toast(tr('<b>{0}</b> did not answer.', fname()), 'globe', 'bad', 3600); } }, 30000);
   }
 
   async function gotInvite(m) {
-    if (!RACE_GAMES[m.game]) { send('answer', { k: m.k, yes: false, why: 'game' }); return; }
+    const coop = !!COOP_GAMES[m.game] && m.mode === 'coop';
+    if (!RACE_GAMES[m.game] && !coop) { send('answer', { k: m.k, yes: false, why: 'game' }); return; }
     if (amHost()) { send('answer', { k: m.k, yes: false, why: 'host' }); return; }   // only the host starts races
-    if (!lendable(m.game)) { send('answer', { k: m.k, yes: false, why: 'own' }); return; }
+    if (!devOk(m.game)) { send('answer', { k: m.k, yes: false, why: 'cannot' }); return; }   // a game still in developer mode: both need it on
+    if (!coop && !lendable(m.game)) { send('answer', { k: m.k, yes: false, why: 'own' }); return; }
     if (race || PN.Games.active || UI().modalOpen) { send('answer', { k: m.k, yes: false, why: 'busy' }); return; }
-    const title = gameTitle(m.game), mode = m.mode === 'all' || m.mode === 'stake' ? m.mode : 'fun';
+    const title = gameTitle(m.game), mode = coop ? 'coop' : m.mode === 'all' || m.mode === 'stake' ? m.mode : 'fun';
     if (mode === 'stake' && !myCoins()) { send('answer', { k: m.k, yes: false, why: 'coins' }); return; }
     PN.Audio.play('chirp');
-    const card = mode === 'all'
+    const card = mode === 'coop'
+      ? { title: tr('Play together!'), html: '<p>' + tr('<b>{0}</b> wants to play {1} with you.', fname(), title) + '</p><p class="note">' + tr('You take turns and build it together. One shared score, no winner.') + '</p>' }
+      : mode === 'all'
       ? { title: tr('Winner takes it all'), html: '<p>' + tr('<b>{0}</b> wants to play {1} against you.', fname(), title) + '</p><p>' + tr('Winner takes it all: the winner gets the coins they earn plus the coins the loser would have earned. The loser gets none from this game.') + '</p>' }
       : mode === 'stake'
         ? { title: tr('A game with stakes'), html: '<p>' + tr('<b>{0}</b> wants to play {1} against you.', fname(), title) + '</p><p>' + tr('You each pick an amount of coins to put in and see each other\'s. The smaller one counts: the winner gains it, the loser loses it, and a draw gives it back.') + '</p>' }
@@ -338,7 +349,8 @@
     if (!v) { send('answer', { k: m.k, yes: false, why: 'no' }); return; }
     const why = canRace();
     if (why !== true) { send('answer', { k: m.k, yes: false, why: 'cannot' }); return; }
-    race = { k: m.k, game: m.game, seed: m.seed >>> 0, lang: m.lang === 'fi' ? 'fi' : 'en', me: { s: 0 }, them: { s: 0 }, state: mode === 'stake' ? 'stakes' : 'wait', mode, bet: null };
+    race = { k: m.k, game: m.game, seed: m.seed >>> 0, lang: m.lang === 'fi' ? 'fi' : 'en', me: { s: 0 }, them: { s: 0 }, state: mode === 'stake' ? 'stakes' : 'wait', mode, bet: null,
+      lag: Math.min(1.2, Math.max(0.3, +m.lag || 0.5)) };
     send('answer', { k: m.k, yes: true });
     const k = m.k;
     if (mode === 'stake') { stakeScreen(); return; }
@@ -417,12 +429,14 @@
   function startRace(lag) {
     race.state = 'on';
     if (friend) race.name = friend.p.name;     // kept with the race, in case they leave before it is over
-    const ok = PN.Game.raceStart(race.game, { seed: race.seed, lang: race.lang, name: friend ? friend.p.name : '', lent: !iOwn(race.game) && lendable(race.game) });
+    const coop = race.mode === 'coop';
+    const ok = PN.Game.raceStart(race.game, { seed: race.seed, lang: race.lang, name: friend ? friend.p.name : '', lent: !coop && !iOwn(race.game) && lendable(race.game),
+      coop, me: amHost() ? 0 : 1, friend: coop && friend ? friend.p : null, lag: race.lag });
     if (!ok) { send('end', { k: race.k, s: 0, quit: true }); race = null; return; }
     PN.Games.hold(true);
     countIn(race.k, lag || 0);
-    PN.Games.net = { send: (kind, data) => send(kind, Object.assign({ k: race && race.k }, data)), tie: () => !!(friend && friend.p && String(oid) < String(friend.p.oid)) };
-    paintRace();
+    PN.Games.net = { send: (kind, data) => send(kind, Object.assign({ k: race && race.k }, data)), tie: () => !!(friend && friend.p && String(oid) < String(friend.p.oid)), rtt: () => rtt };
+    if (!coop) paintRace();
     let lastS = -1, lastAt = 0, lastSnapAt = 0;
     clearInterval(sender);
     sender = setInterval(() => {
@@ -434,8 +448,9 @@
       // with a live picture: 5 a second, small numbers only. Without: when the score changes, and once a second
       const withSnap = live.snap && now - lastSnapAt > 450;       // the drawn backup, twice a second; the real picture is sent separately
       if (withSnap || live.score !== lastS || now - lastAt > 1000) { lastS = live.score; lastAt = now; if (withSnap) lastSnapAt = now; send('score', { k: race.k, s: live.score, t: live.time == null ? null : Math.ceil(live.time), n: withSnap ? live.snap : undefined }); }
-      paintRace();
+      if (!coop) paintRace();
     }, 200);
+    if (coop) return;                     // a co-op game: both see the same game, so no corner picture or score pill
     startPip();
     startFrames();
   }
@@ -627,7 +642,7 @@
   /* the friend's score in the game's top bar */
   function paintRace() {
     let el = $('gVs');
-    if (!race || race.state !== 'on') { if (el) el.hidden = true; return; }
+    if (!race || race.state !== 'on' || race.mode === 'coop') { if (el) el.hidden = true; return; }
     if (!pip) startPip();
     if (!el) {
       el = document.createElement('div');
@@ -655,6 +670,7 @@
   async function verdict(coins) {
     if (!race || race.state !== 'over') return 0;
     const r = race;
+    if (r.mode === 'coop') { race = null; stopPip(); PN.Games.net = null; return 0; }   // nobody wins a co-op game: the result card shows both seals' share
     r.me.earned = Math.max(0, coins | 0);
     send('earned', { k: r.k, c: r.me.earned });   // what my game paid, for "winner takes it all"
     const needEarn = () => r.mode === 'all' && r.them.earned == null && !r.them.gone;
@@ -735,6 +751,13 @@
       if (!room || !friend) return false;
       if (race) { PN.Audio.play('nope'); return true; }
       if (!amHost()) { PN.Audio.play('nope'); UI().toast(tr('<b>{0}</b> is the host and starts the games. Wait for their invite.', fname()), 'globe', 'bad', 4200); return true; }
+      if (COOP_GAMES[id]) {                          // a co-op game: no competition modes to pick, the invite goes straight out
+        UI().closeSheet();
+        const why = canRace();
+        if (why !== true) { PN.Game.raceRefuse(why); return true; }
+        invite(id, 'coop');
+        return true;
+      }
       if (!RACE_GAMES[id]) { PN.Audio.play('nope'); UI().toast(tr('This game cannot be played online yet. Pick another one, or leave the room to play it alone.'), 'globe', 'bad', 4600); return true; }
       UI().closeSheet();
       startPick(id);

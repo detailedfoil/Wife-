@@ -1501,6 +1501,13 @@
     let blocks = [], cuts = [], cur = null, top = null;
     let score = 0, misses = 0, streak = 0, turn = 0, mode = 'idle', wait = 0, camY = 0, hopT = 1;
     const at = new T.Vector3(), from = new T.Vector3(), to = new T.Vector3();
+    /* Ice Cream Stack Co-op (developer mode, 5 Dec 2026): two seals take turns on one tower. co is null in the solo game, and every co-op
+       line below sits behind it, so the solo game runs exactly as before. The seal whose turn it is rides the sliding scoop; the other
+       sits on the tower top and watches. Online, the active phone decides each drop at the moment of the tap and sends the turn number and
+       the exact slide position; both phones then run the same rules on the same tower. The watching phone starts each slide one round
+       trip late, so its scoop is where the active player's was when the drop arrives. */
+    let co = null, mate = null, rig2 = null, riderRig = null, watchRig = null, whopT = 1;
+    const wat = new T.Vector3(), wfrom = new T.Vector3(), wto = new T.Vector3(), oldAt = new T.Vector3();
 
     function floe(w, d, n) {
       const g = new T.Group();
@@ -1602,15 +1609,30 @@
       cur = { g: floe(top.w, top.d, score + 1), axis, p: -R, v: speedAt(score), w: top.w, d: top.d };
       cur.g.position.set(top.x + (axis === 'x' ? -R : 0), top.y, top.z + (axis === 'z' ? -R : 0));
       mode = 'slide'; hopTo();
+      // online the slide's clock starts at the planned moment, not at the frame that got round to it (a slow phone draws few frames)
+      if (co) { cur.t0 = co.online && co.spawnAt ? Math.min(performance.now(), co.spawnAt) : performance.now(); co.spawnAt = 0; if (co.log) co.log.push(['spawn', turn, co.active, Math.round(performance.timeOrigin + cur.t0)]); coTurn(); }
     }
     function fall(g, sx, sz) { cuts.push({ g, vx: sx * 1.6, vz: sz * 1.6, vy: 0, rx: sz * 2.4, rz: -sx * 2.4 }); }
+    /* A tap or a key. In co-op only the seal whose turn it is can drop, once per scoop; online the drop goes to the friend first. */
     function drop() {
       if (mode !== 'slide') return;
+      if (co) {
+        if (!coMine()) { coNudge(); return; }
+        if (co.online) {                              // the scoop lands where it is at the very moment of the tap, even between frames
+          const tt = slideT(); cur.p = slideAt(tt); co.landTime = performance.now();
+          if (cur.axis === 'x') cur.g.position.x = top.x + cur.p; else cur.g.position.z = top.z + cur.p;
+          if (!co.solo && PN.Games.net) PN.Games.net.send('cs', { n: turn, p: cur.p, t: tt });
+        }
+      }
+      place();
+    }
+    function place() {
       const x = cur.axis === 'x', c = x ? top.x : top.z, size = x ? top.w : top.d;
       const delta = cur.p, ad = Math.abs(delta), sgn = delta < 0 ? -1 : 1;
       if (ad >= size) {                                        // clean past the tower: the floe is lost
         fall(cur.g, x ? sgn : 0, x ? 0 : sgn); cur = null; hopTo();
         misses++; streak = 0; A.play('nope'); actor.gesture('no', true);
+        if (co) coLanded('miss');
         mode = 'rest'; wait = 0.75;
         return;
       }
@@ -1618,7 +1640,8 @@
       if (ad <= TOL) {                                         // spot on: nothing breaks, and a run of them wins some width back
         streak++;
         if (streak >= 3 && size < S0) keep = Math.min(S0, size + GROW);
-        K.big(tr('Perfect!')); A.play('match'); K.beat('perfect');
+        if (!co || !coLanded('perfect')) K.big(tr('Perfect!'));
+        A.play('match'); K.beat('perfect');
         puffs.emit(top.x, top.y + 0.1, top.z, 10, 1.6, 0.1, 0.5, 4);
       } else {
         streak = 0; keep = size - ad; mid = c + delta / 2;
@@ -1626,6 +1649,7 @@
         off.position.set(x ? oc : top.x, top.y, x ? top.z : oc);
         fall(off, x ? sgn : 0, x ? 0 : sgn);
         A.play('pop'); K.beat('cut');
+        if (co) coLanded('cut', ad / size);
       }
       top = { x: x ? mid : top.x, z: x ? top.z : mid, w: x ? keep : top.w, d: x ? top.d : keep, y: top.y + BH };
       cur.g.scale.set(top.w, 1, top.d); cur.g.position.set(top.x, top.y - BH, top.z);
@@ -1651,9 +1675,123 @@
         const batch = new T.Mesh(geometry, batchCream);
         history.push(batch); view.scene.add(batch);
       }
-      score++; K.score(score); K.hint('');
-      if (score % 10 === 0) { A.play('award'); actor.gesture('happy', true); }
+      score++; K.score(co ? co.points : score); K.hint('');
+      if (score % 10 === 0) { A.play('award'); actor.gesture('happy', true); if (co) mate.gesture('happy', true); }
       mode = 'rest'; wait = 0.16;
+      if (co) coPass();
+    }
+    /* ---------- co-op: turns, the second seal, the friend's drops ---------- */
+    /* Online co-op slides follow the clock: seconds since the scoop appeared -> where it is (from the left end, back and forth). */
+    const slideAt = (tt) => { const s = tt * Math.abs(cur.v) % (4 * R); return s <= 2 * R ? s - R : 3 * R - s; };
+    const slideT = () => (performance.now() - cur.t0) / 1000;
+    const coMine = () => co.solo || !co.online || co.active === co.me;
+    const coRigOf = (p) => ((co.online ? p === co.me : p === 0) ? view.rig : rig2);
+    const coSeal = (p) => (coRigOf(p) === view.rig ? actor : mate);
+    /* How far behind its friend each phone shows the friend's turn. It must be the same number on both phones (the host picks it from the
+       round trip when it invites), and the guest starts the very first scoop half of it late: then, turn after turn, each phone watches the
+       other's scoop about half of it behind, which is more than the message takes to arrive, so the drop is there before it is needed. */
+    const coLag = () => co.lag;
+    /* Whose turn it is, at the top of the screen: both names, the active one lit, and what to do. */
+    function coPaint() {
+      if (!co.el) return;
+      const esc = PN.UI.esc, a = co.active, mine = coMine();
+      const chip = (p) => '<span class="co-who' + (p === a ? ' on' : '') + (co.solo && p !== co.me && co.online ? ' gone' : '') + '">' + esc(co.names[p] || '') + '</span>';
+      const say = co.solo ? tr('Finish the ice cream on your own!') : co.online ? (mine ? tr('Your turn! Tap to drop the scoop.') : tr('{0}’s turn. Watch the scoop!', esc(co.names[a] || ''))) : tr('{0}’s turn. Tap to drop the scoop.', esc(co.names[a] || ''));
+      co.el.className = 'co-turn' + (mine && co.online ? ' mine' : '');
+      co.el.innerHTML = '<div class="co-names">' + chip(0) + '<span class="co-and">+</span>' + chip(1) + '</div><b class="co-say">' + say + '</b>';
+    }
+    function coNudge() {                                 // a tap on the friend's turn: a little shake of the banner, nothing else
+      A.play('tap', 0.2);
+      if (!co.el) return;
+      co.el.classList.remove('nudge'); void co.el.offsetWidth; co.el.classList.add('nudge');
+    }
+    /* A new scoop is sliding. If the turn has passed to the other seal, the two swap places with a hop and a soft chime. */
+    function coTurn() {
+      const rider = coRigOf(co.active);
+      if (rider !== riderRig) {
+        oldAt.copy(at);
+        riderRig = rider; watchRig = rider === view.rig ? rig2 : view.rig;
+        from.copy(wat); at.copy(wat); hopT = 0;
+        wfrom.copy(oldAt); wat.copy(oldAt); whopT = 0;
+        A.play('word');
+        if (co.el) { co.el.classList.remove('swap'); void co.el.offsetWidth; co.el.classList.add('swap'); }
+      }
+      coPaint();
+      if (co.pending && co.pending.n === turn) { const m = co.pending; co.pending = null; coApply(m); }
+    }
+    /* A scoop has landed (or missed): count it for the seal who dropped it, and both seals react. Returns true if it said something itself. */
+    function coLanded(kind, cut) {
+      const p = co.active, s = co.pl[p], me = coSeal(p), other = coSeal(1 - p);
+      if (kind === 'miss') { me.gesture('sad', true); other.gesture('surprise', true); co.run = 0; co.runBy = 0; return false; }
+      s.placed++; co.points++;
+      if (kind === 'perfect') {
+        s.perfect++; co.points++; co.run++; co.runBy |= 1 << p; co.best = Math.max(co.best, co.run);
+        me.gesture('happy', true); other.gesture('clap', true);
+        if (co.runBy === 3 && co.run >= 2) {             // perfects in a row from both seals
+          K.big(tr('Teamwork!')); A.play('sparkle');
+          puffs.emit(top.x, top.y + 0.2, top.z, 16, 2.2, 0.1, 0.7, 5);
+          return true;
+        }
+        return false;
+      }
+      co.run = 0; co.runBy = 0;
+      if (cut > 0.4) { me.gesture('shake', true); other.gesture('surprise', true); } else other.gesture('nod', true);
+      return false;
+    }
+    /* After a scoop lands, the turn passes. The watching phone waits one round trip longer before the friend's scoop starts to slide. */
+    function coPass() {
+      if (!co.solo) co.active = 1 - co.active;
+      if (co.online && !co.solo && !coMine()) wait += coLag();
+      // online the next scoop starts by the clock, counted from the moment the scoop really landed (the tap, or the friend's tap replayed),
+      // not from the frame that got round to it, so a stutter on either phone cannot push the two phones apart
+      if (co.log) co.log.push(['land', turn, co.landTime ? 'ideal' : 'now', Math.round(performance.timeOrigin + (co.landTime || performance.now())), Math.round(wait * 1000)]);
+      co.spawnAt = (co.landTime || performance.now()) + wait * 1000; co.landTime = 0;
+    }
+    /* The friend's drop: they tapped t seconds into their slide, at p. This phone's slide runs a little behind theirs, so usually it just
+       carries on until it reaches t and lands right there, the same slide the friend saw. If this phone is ahead after all, the scoop
+       glides back the last bit (quicker the closer it is) instead of jumping. */
+    function coApply(m) {
+      if (!cur || mode !== 'slide' || m.n !== turn) return;
+      const mine = slideT(); co.dbg = [+mine.toFixed(2), m.t == null ? null : +m.t.toFixed(2)];   // for the tests: this phone's slide time and the friend's when the drop arrived
+      if (m.t != null && mine < m.t) { cur.landAt = m.t; cur.to = m.p; co.jump = 0; return; }
+      cur.p = slideAt(mine);
+      co.jump = Math.abs(cur.p - m.p);
+      if (m.t != null) co.glideFrom = cur.t0 + m.t * 1000;   // for the timing of the next turn it counts as landing when the friend tapped                 // how far this phone's scoop was from where the friend dropped it (the tests watch it)
+      cur.from = cur.p; cur.to = m.p; cur.gt = 0; cur.gd = Math.min(0.22, 0.05 + co.jump * 0.06);
+      mode = 'glide';
+    }
+    /* The friend left: no more waiting for them. This seal takes every turn from now on, and the game goes on. */
+    function coAlone() {
+      if (co.solo) return;
+      co.solo = true; co.pending = null;
+      if (mate) mate.gesture('wave', true);
+      K.hint(tr('{0} had to go. You can finish the ice cream on your own.', PN.UI.esc(co.names[1 - co.me] || tr('Your friend'))));
+      if (co.active !== co.me) { co.active = co.me; if (cur && mode === 'slide') coTurn(); }
+      coPaint();
+    }
+    function coFriend(p) {                               // the second seal: the friend's own, or a stand-in on one phone
+      if (mate) { rig2.remove(mate.g); mate.dispose(); mate = null; }
+      const st = PN.Game.state, look = p && p.appearance ? p.appearance : { coat: st.appearance && st.appearance.coat === 'silver' ? 'brown' : 'silver', belly: 'pearl', marking: 'charcoal' };
+      mate = new PN.Seal({ stage: p ? U.clamp(p.stage | 0, 0, 2) : 2, appearance: look });
+      mate.freeY = true; mate.shadow.visible = false;
+      if (p && p.wearing) ['head', 'neck', 'face', 'back'].forEach((slot) => { const id = p.wearing[slot]; if (id && PN.items[id]) mate.setWear(slot, id); });
+      if (!rig2) { rig2 = new T.Group(); view.scene.add(rig2); }
+      rig2.add(mate.g);
+      rig2.scale.setScalar(0.8 / mate.size);
+      mate.heading = PI / 4; mate.g.rotation.y = PI / 4;
+    }
+    function coStart(cfg) {
+      co = { log: PN.Games.coLog ? [] : null, online: !!cfg.online, me: cfg.me, names: cfg.names, active: 0, solo: false, pending: null, lag: Math.min(1.2, Math.max(0.3, +cfg.lag || 0.5)),
+        pl: [{ placed: 0, perfect: 0 }, { placed: 0, perfect: 0 }], points: 0, run: 0, runBy: 0, best: 0, el: null };
+      coFriend(cfg.friend);
+      rig2.visible = true;
+      riderRig = coRigOf(0); watchRig = riderRig === view.rig ? rig2 : view.rig;
+      wat.set(-0.5, 0, 0.5); whopT = 1;
+      const el = co.el = document.createElement('div');
+      el.setAttribute('role', 'status');
+      document.getElementById('gamehud').appendChild(el);
+      PN.Games.lastCo = null;
+      coPaint();
     }
     return {
       label: 'Scoops', hint: 'Tap to stack the ice cream. Keep your cone balanced!',
@@ -1663,8 +1801,11 @@
       },
       view: () => view,
       peek: () => (cur && mode === 'slide' ? cur.p : null),
-      start() {
+      start(coop) {                                   // coop: Ice Cream Stack Co-op's set-up (see stackco below); none in the solo game
         if (!view) build();
+        if (co && co.el) co.el.remove();
+        co = null;
+        if (rig2) rig2.visible = false;
         blocks.concat(cuts.map((c) => c.g)).forEach((g) => {
           view.scene.remove(g);
           const geo = g.children[0].geometry;
@@ -1681,8 +1822,23 @@
         cast(view, 0.8, false);
         face(PI / 4);
         at.set(0, 0, 0);
+        if (coop) coStart(coop);
       },
-      go() { spawn(); },
+      go() {
+        if (co && co.online && co.me !== 0) { mode = 'rest'; wait = co.lag / 2; co.spawnAt = performance.now() + wait * 1000; return; }   // the guest watches the first scoop a little behind
+        spawn();
+      },
+      remote(m) {                                     // co-op online: the friend's drop, or word that they have gone
+        if (!co || !co.online) return;
+        if (m.kind === 'cogone') { coAlone(); return; }
+        if (m.kind !== 'cs' || co.solo || co.active === co.me) return;   // only the friend's own turns come from the friend
+        const n = m.n | 0, p = +m.p, t = m.t == null || !isFinite(+m.t) ? null : Math.max(0, +m.t);
+        if (!isFinite(p) || Math.abs(p) > R + 0.01) return;
+        if (n === turn && cur && mode === 'slide') coApply({ n, p, t });
+        else if (n === turn + 1) { co.pending = { n, p, t }; co.early = (co.early || 0) + 1; }    // it beat this phone's own (delayed) start of that scoop
+      },
+      stop() { if (co && co.el) co.el.remove(); if (co) co.el = null; },
+      coInfo: () => (co ? { active: co.active, me: co.me, solo: co.solo, turn, mode, points: co.points, layers: score, pl: co.pl, best: co.best, jump: co.jump, log: co.log, early: co.early || 0, dbg: co.dbg, top: top && [top.x, top.z, top.w, top.d] } : null),   // for the tests
       pointer(type) { if (type === 'down') drop(); },
       key(k) { if (k === ' ' || k === 'Enter' || k === 'ArrowDown' || k === 'ArrowUp') drop(); },
       update(dt, playing) {
@@ -1698,14 +1854,29 @@
         camY = U.damp(camY, top.y, 4, dt);
         view.camera.position.set(k, camY + 1.2 + k, k);
         view.camera.lookAt(0, camY + 1.2, 0);
-        if (cur && mode === 'slide' && playing) {
+        if (cur && mode === 'slide' && playing && co && co.online) {
+          // online co-op: the slide follows the clock, not the frames, so a phone that stutters (or a tab in the background) still
+          // shows the scoop where it really is: from the left end, back and forth across 2R every 2R / v seconds
+          const tt = slideT();
+          cur.p = slideAt(tt);
+          if (cur.landAt != null && tt >= cur.landAt) { cur.p = cur.to; co.landTime = cur.t0 + cur.landAt * 1000; }   // the moment the friend tapped: land where they did
+          if (cur.axis === 'x') cur.g.position.x = top.x + cur.p; else cur.g.position.z = top.z + cur.p;
+          if (cur.landAt != null && tt >= cur.landAt) place();
+        } else if (cur && mode === 'slide' && playing) {
           cur.p += cur.v * dt;
           if (cur.p > R) { cur.p = 2 * R - cur.p; cur.v = -cur.v; } else if (cur.p < -R) { cur.p = -2 * R - cur.p; cur.v = -cur.v; }
           if (cur.axis === 'x') cur.g.position.x = top.x + cur.p; else cur.g.position.z = top.z + cur.p;
           if (score === 0 && Math.abs(cur.p) < TOL * 0.5) K.beat('now');   // tutorial: the first scoop waits right over the tower for the tap
         }
+        if (co && cur && mode === 'glide' && playing) {   // co-op: the friend's scoop slides to where they dropped it, then lands
+          cur.gt = Math.min(1, cur.gt + dt / cur.gd);
+          cur.p = U.lerp(cur.from, cur.to, cur.gt * cur.gt * (3 - 2 * cur.gt));
+          if (cur.axis === 'x') cur.g.position.x = top.x + cur.p; else cur.g.position.z = top.z + cur.p;
+          if (cur.gt >= 1) { cur.p = cur.to; co.landTime = co.glideFrom || 0; co.glideFrom = 0; place(); }
+        }
         if (mode === 'rest' && playing) {
           wait -= dt;
+          if (co && co.online && cur == null && misses < 1 && co.spawnAt) wait = (co.spawnAt - performance.now()) / 1000;
           if (wait <= 0) {
             if (misses >= 1) { mode = 'reveal'; revealT = 0; }
             else spawn();
@@ -1738,7 +1909,11 @@
           view.camera.position.lerp(target, progress);
           const focus = new T.Vector3(0, camY + 1.2, 0).lerp(revealCentre, progress);
           view.camera.lookAt(focus);
-          if (mode === 'reveal' && revealT >= 3.6) { mode = 'done'; K.over(tr('Sweet!')); }
+          if (mode === 'reveal' && revealT >= 3.6) {
+            mode = 'done';
+            if (co) PN.Games.lastCo = { names: co.names.slice(), me: co.online ? co.me : -1, online: co.online, solo: co.solo, pl: co.pl.map((o) => Object.assign({}, o)), layers: score, points: co.points, best: co.best };
+            K.over(tr(co ? 'Sweet teamwork!' : 'Sweet!'));
+          }
         }
         // she rides the sliding floe, and hops across to each new one
         if (cur) to.set(cur.g.position.x, top.y + BH, cur.g.position.z); else to.set(top.x, top.y, top.z);
@@ -1747,7 +1922,18 @@
           const e = hopT * hopT * (3 - 2 * hopT);
           at.lerpVectors(from, to, e); at.y += Math.sin(PI * hopT) * 0.55;
         } else at.copy(to);
-        view.rig.position.copy(at);
+        (co ? riderRig : view.rig).position.copy(at);
+        if (co) {                                     // the watching seal sits at the front corner of the tower top
+          const d = Math.min(0.5, 0.33 * Math.min(top.w, top.d));
+          wto.set(top.x - d * 0.7, top.y, top.z + d * 0.7);
+          if (whopT < 1) {
+            whopT = Math.min(1, whopT + dt / HOP);
+            const e = whopT * whopT * (3 - 2 * whopT);
+            wat.lerpVectors(wfrom, wto, e); wat.y += Math.sin(PI * whopT) * 0.55;
+          } else wat.copy(wto);
+          watchRig.position.copy(wat);
+          mate.update(dt, clock, null);
+        }
         for (let i = cuts.length - 1; i >= 0; i--) {
           const c = cuts[i];
           c.vy -= 14 * dt;
@@ -3273,6 +3459,16 @@
      page that does not ask for that file, or an old copy of the file itself; either way the new one is fetched here. */
   if (!(PN.Coffee && PN.Coffee.V >= 4)) { const sc = document.createElement('script'); sc.src = 'js/coffee.js?v=4'; document.head.appendChild(sc); }
 
+  /* Ice Cream Stack Co-op: the same game and tower with two seals taking turns (developer mode). Online it is played in a room with a friend
+     (online.js sends the set-up in the race info); otherwise both seals share one phone and the players pass it between turns. */
+  G.ext.stackco = Object.assign({}, stack, {
+    label: 'Points', hint: 'Take turns dropping scoops on one ice cream. Each scoop sits on the last one.',
+    start() {
+      const v = PN.Games.versusInfo(), st = PN.Game.state, mine = String(st.name || '');
+      if (v && v.coop) stack.start({ online: true, me: v.me ? 1 : 0, names: v.me ? [v.name || tr('Your friend'), mine] : [mine, v.name || tr('Your friend')], friend: v.friend || null, lag: v.lag });
+      else stack.start({ online: false, me: -1, names: [mine, tr('label|Friend')], friend: null });
+    },
+  });
   G.ext.swim = swim; G.ext.stack = stack; G.ext.puff = puff; G.ext.piano = piano; G.ext.type = typer; G.ext.toss = toss; G.ext.curl = curl; G.ext.sled = sled; G.ext.bj = bj; G.ext.sauna = sauna; G.ext.loyly = loyly;
 })(window.PN = window.PN || {});
 

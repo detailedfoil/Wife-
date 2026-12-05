@@ -735,6 +735,7 @@
   G.raceStart = function (id, versus) {
     if (G.raceReady() !== true) return false;
     if (!PN.GAMES[id] || (!S.gameOwned(state, id) && !(versus && versus.lent && !PN.GAMES[id].dev)) || (PN.GAMES[id].ext && !PN.Games.ext[id])) return false;
+    if (PN.GAMES[id].dev && !state.dev) return false;   // a game still in developer mode never starts outside it, even from a friend's invite
     UI.closeSheet();
     seal.halt();
     PN.Games.start(id, versus);
@@ -1352,9 +1353,33 @@
     if (PN.Online && PN.Online.autoRace(id)) return;     // in a room with a friend: a race with them, never a game alone
     const c = S.canPlay(state);
     if (!c.ok) { if (PN.Track) PN.Track.blocked(id, c.why); refuse(c.why); return; }
+    if (PN.GAMES[id].coop) { coopPick(id); return; }    // a co-op game (developer mode): with a friend online, or two seals on one phone
     seal.halt();
     PN.Games.start(id);
   };
+  /* A co-op game with no friend in the room yet: play online (make or join a room, then the host taps the game again) or pass one phone. */
+  async function coopPick(id) {
+    if (PN.GAMES[id].dev && !state.dev) return;
+    UI.closeSheet();
+    const v = await UI.modal({ title: tr(PN.GAMES[id].title), html: '<p>' + tr('Two seals take turns building one ice cream together.') + '</p><p class="note">' + tr('Online: each of you plays on your own phone. One phone: pass it to the other player between turns.') + '</p>',
+      actions: [{ label: tr('Play with a friend online'), value: 'online' }, { label: tr('Two seals, one phone'), value: 'one', cls: 'ghost' }, { label: tr('Not now'), value: 0 }] });
+    if (v === 'online') {
+      if (PN.Online) { await PN.Online.open(); if (PN.Online.room && !PN.Online.friend) UI.toast(tr('When your friend is in the room, tap {0} again to start.', tr(PN.GAMES[id].title)), 'globe', '', 5200); }
+      return;
+    }
+    if (v !== 'one' || blocked() || bedBusy || PN.Games.active) return;
+    const c = S.canPlay(state);
+    if (!c.ok) { refuse(c.why); return; }
+    seal.halt();
+    PN.Games.start(id);
+  }
+  /* The extra lines on a co-op result card: both seals' share, and the longest run of perfects in a row. Nobody is ranked. */
+  function coopLines(co) {
+    if (!co) return '';
+    const esc = UI.esc, row = (p) => '<div class="co-row' + (p === co.me ? ' me' : '') + '"><b>' + esc(co.names[p] || '') + (p === co.me ? ' ' + tr('(you)') : '') + '</b><span>' + tr('{0} scoops', co.pl[p].placed) + '</span><span>' + tr('{0} perfect', co.pl[p].perfect) + '</span></div>';
+    return '<div class="co-result"><p class="co-total">' + tr('{0} scoops stacked together', co.layers) + '</p>' + row(0) + row(1)
+      + '<p class="note">' + tr('Longest run of perfect scoops in a row: {0}', co.best) + '</p>' + (co.solo ? '<p class="note">' + tr('Your friend left part way, so you finished it on your own.') + '</p>' : '') + '</div>';
+  }
   G.endGame = async function (id, score, r) {
     W.stage(false); W.setCamMode('home');
     UI.showHud(true);
@@ -1373,8 +1398,9 @@
     seal.gesture(lost ? 'sad' : r.best ? 'happy' : 'clap'); A.play(lost ? 'sad' : r.best ? 'award' : 'coin');
     const title = tr(gm.title);
     const unit = tr((state.settings.mumMode && gm.mumUnit) || gm.unit || (id === 'catch' ? 'fish caught' : (score === 1 ? 'bounce' : 'bounces')));
+    const co = gm.coop ? PN.Games.lastCo : null; PN.Games.lastCo = null;
     let html = lost ? '<p>' + tr('You woke a pufferfish. No coins this time.') + '</p>'
-      : '<div class="bigscore">' + (gm.low ? PN.mmss(score) : score) + '</div><p>' + unit + (r.best ? tr('. <b>A new best!</b>') : '.') + '</p><div class="loot">' + coinChip(r.coins)
+      : '<div class="bigscore">' + (gm.low ? PN.mmss(score) : score) + '</div><p>' + unit + (r.best ? tr('. <b>A new best!</b>') : '.') + '</p>' + coopLines(co) + '<div class="loot">' + coinChip(r.coins)
       + r.fish.map((f) => itemChip(f.id, f.n)).join('') + '</div>';
     html = '<div class="result-body"><div class="result-summary">' + html + '</div><div class="result-details">';
     // why the coins are what they are: how happy she was, and muck; then what this game did to her happiness

@@ -2,7 +2,7 @@
    Fish, food, things to wear, things for the shore, finds, Finnish words, awards. */
 (function (PN) {
   /* When the game was last changed. Stamped by hand each time the game is updated. */
-  PN.UPDATED = '4 Dec 2026, 12:35';
+  PN.UPDATED = '5 Dec 2026, 22:35';
   /* An update stamp as a number that sorts by time. Compared as text, "10 Dec" would come before "18 Nov". */
   PN.stampKey = function (s) {
     const m = /^\s*(\d{1,2}) ([A-Za-z]{3}) (\d{4}),? (\d{1,2}):(\d{2})\s*$/.exec(String(s || ''));
@@ -349,6 +349,7 @@
     catch: { len: 45, joyMul: 1.05, price: 0, muck: 6, title: 'Fish Rain', icon: 'fish', tint: 'sea', text: 'Slide left and right to catch the fish.', best: 'bestCatch', pay: [0.779, 1] },
     swim: { len: 55, price: 450, muck: 3, title: 'Swimmy Seal', icon: 'drop', tint: 'sea', text: 'Tap to swim. You get 3 goes, and the average of them determines your score.', best: 'best_swim', pay: [1.3, 1.03], unit: 'gaps swum on average', mumUnit: 'gaps swum' },
     stack: { len: 60, price: 575, muck: 6, title: 'Ice Cream Stack', icon: 'stack', tint: 'sea', text: 'Tap to stack each scoop neatly. Overhanging bits tumble off.', best: 'best_stack', pay: [0.78, 0.96], unit: 'scoops stacked' },
+    stackco: { len: 70, price: 0, dev: true, coop: true, muck: 6, title: 'Ice Cream Stack Co-op', icon: 'stack', tint: 'rose', text: 'Build one ice cream together, taking turns. Every scoop lands on the last one.', best: 'best_stackco', pay: [0.66, 0.96], unit: 'points' },   // developer mode (5 Dec 2026): two seals take turns on one tower, online with a friend or on one phone. Score = scoops + 1 per perfect, so pay is the solo stack's scaled down by the usual share of perfects (about 1.2 points a scoop); tuned again before release
     puff: { len: 45, price: 650, muck: 5, title: 'Puffer Sweeper', icon: 'flag', tint: 'warm', text: 'Minesweeper-style game. Find and flag the pufferfish.', best: 'best_puff', pay: [60.5, -0.3], low: true, quick: 10, unit: 'to clear the ice' },
     piano: { len: 75, price: 775, muck: 3, title: 'Kantele Tiles', icon: 'piano', tint: 'sky', text: 'Tap the musical tiles as they slide down the screen.', best: 'best_piano', pay: [0.2, 1], unit: 'tiles played' },
     toss: { len: 60, price: 700, muck: 10, title: 'Snowball Toss', icon: 'ball', tint: 'rose', text: 'Flick the snowball into the bucket, look out for the wind!', best: 'best_toss', pay: [3.2, 1], unit: 'baskets' },
@@ -415,7 +416,7 @@
   PN.TYPE = { lives: 3, mumLives: 5, show: 1.5, base: 0.56, perStart: 0.52, perDecay: 0.965, perFloor: 0.19, mumTime: 1.8 };   // about 30% more forgiving than before (27 Nov, by request)
   PN.typeWindow = (n, len, mum) => (PN.TYPE.base + len * Math.max(PN.TYPE.perFloor, PN.TYPE.perStart * Math.pow(PN.TYPE.perDecay, n))) * (mum ? PN.TYPE.mumTime : 1);
   PN.mmss = (s) => Math.floor(s / 60) + ':' + ('0' + Math.floor(s % 60)).slice(-2);
-  PN.GAME_ORDER = ['ball', 'shuffle', 'catch', 'swim', 'stack', 'puff', 'toss', 'piano', 'coffee', 'curl', 'type', 'sled', 'bj'];
+  PN.GAME_ORDER = ['ball', 'shuffle', 'catch', 'swim', 'stack', 'stackco', 'puff', 'toss', 'piano', 'coffee', 'curl', 'type', 'sled', 'bj'];
   PN.GAMES = GAMES;
   /* Left- or right-handed (4 Dec, for everyone): main.js sets the class from Settings. Games keep their bars and gauges on the side away from
      the playing hand, so the part you touch sits under your thumb. Right-handed is the default: bars on the left, the touch area on the right. */
@@ -448,7 +449,7 @@
      visiting helps in the games of their own skill. The numbers are in Sim.T (famBonusEach and below). */
   PN.SKILLS = {
     water: { icon: 'drop', tint: 'sea', name: 'Swimming', spec: 'Swimmer', games: ['catch', 'swim'] },
-    sport: { icon: 'ball', tint: 'warm', name: 'Sports', spec: 'Sporty', games: ['ball', 'stack', 'toss', 'curl', 'sled'] },
+    sport: { icon: 'ball', tint: 'warm', name: 'Sports', spec: 'Sporty', games: ['ball', 'stack', 'stackco', 'toss', 'curl', 'sled'] },
     brain: { icon: 'star', tint: 'sky', name: 'Brains', spec: 'Clever', games: ['shuffle', 'puff', 'piano', 'type', 'coffee', 'bj'] },
     care: { icon: 'heart', tint: 'rose', name: 'Care', spec: 'Cuddler', games: [] },   // cuddles and saunas
   };
