@@ -23,7 +23,7 @@ const speed = (s) => Math.hypot(s.vx, s.vy);
   const s = run(fresh(), 20, every(0.55, [0, 1]));
   ok(Math.abs(s.h) < 0.05, 'synced strokes keep the canoe straight', 'heading ' + f2(s.h));
   ok(s.pairs >= 35 && s.pairs * 2 === s.count, 'every stroke pair counts as in sync', s.pairs + ' pairs of ' + s.count + ' strokes');
-  ok(speed(s) > 4.5 && speed(s) < 7.5, 'synced cruising speed is brisk but sane', f2(speed(s)) + ' m/s');
+  ok(speed(s) > 9 && speed(s) < 14, 'synced cruising speed is brisk but sane', f2(speed(s)) + ' m/s');
   ok(s.best >= 35, 'the sync streak grows', 'best ' + s.best);
 }
 // 2. one paddle turns the other way, and stroke sides are mirrored
@@ -43,7 +43,7 @@ const speed = (s) => Math.hypot(s.vx, s.vy);
   run(s, 6);
   const v7 = speed(s) - s.river.cur(s.y);
   ok(v1 > v0 * 0.55 && v1 < v0 * 0.95, 'one second after the last stroke it is still gliding', f2(v0) + ' -> ' + f2(v1) + ' m/s through the water');
-  ok(v7 < 0.6, 'after a while it settles to the current', f2(v7) + ' m/s through the water');
+  ok(v7 < 1.0, 'after a while it settles to the current', f2(v7) + ' m/s through the water');
 }
 // 4. rotational inertia: a single stroke keeps turning the canoe after the push ends, then stops
 {
@@ -125,6 +125,61 @@ const speed = (s) => Math.hypot(s.vx, s.vy);
   const now = fresh(); Sim.stroke(now, 0); run(now, 1);
   const late = fresh(); run(late, 0.1); Sim.stroke(late, 0, late.t - 0.1); run(late, 0.9);
   ok(Math.abs(speed(now) - speed(late)) < 0.05, 'a late stroke catches up', f2(speed(now)) + ' vs ' + f2(speed(late)));
+}
+// 12. stage 4: obstacles never block the safe line, and the safe line stays in the river
+{
+  let blocked = 0, outside = 0, steep = 0, total = 0;
+  const perBand = [0, 0, 0, 0, 0];
+  for (let k = 1; k <= 30; k++) {
+    const R = Sim.River(k * 40503 >>> 0);
+    for (let i = 0; i < 125; i++) {
+      const sg = R.seg(i);
+      sg.obs.forEach((o) => { total++; perBand[R.band(i * R.SEG + 6)]++; o.circles.forEach(([x, y, r]) => { if (Math.abs(x - R.safe(y)) < r + 1.15) blocked++; }); });
+    }
+    for (let y = 0; y < 1500; y += 0.5) {
+      if (Math.abs(R.safe(y) - R.cx(y)) > R.hw(y) - 0.9) outside++;
+      steep = Math.max(steep, Math.abs(R.safe(y + 0.5) - R.safe(y)) / 0.5);
+    }
+  }
+  ok(total > 1500 && blocked === 0, 'no obstacle ever sits on the safe line', total + ' obstacles, ' + blocked + ' in the way');
+  ok(outside === 0, 'the safe line always stays well inside the river', outside + ' places outside');
+  ok(steep < 0.8, 'the safe line never swerves faster than a canoe can follow', 'steepest ' + f2(steep));
+  ok(perBand[0] < perBand[2] / 4, 'the lake is nearly clear, the obstacle stretch is busy', perBand.join(' / ') + ' by band');
+}
+/* a pretend player who steers along the safe line: one stroke on a side to turn, both together when lined up */
+function pilot(s, secs, slack = 0) {
+  let next = 0;
+  run(s, secs, (t) => {
+    if (t < next) return [];
+    next = t + 0.55 + slack;
+    const ahead = s.y + 5 + Math.hypot(s.vx, s.vy) * 0.6, tx = s.river.safe(ahead);
+    const want = Math.atan2(tx - s.x, ahead - s.y), err = Math.atan2(Math.sin(want - s.h), Math.cos(want - s.h)) - s.w * 0.35;
+    return err > 0.1 ? [0] : err < -0.1 ? [1] : [0, 1];
+  });
+  return s;
+}
+// 13. a careful player gets far; the river is playable all the way into the winding stretch
+{
+  const lost = [], far = [], fish = [];
+  for (let k = 1; k <= 12; k++) { const s = pilot(Sim.make(k * 7777 >>> 0), 200); lost.push(3 - s.lives); far.push(Math.round(s.dist)); fish.push(s.fish); }
+  const deep = far.filter((d) => d > 750).length;
+  ok(deep >= 9, 'a steady pilot reaches the winding stretch on most rivers', far.join(' '));
+  ok(fish.every((n) => n >= 8), 'and catches fish on the way', fish.join(' '));
+  console.log('     lives lost by the pilot: ' + lost.join(' '));
+}
+// 14. hitting things: a life each, a safe moment after, and the end
+{
+  const s = Sim.make(4242); const hits = []; let overAt = null;
+  for (let i = 0; i < 60 * 240 && !s.over; i++) {
+    if (i % 33 === 0) { Sim.stroke(s, 0); Sim.stroke(s, 1); }
+    Sim.step(s);
+    s.events.forEach((e) => { if (e.type === 'hit') hits.push(s.t); if (e.type === 'over') overAt = s.t; }); s.events.length = 0;
+  }
+  ok(hits.length === 3 && s.lives === 0 && s.over && overAt, 'paddling straight ahead blind loses all 3 lives and ends the run', hits.map(f2).join(', ') + ' s');
+  ok(hits.every((t, i) => !i || t - hits[i - 1] >= Sim.IMM - 0.01), 'after a hit the canoe is safe for ' + Sim.IMM + ' s');
+  ok(Sim.stroke(s, 0) === null, 'no paddling after the run is over');
+  const fishBefore = Sim.make(4242);
+  ok(fishBefore.lives === 3 && fishBefore.fish === 0, 'a new run starts with 3 lives and no fish');
 }
 console.log(fails ? fails + ' check(s) failed' : 'all canoe checks passed');
 process.exit(fails ? 1 : 0);

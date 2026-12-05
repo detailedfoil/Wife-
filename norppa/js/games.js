@@ -57,6 +57,8 @@
       sync: { at: 'top', lines: ['In sync! Keep paddling together for a sync streak and bonus points.'] },
       drift: { at: 'top', lines: ['Stop paddling and the river carries you along.'] },
       bank: { at: 'top', lines: ['Bumping the bank slows you down. Paddle on one side to steer away.'] },
+      fish: { at: 'top', lines: ['Fish! Each one you paddle over is worth 10 points.'] },
+      hit: { at: 'top', lines: ['Ouch! You have 3 lives. After a bump the canoe is safe for a moment.'] },
     },
     puff: {
       start: { do: 'tap', target: '#puffBoard .pf-c', glow: '#puffBoard', demo: 'tap', at: 'bottom', lines: ['Tap any tile to open it. The first tap is always safe.', 'Open every tile without waking a pufferfish. The quicker you clear it, the more coins.'] },

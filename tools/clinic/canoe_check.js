@@ -74,7 +74,7 @@ const paddle = (p, secs, pads, period = 550) => p.evaluate(([secs, pads, period]
   await paddle(a, 5, [0, 1]);
   const after = await sim(a);
   check('keys A and D together paddle in sync', after.pairs - before.pairs >= 10, (after.pairs - before.pairs) + ' pairs');
-  check('the canoe moves downstream at a good speed', after.dist - before.dist > 25 && after.v > 3.5, Math.round(after.dist - before.dist) + ' m, ' + after.v.toFixed(1) + ' m/s');
+  check('the canoe moves downstream at a good speed', after.dist - before.dist > 50 && after.v > 7, Math.round(after.dist - before.dist) + ' m, ' + after.v.toFixed(1) + ' m/s');
   check('the sync streak shows', await a.evaluate(() => document.querySelector('.cn-streak.on') !== null));
   const hud = await a.evaluate(() => ({ score: +document.getElementById('gScore').textContent, m: +document.getElementById('gTime').textContent }));
   check('score and metres on screen', hud.score >= hud.m && hud.m > 20, JSON.stringify(hud));
@@ -90,9 +90,23 @@ const paddle = (p, secs, pads, period = 550) => p.evaluate(([secs, pads, period]
   await a.waitForTimeout(3000);
   const d1 = await sim(a);
   check('with no paddling the canoe keeps drifting downstream', d1.y > d0.y + 1, (d1.y - d0.y).toFixed(1) + ' m in 3 s');
-  await paddle(a, 4, [0, 1]);
-  await a.evaluate(() => document.getElementById('gQuit').click());
-  check('the result card shows the canoe lines', await until(a, () => !!document.querySelector('#modalCard .cn-result'), 6000));
+  check('three lives on screen', await a.evaluate(() => document.querySelectorAll('.cn-lives i.on').length === 3));
+  // jump ahead to the stretch with logs, rocks and ice (a test shortcut), then paddle blind until all three lives are gone
+  await a.evaluate(() => { const s = PN.Games.ext.canoe.peek(), y = 330; s.y = s.prev.y = y; s.x = s.prev.x = s.river.safe(y); s.h = s.prev.h = 0; s.vx = 0; s.vy = 4; });
+  await a.waitForTimeout(1500);
+  const things = await a.evaluate(() => { const s = PN.Games.ext.canoe.peek(); let o = 0, f = 0; for (let i = 27; i < 36; i++) { const g = s.river.seg(i); o += g.obs.length; f += g.fish.length; } return { o, f }; });
+  check('logs, rocks and ice ahead in the obstacle stretch', things.o >= 6, JSON.stringify(things));
+  await shot(a, 'canoe_obstacles');
+  let lostShot = false;
+  for (let i = 0; i < 40; i++) {
+    await paddle(a, 1, [0, 1]);
+    const st = await a.evaluate(() => { const s = PN.Games.ext.canoe.peek(); return { lives: s.lives, over: s.over, imm: s.imm }; });
+    if (!lostShot && st.lives < 3 && st.imm > 1.2) { lostShot = true; await shot(a, 'canoe_hit'); }
+    if (st.over) break;
+  }
+  const end = await sim(a);
+  check('hitting obstacles costs lives and the third ends the run', await a.evaluate(() => PN.Games.ext.canoe.peek().over), 'at ' + Math.round(end.dist) + ' m');
+  check('the result card shows the canoe lines', await until(a, () => !!document.querySelector('#modalCard .cn-result'), 8000));
   await a.waitForTimeout(700);
   const res = await a.evaluate(() => document.querySelector('#modalCard').innerText);
   check('the result lists distance, sync and streak', /Distance|Matka/.test(res) && /sync|tahdissa/i.test(res), res.replace(/\s+/g, ' ').slice(0, 160));

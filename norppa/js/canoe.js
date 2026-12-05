@@ -21,11 +21,11 @@
      a calm lake, then narrower, then logs, rocks and ice, then rapids, then winding with a bit of everything. */
   const SEG = 12;
   const BANDS = [
-    { from: 0, name: 'lake', hw: 6.8, wob: 1.0, cur: 0.45, wind: 0 },
-    { from: 100, name: 'narrow', hw: 4.7, wob: 3.0, cur: 0.6, wind: 0 },
-    { from: 250, name: 'obstacles', hw: 5.4, wob: 2.4, cur: 0.75, wind: 0 },
-    { from: 500, name: 'rapids', hw: 4.5, wob: 2.0, cur: 1.6, wind: 0 },
-    { from: 750, name: 'winding', hw: 4.9, wob: 1.2, cur: 1.0, wind: 6 },
+    { from: 0, name: 'lake', hw: 6.8, wob: 1.0, cur: 0.9, wind: 0 },
+    { from: 100, name: 'narrow', hw: 4.7, wob: 3.0, cur: 1.2, wind: 0 },
+    { from: 250, name: 'obstacles', hw: 5.4, wob: 2.4, cur: 1.5, wind: 0 },
+    { from: 500, name: 'rapids', hw: 4.5, wob: 2.0, cur: 3.0, wind: 0 },
+    { from: 750, name: 'winding', hw: 4.9, wob: 1.2, cur: 2.0, wind: 6 },
   ];
   const bandAt = (y) => { let i = 0; while (i + 1 < BANDS.length && y >= BANDS[i + 1].from) i++; return i; };
   function blend(y, key) {                   // changes smoothly over the first 30 m of each band
@@ -35,18 +35,31 @@
   function catmull(p0, p1, p2, p3, t) {
     return 0.5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (3 * p1 - p0 - 3 * p2 + p3) * t * t * t);
   }
+  /* What is in the water, by band: obstacles per 12 m stretch, the kinds and how likely each is, and fish per stretch. */
+  const STUFF = [
+    { obs: 0.22, kinds: { ice: 1 }, fish: 0.6 },
+    { obs: 0.5, kinds: { rock: 0.6, ice: 0.4 }, fish: 0.55 },
+    { obs: 1.3, kinds: { log: 0.35, rock: 0.4, ice: 0.25 }, fish: 0.6 },
+    { obs: 1.4, kinds: { rock: 0.8, log: 0.2 }, fish: 0.5 },
+    { obs: 1.3, kinds: { rock: 0.45, log: 0.3, ice: 0.25 }, fish: 0.55 },
+  ];
+  const CLEAR = 1.45;                        // how far every obstacle keeps from the safe line (the canoe is 0.84 wide)
   function River(seed) {
-    const r = mulberry(seed), xs = [], ws = [];
-    let walk = 0, phase = 0;
+    const r = mulberry(seed), r2 = mulberry(seed ^ 0x9e3779b9), xs = [], ws = [], sl = [], segs = new Map();
+    let walk = 0, phase = 0, nextId = 1;
     function grow() {
       const i = xs.length, y = i * SEG;
-      if (y < 36) { xs.push(0); ws.push(BANDS[0].hw); return; }      // the start is straight and wide
+      if (y < 36) { xs.push(0); ws.push(BANDS[0].hw); sl.push(0); return; }      // the start is straight and wide
       const wob = blend(y, 'wob'), wind = blend(y, 'wind');
       walk = walk * 0.72 + (r() - 0.5) * 2 * wob;
       phase += 2 * PI * SEG / (105 + r() * 30);
       const prev = xs[i - 1];
       xs.push(clamp(walk + wind * Math.sin(phase), prev - 4.8, prev + 4.8));   // never steeper than about 1 in 2.5
-      ws.push(blend(y, 'hw') + (r() - 0.5) * 1.0);
+      const w = blend(y, 'hw') + (r() - 0.5) * 1.0;
+      ws.push(w);
+      // the safe line: a way through that is always clear, wandering across the river but never quicker than a canoe can follow
+      const room = Math.max(0, w - 1.7);
+      sl.push(clamp(sl[i - 1] + (r2() - 0.5) * 2.4, -room, room));
     }
     function at(arr, y) {
       const f = y / SEG, i = Math.floor(f);
@@ -54,9 +67,49 @@
       const g = (j) => arr[Math.max(0, j)];
       return catmull(g(i - 1), g(i), g(i + 1), g(i + 2), f - i);
     }
+    const cx = (y) => at(xs, y), hw = (y) => at(ws, y), safe = (y) => at(xs, y) + at(sl, y);
+    function pick(rng, kinds) { let v = rng(); for (const k in kinds) { v -= kinds[k]; if (v <= 0) return k; } return Object.keys(kinds)[0]; }
+    /* Stretch i of the river: its obstacles, fish, and the odd surprise. Made the first time it is asked for, the same on every phone. */
+    function seg(i) {
+      if (segs.has(i)) return segs.get(i);
+      const out = { obs: [], fish: [], wave: null, careful: false };
+      segs.set(i, out);
+      const y0 = i * SEG, yMid = y0 + SEG / 2;
+      if (y0 < 48) return out;                       // a quiet start
+      const rng = mulberry((Math.imul(seed, 31) + Math.imul(i, 2654435761)) >>> 0), b = bandAt(yMid), st = STUFF[b];
+      out.careful = b >= 2 && i % 13 === 7 && rng() < 0.7;     // now and then a tight stretch to steer through with care
+      const carefulRun = out.careful || (b >= 2 && i % 13 === 8 && seg(i - 1).careful);
+      const clear = carefulRun ? 1.2 : CLEAR;
+      let n = Math.floor(st.obs + (carefulRun ? 2 : 0) + rng());
+      const fits = (cs) => cs.every(([x, y, rad]) => Math.abs(x - safe(y)) > rad + clear && Math.abs(x - cx(y)) < hw(y) + 0.4
+        && out.obs.every((o) => o.circles.every(([ox, oy, orad]) => Math.hypot(ox - x, oy - y) > orad + rad + 0.25)));
+      for (let tries = 0; n > 0 && tries < 14; tries++) {
+        const kind = pick(rng, st.kinds), y = y0 + rng() * SEG, across = (rng() * 2 - 1) * (hw(y) - 0.4);
+        let o;
+        if (kind === 'log') {                        // a fallen trunk reaching out from one bank
+          const side = rng() < 0.5 ? -1 : 1, len = 2 + rng() * 1.8, ang = (rng() - 0.5) * 1.0;
+          const x1 = cx(y) + side * (hw(y) + 0.3), dx = -side * Math.cos(ang), dy = Math.sin(ang), cs = [];
+          for (let d = 0.25; d <= len; d += 0.45) cs.push([x1 + dx * d, y + dy * d, 0.28]);
+          o = { kind, circles: cs, x1, y1: y, x2: x1 + dx * len, y2: y + dy * len };
+        } else {
+          const rad = kind === 'rock' ? 0.42 + rng() * 0.38 : 0.55 + rng() * 0.5;
+          o = { kind, circles: [[cx(y) + across, y, rad]] };
+          o.x = o.circles[0][0]; o.y = y; o.r = rad;
+        }
+        if (!fits(o.circles)) continue;
+        o.id = nextId++; out.obs.push(o); n--;
+      }
+      let f = Math.floor(st.fish + rng() * 0.9);
+      for (let tries = 0; f > 0 && tries < 8; tries++) {
+        const y = y0 + rng() * SEG, x = rng() < 0.55 ? safe(y) : cx(y) + (rng() * 2 - 1) * (hw(y) - 0.9);
+        if (!out.obs.every((o) => o.circles.every(([ox, oy, orad]) => Math.hypot(ox - x, oy - y) > orad + 0.7))) continue;
+        out.fish.push({ id: nextId++, x, y, got: false }); f--;
+      }
+      if (b >= 3 && !carefulRun && rng() < 0.09) out.wave = { y: yMid, side: rng() < 0.5 ? -1 : 1, done: false };   // a big wave rolls in from one side
+      return out;
+    }
     return {
-      cx: (y) => at(xs, y),
-      hw: (y) => at(ws, y),
+      cx, hw, safe, seg, SEG,
       cur: (y) => blend(Math.max(0, y), 'cur'),
       band: (y) => bandAt(Math.max(0, y)),
       dir(y) { const d = at(xs, y + 1) - at(xs, y - 1), n = Math.hypot(d, 2); return [d / n, 2 / n]; },   // downstream, as [x, y]
@@ -70,8 +123,8 @@
      Water drag works on the speed through the water (the current moves the water), and is far stronger sideways than forward
      (the keel), which is what makes the canoe carve round a turn instead of skidding. */
   const C = {
-    STEP: 1 / 60, COOL: 0.15, RECOVER: 0.55, POWER: 0.28, THRUST: 0.62, LONE: 0.85, SYNC: 1.35, TURN: 0.72, WIN: 0.13,
-    KF: 0.42, KQ: 0.035, KL: 3.2, KW: 2.3, HALF: 1.4, BEAM: 0.42,
+    STEP: 1 / 60, COOL: 0.15, RECOVER: 0.55, POWER: 0.28, THRUST: 1.24, LONE: 0.85, SYNC: 1.35, TURN: 0.85, WIN: 0.13,
+    KF: 0.42, KQ: 0.0175, KL: 3.2, KW: 2.3, HALF: 1.4, BEAM: 0.42,
   };
   function make(seed, opts) {
     opts = opts || {};
@@ -79,6 +132,7 @@
       C, river: River((seed >>> 0) || 1), t: 0, x: 0, y: 4, vx: 0, vy: 0, h: 0, w: 0, startY: 4,
       last: [-9, -9], strokes: [], win: opts.win || C.WIN,
       streak: 0, best: 0, pairs: 0, count: 0, dist: 0, boost: 0, bankT: 0, events: [],
+      lives: opts.lives || 3, imm: 0, fish: 0, over: false, careful: -1,
     };
     s.prev = { x: s.x, y: s.y, h: s.h };
     return s;
@@ -99,6 +153,7 @@
   /* A paddle stroke. pad 0 is the left paddle, 1 the right. t is when it was pressed (on the sim's clock); now if left out.
      Returns null when that paddle is still too soon after its last stroke. */
   function stroke(s, pad, t) {
+    if (s.over) return null;
     if (t == null || t > s.t) t = s.t;
     if (t - s.last[pad] < C.COOL) return null;
     const eff = s.last[pad] < -5 ? 1 : clamp(Math.pow((t - s.last[pad]) / C.RECOVER, 1.5), 0.2, 1);   // a steady stroke every RECOVER seconds is fastest; mashing gives weak strokes
@@ -149,6 +204,8 @@
     s.boost = Math.max(0, s.boost - dt);
     s.bankT = Math.max(0, s.bankT - dt);
     banks(s, fx, fy);
+    s.imm = Math.max(0, s.imm - dt);
+    things(s, fx, fy);
     s.dist = Math.max(s.dist, s.y - s.startY);
   }
   /* The banks: the bow, the stern and the middle are kept inside the water; a bump bounces the canoe off and turns it away. */
@@ -171,8 +228,50 @@
     }
     if (hit > 0.6 && s.bankT <= 0) { s.bankT = 0.4; s.events.push({ type: 'bank', side, hard: hit }); }
   }
+  /* Obstacles, fish and waves near the canoe. The canoe is a line from stern to bow, BEAM wide. Hitting something costs a life
+     (then a moment of safety, IMM seconds, when bumps only bounce); the last life ends the run. Fish are caught by sailing over them. */
+  const IMM = 2;
+  function things(s, fx, fy) {
+    const R = s.river, ax = s.x - fx * C.HALF, ay = s.y - fy * C.HALF, bx = s.x + fx * C.HALF, by = s.y + fy * C.HALF;
+    const near = (px, py) => {                       // the closest point on the canoe's middle line
+      let k = ((px - ax) * (bx - ax) + (py - ay) * (by - ay)) / (4 * C.HALF * C.HALF);
+      k = clamp(k, 0, 1);
+      return [ax + (bx - ax) * k, ay + (by - ay) * k];
+    };
+    const i0 = Math.floor((s.y - 4) / SEG), i1 = Math.floor((s.y + 4) / SEG);
+    for (let i = i0; i <= i1; i++) {
+      const sg = R.seg(i);
+      if (sg.careful && s.careful !== i && Math.abs(s.y - i * SEG) < 4) { s.careful = i; s.events.push({ type: 'careful' }); }
+      if (sg.wave && !sg.wave.done && s.y >= sg.wave.y) {
+        sg.wave.done = true;
+        const d = R.dir(s.y), push = 2.6 * sg.wave.side;   // across the river
+        s.vx += d[1] * push; s.vy -= d[0] * push; s.w += 0.5 * sg.wave.side;
+        s.events.push({ type: 'wave', side: sg.wave.side });
+      }
+      for (const f of sg.fish) {
+        if (f.got) continue;
+        const [qx, qy] = near(f.x, f.y);
+        if (Math.hypot(f.x - qx, f.y - qy) < 0.8) { f.got = true; s.fish++; s.events.push({ type: 'fish', id: f.id, x: f.x, y: f.y }); }
+      }
+      if (s.over) continue;
+      for (const o of sg.obs) for (const [ox, oy, rad] of o.circles) {
+        const [qx, qy] = near(ox, oy), dx = qx - ox, dy = qy - oy, d = Math.hypot(dx, dy) || 0.001, lim = rad + C.BEAM;
+        if (d >= lim) continue;
+        const nx = dx / d, ny = dy / d;
+        s.x += nx * (lim - d); s.y += ny * (lim - d);
+        const vn = s.vx * nx + s.vy * ny;
+        if (vn < 0) { s.vx -= 1.3 * vn * nx; s.vy -= 1.3 * vn * ny; }
+        const ox2 = qx - s.x, oy2 = qy - s.y;
+        s.w -= (ox2 * ny - oy2 * nx) * 0.6;          // a knock at one end swings the canoe round
+        if (s.imm > 0) continue;
+        s.lives--; s.imm = IMM; s.vx *= 0.55; s.vy *= 0.55; s.streak = 0;
+        s.events.push({ type: 'hit', kind: o.kind, x: ox, y: oy, lives: s.lives });
+        if (s.lives <= 0) { s.over = true; s.strokes.length = 0; s.events.push({ type: 'over' }); }
+      }
+    }
+  }
   const speed = (s) => Math.hypot(s.vx, s.vy);
-  PN.CanoeSim = { C, BANDS, River, make, stroke, step, speed };
+  PN.CanoeSim = { C, BANDS, STUFF, IMM, River, make, stroke, step, speed };
 
   if (typeof THREE === 'undefined' || !PN.Games || !PN.Games.kit3d) return;
 
@@ -180,6 +279,7 @@
   const T = THREE, U = PN.U, W = PN.World, A = PN.Audio, tr = PN.L, G = PN.Games, K = G.kit, Sim = PN.CanoeSim;
   const CH = 24;                                   // the banks are built in pieces this long
   const STROKE_T = 0.55;                           // how long a paddle's swing takes on screen
+  const FISH_PTS = 10;
   const BAND_SAY = ['', 'The river narrows', 'Logs and rocks ahead!', 'Rapids!', 'Winding river'];
 
   const canoe = (() => {
@@ -188,8 +288,8 @@
     const seals = [null, null], holders = [], paddles = [], anim = [{ t: 9, entered: true }, { t: 9, entered: true }];
     const chunks = new Map(), firPool = [], rings = [];
     const cam = { yaw: 0, x: 0, z: 0, ready: false };
-    let roll = 0, rollV = 0, pitch = 0, idle = 0, band = 0, syncPts = 0, shown = '', wakeT = 0;
-    let hud = null, padEls = [], streakEl = null, tut = { left: 0, right: 0, both: false };
+    let shake = 0, roll = 0, rollV = 0, pitch = 0, idle = 0, band = 0, syncPts = 0, shown = '', wakeT = 0;
+    let hud = null, padEls = [], streakEl = null, livesEl = null, tut = { left: 0, right: 0, both: false };
     let bankMat = null;
 
     /* ---------- pictures painted once ---------- */
@@ -389,7 +489,62 @@
       for (const k of Array.from(chunks.keys())) if (k < k0 || k > k1) dropChunk(k);
       for (let k = k0; k <= k1; k++) if (!chunks.has(k)) makeChunk(k);
     }
-    function clearChunks() { for (const k of Array.from(chunks.keys())) dropChunk(k); }
+    function clearChunks() { for (const k of Array.from(chunks.keys())) dropChunk(k); clearThings(); }
+
+    /* ---------- rocks, logs, ice floes and fish: a picture for each one near the canoe ---------- */
+    const shownThings = new Map(), spare = { rock: [], log: [], ice: [], fish: [] };
+    let rockM = null, snowM = null, barkM = null, cutM = null, iceM = null;
+    function thingMesh(kind) {
+      if (spare[kind].length) return spare[kind].pop();
+      if (!rockM) {
+        rockM = U.mat(0x7d8792, { roughness: 1 }); snowM = U.mat(0xf6f9fb, { roughness: 1 });
+        barkM = U.mat(0x6e4b33, { roughness: 0.95 }); cutM = U.mat(0xd8b285, { roughness: 0.9 }); iceM = U.mat(0xdcecf3, { roughness: 0.5 });
+      }
+      if (kind === 'rock') return U.group(U.ball(1, rockM, 0, 0.1, 0, 1, 0.75, 0.9, 12), U.ball(0.86, snowM, 0, 0.42, 0, 1, 0.42, 0.85, 12));
+      if (kind === 'ice') return U.group(U.cyl(1, 0.94, 0.18, iceM, 0, 0.03, 0, 9), U.cyl(0.9, 1, 0.04, snowM, 0, 0.13, 0, 9));
+      if (kind === 'log') {
+        const g = new T.Group(), body = U.cyl(0.27, 0.27, 1, barkM, 0, 0, 0, 10);
+        body.rotation.z = PI / 2; g.add(body);
+        for (const e of [-0.5, 0.5]) { const end = U.cyl(0.22, 0.22, 0.02, cutM, e, 0, 0, 10); end.rotation.z = PI / 2; g.add(end); }
+        g.userData.body = body; g.userData.ends = [g.children[1], g.children[2]];
+        return g;
+      }
+      const f = PN.Props.fish(PN.items.ahven.look, true); f.scale.setScalar(0.55);
+      const g = U.group(f); g.userData.inner = f;
+      return g;
+    }
+    function showThing(t, kind) {
+      const m = thingMesh(kind);
+      m.userData.kind = kind; m.visible = true;
+      if (kind === 'log') {
+        const len = Math.hypot(t.x2 - t.x1, t.y2 - t.y1);
+        m.userData.body.scale.y = len; m.userData.ends[0].position.x = -len / 2; m.userData.ends[1].position.x = len / 2;
+        m.position.set((t.x1 + t.x2) / 2, 0.06, -(t.y1 + t.y2) / 2);
+        m.rotation.set(0, Math.atan2(t.y2 - t.y1, t.x2 - t.x1), 0);
+      } else if (kind === 'fish') { m.position.set(t.x, 0.2, -t.y); m.userData.phase = t.id * 1.7; }
+      else { m.scale.setScalar(t.r); m.position.set(t.x, kind === 'ice' ? -0.02 : -0.05, -t.y); m.rotation.y = t.id * 2.1; }
+      view.scene.add(m);
+      shownThings.set(t.id, m);
+    }
+    function hideThing(id) { const m = shownThings.get(id); if (!m) return; view.scene.remove(m); spare[m.userData.kind].push(m); shownThings.delete(id); }
+    function clearThings() { for (const id of Array.from(shownThings.keys())) hideThing(id); }
+    const keep = new Set();
+    function syncThings() {
+      const R = sim.river, i0 = Math.floor((sim.y - 16) / R.SEG), i1 = Math.floor((sim.y + 100) / R.SEG);
+      keep.clear();
+      for (let i = i0; i <= i1; i++) {
+        const sg = R.seg(i);
+        sg.obs.forEach((o) => { keep.add(o.id); if (!shownThings.has(o.id)) showThing(o, o.kind); });
+        sg.fish.forEach((f) => { if (f.got) return; keep.add(f.id); if (!shownThings.has(f.id)) showThing(f, 'fish'); });
+      }
+      for (const id of Array.from(shownThings.keys())) if (!keep.has(id)) hideThing(id);
+      shownThings.forEach((m) => {                   // the fish swim round and leap now and then
+        if (m.userData.kind !== 'fish') return;
+        const ph = clock * 2.2 + m.userData.phase, hop = Math.max(0, Math.sin(ph * 0.5)) ** 8;
+        m.userData.inner.rotation.y += 0.04; m.position.y = 0.12 + 0.06 * Math.sin(ph * 2) + hop * 0.5;
+        m.userData.inner.rotation.z = hop * 0.6;
+      });
+    }
 
     /* ---------- ripples on the water: the wake, paddle splashes and the gold ring of a stroke in sync ---------- */
     function buildRings() {
@@ -437,8 +592,9 @@
       hud = document.createElement('div'); hud.className = 'cn-pads';
       hud.innerHTML = [0, 1].map((p) => '<div class="cn-pad ' + (p ? 'r' : 'l') + '">' + PADDLE_SVG + '<b>' + tr(p ? 'Right paddle' : 'Left paddle') + '</b>' + (desk ? '<small>' + (p ? 'D / →' : 'A / ←') + '</small>' : '') + '</div>').join('');
       streakEl = document.createElement('div'); streakEl.className = 'cn-streak'; streakEl.setAttribute('role', 'status');
+      livesEl = document.createElement('div'); livesEl.className = 'cn-lives'; livesEl.setAttribute('aria-label', tr('Lives'));
       const gh = document.getElementById('gamehud');
-      gh.appendChild(hud); gh.appendChild(streakEl); gh.classList.add('cn-on');
+      gh.appendChild(hud); gh.appendChild(streakEl); gh.appendChild(livesEl); gh.classList.add('cn-on');
       padEls = Array.from(hud.querySelectorAll('.cn-pad'));
     }
     function flash(pad, sync) {
@@ -453,7 +609,11 @@
       if (n >= 2) { streakEl.innerHTML = tr('In sync') + ' <b>×' + n + '</b>'; streakEl.classList.remove('pulse'); void streakEl.offsetWidth; streakEl.classList.add('pulse'); }
     }
     const mult = () => 1 + Math.min(4, Math.floor(sim.streak / 4)) * 0.5;      // a long run of syncs is worth up to three times as much
-    const points = () => Math.floor(sim.dist) + syncPts;
+    const points = () => Math.floor(sim.dist) + sim.fish * FISH_PTS + syncPts;
+    function paintLives(lost) {
+      if (!livesEl) return;
+      livesEl.innerHTML = [0, 1, 2].map((i) => '<i class="' + (i < sim.lives ? 'on' : '') + (lost && i === sim.lives ? ' lost' : '') + '">♥</i>').join('');
+    }
 
     /* ---------- playing ---------- */
     function press(pad) {
@@ -488,6 +648,29 @@
           const R = sim.river, by = sim.y, bx = R.cx(by) + e.side * R.hw(by);
           puffs.emit(bx - e.side * 0.2, 0.3, -by, 10, 2.2, 0.09, 0.6, 7);
           K.beat('bank');
+        } else if (e.type === 'fish') {
+          hideThing(e.id);
+          A.play('gulp'); K.big('+' + FISH_PTS); K.caught('ahven', 1);
+          puffs.emit(e.x, 0.3, -e.y, 8, 1.6, 0.06, 0.5, 5);
+          ring(e.x, -e.y, 0.2, 1.2, 0.6, 0.6, 0xbfe9ff);
+          seals[0] && seals[0].gesture('chomp', true);
+          K.beat('fish');
+        } else if (e.type === 'hit') {
+          A.play('thud', 0.8); A.play('splash', 0.6);
+          seals.forEach((s) => s && s.gesture(e.lives > 0 ? 'surprise' : 'sad', true));
+          rollV += (Math.random() < 0.5 ? -1 : 1) * 2.2; pitch += 0.08; shake = 0.35;
+          puffs.emit(e.x, 0.3, -e.y, 16, 2.6, 0.08, 0.6, 7);
+          paintLives(true);
+          if (e.lives > 0) { K.big(tr(e.lives === 1 ? 'Last life!' : 'Ouch!'), 1); K.beat('hit'); }
+        } else if (e.type === 'over') {
+          K.over(tr(sim.dist > 600 ? 'What a trip!' : 'Out of lives!'));
+        } else if (e.type === 'careful') {
+          K.big(tr('Steer carefully!'), 1.4); A.play('word');
+        } else if (e.type === 'wave') {
+          K.big(tr('Big wave!'), 1.2); A.play('whoosh');
+          rollV += e.side * 2.5;
+          seals.forEach((s) => s && s.gesture('surprise', true));
+          for (let k = 0; k < 4; k++) puffs.emit(sim.x - e.side * 1.5, 0.2, -sim.y + (k - 1.5), 5, 2, 0.08, 0.6, 6);
         }
       });
       sim.events.length = 0;
@@ -552,6 +735,8 @@
       const tile = 7, m = water.material.map;
       m.offset.x = water.position.x / tile; m.offset.y = -water.position.z / tile - flow / tile;
       syncChunks();
+      syncThings();
+      boat.visible = !(sim.imm > 0 && Math.floor(clock * 10) % 2);   // blinking while safe after a hit
       aim(dt, x, y);
     }
     const dampYaw = (a, b, k, dt) => { let d = b - a; d = Math.atan2(Math.sin(d), Math.cos(d)); return a + d * (1 - Math.exp(-k * dt)); };
@@ -563,7 +748,7 @@
       if (!cam.ready) { cam.ready = true; cam.yaw = yaw; cam.x = x; cam.z = -y; }
       cam.yaw = dampYaw(cam.yaw, yaw, 1.4, dt);
       cam.x = U.damp(cam.x, x, 7, dt); cam.z = U.damp(cam.z, -y, 7, dt);
-      const Fx = Math.sin(cam.yaw), Fz = -Math.cos(cam.yaw), ahead = 2.6, back = D * Math.cos(elev);
+      const Fx = Math.sin(cam.yaw), Fz = -Math.cos(cam.yaw), ahead = port ? 4.2 : 4.6, back = D * Math.cos(elev);
       const c = view.camera;
       c.position.set(cam.x - Fx * back, D * Math.sin(elev), cam.z - Fz * back);
       c.lookAt(cam.x + Fx * ahead, 0, cam.z + Fz * ahead);
@@ -582,9 +767,10 @@
         band = 0; flow = 0; cam.ready = false; tut = { left: 0, right: 0, both: false };
         anim[0] = { t: 9, entered: true, out: true }; anim[1] = { t: 9, entered: true, out: true };
         clearChunks(); rings.forEach((r) => { r.life = 0; r.m.visible = false; }); puffs.clear();
-        seat(0, 'me'); seat(1, null);
+        seat(0, 'me'); seat(1, null); shake = 0;
         PN.Games.lastCo = null;
         buildHud();
+        paintLives();
         score();
         draw(0.001);
       },
@@ -604,7 +790,11 @@
       peek: () => sim,                               // for the tests
       update(dt, playing) {
         clock += dt;
-        if (playing && going) {
+        if (going && sim.over) {                    // after the last life: the canoe drifts on while the game ends
+          acc += Math.min(dt, 0.1);
+          while (acc >= Sim.C.STEP) { acc -= Sim.C.STEP; Sim.step(sim); }
+          sim.events.length = 0;
+        } else if (playing && going) {
           acc += Math.min(dt, 0.1);
           while (acc >= Sim.C.STEP) { acc -= Sim.C.STEP; Sim.step(sim); }
           onEvents();
@@ -621,10 +811,10 @@
       stop() {
         if (sim) {
           const syncPct = sim.count ? Math.round(200 * sim.pairs / sim.count) : 0;
-          PN.Games.lastCo = { kind: 'canoe', solo: true, online: false, dist: Math.floor(sim.dist), fish: 0, syncPct: Math.min(100, syncPct), best: sim.best, syncPts, points: points() };
+          PN.Games.lastCo = { kind: 'canoe', solo: true, online: false, dist: Math.floor(sim.dist), fish: sim.fish, fishPts: sim.fish * FISH_PTS, syncPct: Math.min(100, syncPct), best: sim.best, syncPts, points: points() };
         }
-        if (hud) hud.remove(); if (streakEl) streakEl.remove();
-        hud = streakEl = null; padEls = [];
+        if (hud) hud.remove(); if (streakEl) streakEl.remove(); if (livesEl) livesEl.remove();
+        hud = streakEl = livesEl = null; padEls = [];
         document.getElementById('gamehud').classList.remove('cn-on');
         going = false;
       },
