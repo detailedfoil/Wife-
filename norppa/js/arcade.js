@@ -2054,7 +2054,15 @@
   const piano = (() => {
     const LANES = 4, SPAN = 11, LINE = 0.74, START = 78, RISE = 7.5, MAX = 134, BOUNCE = 0.09;
     const SEMI = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
-    let kantele = null;
+    let kantele = null, keyTip = null, keyRail = null;
+    const keyboardLayout = window.matchMedia('(hover: hover) and (pointer: fine)');
+    const keyLane = (key) => /^[1-4]$/.test(key) ? Number(key) - 1 : -1;
+    function showKeys() {
+      const ready = mode === 'ready', desktop = keyboardLayout.matches;
+      keyTip.hidden = !(desktop && ready);
+      keyRail.hidden = !desktop;
+      if (desktop && ready) K.hint('');
+    }
     let view = null, el = null, cv = null, g2 = null, W = 0, H = 0, song = null, chart = [], total = 0;
     let pos = 0, next = 0, n = 0, mode = 'idle', wait = 0, bad = -1, badTile = -1, lastLane = -1, lastAt = 0, bop = 0, why = '';
 
@@ -2183,7 +2191,7 @@
     function tap(lane) {
       if (mode !== 'ready' && mode !== 'play') return;
       const t = tile(next);
-      if (mode === 'ready') { if (lane !== t.lane) return; mode = 'play'; K.hint(''); }
+      if (mode === 'ready') { if (lane !== t.lane) return; mode = 'play'; showKeys(); K.hint(''); }
       else if (lane !== t.lane || (startOf(next) - pos) * unit() > H * LINE) {
         if (lane === lastLane && clock - lastAt < BOUNCE) return;        // the same finger landing twice
         fail(lane, -1, tr('Wrong tile!'));
@@ -2230,6 +2238,14 @@
       kantele.rotation.set(-0.35, 0, -0.10);
       view.camera.position.set(0, 2.5, 7.2);
       el = document.getElementById('pianoBoard'); cv = document.getElementById('pianoCanvas'); g2 = cv.getContext('2d');
+      keyTip = document.createElement('div'); keyTip.className = 'pt-key-tip'; keyTip.setAttribute('role', 'status');
+      keyRail = document.createElement('div'); keyRail.className = 'pt-key-rail'; keyRail.setAttribute('aria-hidden', 'true');
+      for (let i = 1; i <= LANES; i++) {
+        const slot = document.createElement('span'), cap = document.createElement('kbd');
+        cap.textContent = String(i); slot.appendChild(cap); keyRail.appendChild(slot);
+      }
+      el.append(keyTip, keyRail);
+      keyboardLayout.addEventListener?.('change', () => { if (!el.hidden) showKeys(); });
       el.addEventListener('pointerdown', (e) => {
         if (e.button != null && e.button > 0) return;
         e.preventDefault();
@@ -2258,6 +2274,7 @@
       view: () => view,
       peek: () => ({ pos, next, n, mode, lane: chart.length ? tile(next).lane : -1, bpm: bpm(pos), total, count: chart.length }),
       read, tap,
+      startKey(key) { return mode === 'ready' && keyLane(key) === tile(next).lane; },
       start() {
         if (!view) build();
         cast(view, 0.85, true);
@@ -2269,13 +2286,15 @@
         songTitle(song.title);   // keep the current tune visible throughout the round
         pos = 0; next = 0; n = 0; mode = 'ready'; wait = 0; bad = -1; badTile = -1; lastLane = -1; lastAt = 0; bop = 0;
         el.hidden = false;
+        keyTip.textContent = tr('Press 1–4 to play the lanes, left to right.');
+        showKeys();
         size(); draw();
         A.hush(true);
       },
       stop() { songTitle(''); if (kantele.parent) kantele.parent.remove(kantele); actor.flipL.position.set(0.66, 0.2, 0.36); actor.flipR.position.set(-0.66, 0.2, 0.36); el.hidden = true; A.hush(false); if (view) view.rig.position.y = 0; },
       go() { K.score(0, true); },
       pointer() {},
-      key() {},
+      key(key) { const lane = keyLane(key); if (lane >= 0) tap(lane); },
       update(dt, playing) {
         clock += dt;
         lens(view);

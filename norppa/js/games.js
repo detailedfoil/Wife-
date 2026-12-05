@@ -347,6 +347,16 @@
     bound = true;
     $('gQuit').addEventListener('click', () => { A.play('tap'); if (g) finish(true); });
     window.addEventListener('keydown', (e) => {
+      if (g?.id === 'piano') {
+        if (g.phase !== 'play' || e.defaultPrevented || e.isComposing || e.repeat ||
+            e.ctrlKey || e.metaKey || e.altKey || !/^[1-4]$/.test(e.key) ||
+            e.target?.closest?.('input, textarea, select, [contenteditable], [role="dialog"]')) return;
+        if (g.paused && (!g.gate || !g.ext.startKey?.(e.key))) return;
+        e.preventDefault();
+        if (g.gate) gateDone();
+        g.ext.key(e.key);
+        return;
+      }
       if (g && (g.ballKeys || (g.id === 'swim' && !PN.Theme?.geezer))) {
         if (e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || g.phase !== 'play') return;
         const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;

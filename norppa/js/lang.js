@@ -1013,6 +1013,7 @@
     'Only {0} games can be left out. Put one back first.': 'Pois voi jättää vain {0} peliä. Palauta ensin yksi.',
     '{seal} is mucky: −{0}% coins. Time for a sauna.': 'Hän on likainen: −{0} % kolikoita. On saunan aika.',
     'Kantele Tiles': 'Kantelelaatat',
+    'Press 1–4 to play the lanes, left to right.': 'Soita kaistoja vasemmalta oikealle näppäimillä 1–4.',
     'Coffee Memory': 'Kahvimuisti',
     'Remember each customer\'s order and make the drink from memory.': 'Muista jokaisen asiakkaan tilaus ja valmista juoma muistista.',
     'drinks served': 'juomaa tarjoiltu',
