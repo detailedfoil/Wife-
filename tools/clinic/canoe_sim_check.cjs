@@ -181,5 +181,31 @@ function pilot(s, secs, slack = 0) {
   const fishBefore = Sim.make(4242);
   ok(fishBefore.lives === 3 && fishBefore.fish === 0, 'a new run starts with 3 lives and no fish');
 }
+// 15. pay: simulated players of different skill earn about 30 coins a minute (data.js pay, before the shared game boost)
+{
+  const GAMES = {}; global.window = undefined;
+  const src = require('fs').readFileSync(path.join(__dirname, '../../norppa/js/data.js'), 'utf8');
+  const pay = JSON.parse(src.match(/canoe: \{[^}]*pay: (\[[^\]]*\])/)[1]);
+  function rnd(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  function player(seed, skill) {
+    const s = Sim.make(seed), r = rnd(seed * 7 + 1); let next = 0.5, syncPts = 0, pend = [];
+    while (!s.over && s.t < 300) {
+      if (s.t >= next) {
+        next = s.t + 0.55 + (r() - 0.5) * 0.3 * (1.5 - skill);
+        const ahead = s.y + 4 + 6 * skill + Math.hypot(s.vx, s.vy) * 0.5 * skill, tx = s.river.safe(ahead) + (r() - 0.5) * 2 * (1.2 - skill);
+        const err = Math.atan2(Math.sin(Math.atan2(tx - s.x, ahead - s.y) - s.h), Math.cos(Math.atan2(tx - s.x, ahead - s.y) - s.h)) - s.w * 0.35 * skill, th = 0.12 + (1 - skill) * 0.15;
+        if (err > th) pend.push([s.t + 0.15 * (1 - skill) * r(), 0]); else if (err < -th) pend.push([s.t + 0.15 * (1 - skill) * r(), 1]);
+        else { const off = (r() - 0.5) * 0.25 * (1.3 - skill); pend.push([s.t + Math.max(0, off), 0], [s.t + Math.max(0, -off), 1]); }
+      }
+      pend = pend.filter(([t, p]) => { if (s.t >= t) { Sim.stroke(s, p); return false; } return true; });
+      Sim.step(s);
+      s.events.forEach((e) => { if (e.type === 'sync') syncPts += Math.round(2 * (1 + Math.min(4, Math.floor(s.streak / 4)) * 0.5)); }); s.events.length = 0;
+    }
+    const score = Math.floor(s.dist) + s.fish * 10 + syncPts;
+    return Math.min(150, pay[0] * Math.pow(score, pay[1])) / (s.t / 60);
+  }
+  const rates = [0.3, 0.5, 0.7].map((skill) => { let sum = 0; for (let k = 1; k <= 10; k++) sum += player(k * 9973, skill); return sum / 10; });
+  ok(rates.every((x) => x > 24 && x < 36), 'simulated players earn about 30 coins a minute', rates.map((x) => x.toFixed(1)).join(' / ') + ' coins a minute (skill 0.3 / 0.5 / 0.7)');
+}
 console.log(fails ? fails + ' check(s) failed' : 'all canoe checks passed');
 process.exit(fails ? 1 : 0);
