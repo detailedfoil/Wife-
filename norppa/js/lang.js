@@ -17,6 +17,9 @@
     /* ---------- leaderboards (30 Nov 2026) ---------- */
     'Leaderboard': 'Tulostaulu',
     'Leaderboards': 'Tulostaulut',
+    'Seal birth control': 'Norppien ehkäisy',
+    'While this is on, your seals cannot have any more pups. A pup that is already on the way waits until it is switched off.': 'Kun tämä on päällä, norppasi eivät saa enempää poikasia. Jo tulossa oleva poikanen odottaa, kunnes tämä kytketään pois.',
+    'Expecting, but the pup waits while seal birth control is on.': 'Poikanen on tulossa, mutta odottaa niin kauan kuin norppien ehkäisy on päällä.',
     'The British DLC goes with it: Dave is saved, and the game starts again with your seal.': 'Brittiläinen lisäosa lähtee mukana: Dave on tallessa, ja peli alkaa alusta norppasi kanssa.',
     'Every game\u2019s best scores: everyone, and the seals you have met online.': 'Jokaisen pelin parhaat tulokset: kaikki pelaajat ja norpat, jotka olet tavannut netissä.',
     'Everyone': 'Kaikki',
