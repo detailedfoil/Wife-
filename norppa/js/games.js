@@ -45,6 +45,11 @@
       cut: { at: 'bottom', lines: ['Anything hanging over the edge breaks off, so the tower gets narrower.', 'Line the scoops up to keep your width.'] },
       perfect: { at: 'bottom', lines: ['Perfect! Nothing breaks off.', 'Three perfect scoops in a row even win some width back.'] },
     },
+    stackco: {   // Ice Cream Stack Co-op on one phone (online games have no tutorial)
+      now: { do: 'tap', demo: 'tap', at: 'bottom', lines: ['{seal} goes first. Tap now to drop the scoop!', 'Then pass the phone: the other seal drops the next scoop on top.'] },
+      cut: { at: 'bottom', lines: ['Anything hanging over the edge breaks off, so the next seal gets a smaller scoop to land on.', 'Line them up for each other!'] },
+      perfect: { at: 'bottom', lines: ['Perfect! That one is worth 2 points.', 'Perfect scoops in a row from both seals are Teamwork!'] },
+    },
     puff: {
       start: { do: 'tap', target: '#puffBoard .pf-c', glow: '#puffBoard', demo: 'tap', at: 'bottom', lines: ['Tap any tile to open it. The first tap is always safe.', 'Open every tile without waking a pufferfish. The quicker you clear it, the more coins.'] },
       open: { at: 'bottom', lines: ['A number counts the pufferfish touching that tile.', 'Hold a tile, or switch to Flag, to mark one you have found.'] },
@@ -364,7 +369,7 @@
         g.ext.key(e.key);
         return;
       }
-      if (g?.id === 'stack' && !PN.Theme?.geezer) {
+      if ((g?.id === 'stack' || g?.id === 'stackco') && !PN.Theme?.geezer) {
         if (g.phase !== 'play' || e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey ||
             ![' ', 'Enter', 'ArrowDown', 'ArrowUp'].includes(e.key) || UI.modalOpen ||
             e.target?.closest?.('input, textarea, select, [contenteditable], button, [role="button"], a[href]') ||
@@ -412,10 +417,10 @@
     UI.closeSheet();
     UI.setBubble(null);
     const seal = PN.Game.seal, ext = Games.ext[id];
-    const mumMode = !versus && PN.Game.state.settings.mumMode === true && id !== 'coffee' && id !== 'shuffle' && id !== 'stack';
+    const mumMode = !versus && PN.Game.state.settings.mumMode === true && id !== 'coffee' && id !== 'shuffle' && id !== 'stack' && id !== 'stackco';
     UI.showHud(false);
     $('gamehud').hidden = false;
-    if (id === 'catch' || id === 'sled' || (id === 'stack' && !PN.Theme?.geezer) || (id === 'ball' && !ext) || (id === 'swim' && !PN.Theme?.geezer)) {
+    if (id === 'catch' || id === 'sled' || ((id === 'stack' || id === 'stackco') && !PN.Theme?.geezer) || (id === 'ball' && !ext) || (id === 'swim' && !PN.Theme?.geezer)) {
       const surface = $('gl');
       surface.tabIndex = -1;
       surface.focus({ preventScroll: true });   // the Play button can otherwise keep focus through the sheet's closing animation
@@ -432,7 +437,7 @@
     const hint = ext ? ext.hint : id === 'catch' ? 'Slide left and right to catch the fish. Mind the snowballs.' : 'Slide or use ←/→ or A/D to get under the ball.';
     const mumHint = id === 'swim' && !PN.Theme?.geezer ? 'Tap or press Space to swim up through the gaps. You get one go.' : PN.MUM_GAME_TEXT?.[id];
     const desktopHint = id === 'catch' || id === 'sled' ? steeringHint :
-      id === 'stack' && !PN.Theme?.geezer ? 'Tap or press Space to drop a scoop.' : '';
+      id === 'stack' && !PN.Theme?.geezer ? 'Tap or press Space to drop a scoop.' : id === 'stackco' ? 'Take turns: tap or press Space to drop a scoop.' : '';
     $('gHint').textContent = tr(desktopHint && desktopSteering() ? desktopHint : mumMode ? mumHint || hint : hint);
     if (ext) {
       g = { id, ext, seal, mumMode, phase: 'count', clock: 0, said: -1, score: 0, items: [], caught: {}, keyL: 0, keyR: 0, secs: 0 };
