@@ -2,7 +2,7 @@
    Fish, food, things to wear, things for the shore, finds, Finnish words, awards. */
 (function (PN) {
   /* When the game was last changed. Stamped by hand each time the game is updated. */
-  PN.UPDATED = '5 Dec 2026, 22:35';
+  PN.UPDATED = '5 Dec 2026, 23:05';
   /* An update stamp as a number that sorts by time. Compared as text, "10 Dec" would come before "18 Nov". */
   PN.stampKey = function (s) {
     const m = /^\s*(\d{1,2}) ([A-Za-z]{3}) (\d{4}),? (\d{1,2}):(\d{2})\s*$/.exec(String(s || ''));
@@ -353,6 +353,7 @@
     puff: { len: 45, price: 650, muck: 5, title: 'Puffer Sweeper', icon: 'flag', tint: 'warm', text: 'Minesweeper-style game. Find and flag the pufferfish.', best: 'best_puff', pay: [60.5, -0.3], low: true, quick: 10, unit: 'to clear the ice' },
     piano: { len: 75, price: 775, muck: 3, title: 'Kantele Tiles', icon: 'piano', tint: 'sky', text: 'Tap the musical tiles as they slide down the screen.', best: 'best_piano', pay: [0.2, 1], unit: 'tiles played' },
     toss: { len: 60, price: 700, muck: 10, title: 'Snowball Toss', icon: 'ball', tint: 'rose', text: 'Flick the snowball into the bucket, look out for the wind!', best: 'best_toss', pay: [3.2, 1], unit: 'baskets' },
+    canoe: { len: 120, price: 0, dev: true, coop: true, ext: true, muck: 5, title: 'Seal Canoe', icon: 'canoe', tint: 'sea', text: 'Two seals paddle one canoe down the river. Paddle together to go fastest.', best: 'best_canoe', pay: [0.19, 0.9], unit: 'points' },   // developer mode (Dec 2026): canoe.js. Solo (you hold both paddles) and, from stage 5, one paddle each online. Score = metres + sync bonus (+ fish from stage 4); pay is a first guess, tuned in stage 7
     sauna: { price: 0, muck: 0, title: 'Sauna', icon: 'steam', tint: 'warm', text: 'Pull {0} out of the sauna when the heat is just right.', unit: 'rounds' },   // not a game to play for coins: it is how she gets clean (see Sim.saunaDone), so it is not in GAME_ORDER
     loyly: { price: 0, muck: 0, title: 'Löyly', icon: 'steam', tint: 'warm', text: 'Hold to throw water on the stones. Keep the heat just right.', unit: 'rounds' },   // the first sauna game, back as a choice on the Sauna button (developer mode, 29 Nov); like the sauna it is how she gets clean, not in GAME_ORDER
     curl: { len: 45, price: 1000, muck: 7, title: 'Curling Seal', icon: 'dice', tint: 'leaf', text: 'Pull back and let go to slide. Aim for the target.', best: 'best_curl', pay: [5.9, 0.6], unit: 'points' },
@@ -416,7 +417,7 @@
   PN.TYPE = { lives: 3, mumLives: 5, show: 1.5, base: 0.56, perStart: 0.52, perDecay: 0.965, perFloor: 0.19, mumTime: 1.8 };   // about 30% more forgiving than before (27 Nov, by request)
   PN.typeWindow = (n, len, mum) => (PN.TYPE.base + len * Math.max(PN.TYPE.perFloor, PN.TYPE.perStart * Math.pow(PN.TYPE.perDecay, n))) * (mum ? PN.TYPE.mumTime : 1);
   PN.mmss = (s) => Math.floor(s / 60) + ':' + ('0' + Math.floor(s % 60)).slice(-2);
-  PN.GAME_ORDER = ['ball', 'shuffle', 'catch', 'swim', 'stack', 'stackco', 'puff', 'toss', 'piano', 'coffee', 'curl', 'type', 'sled', 'bj'];
+  PN.GAME_ORDER = ['ball', 'shuffle', 'catch', 'swim', 'stack', 'stackco', 'canoe', 'puff', 'toss', 'piano', 'coffee', 'curl', 'type', 'sled', 'bj'];
   PN.GAMES = GAMES;
   /* Left- or right-handed (4 Dec, for everyone): main.js sets the class from Settings. Games keep their bars and gauges on the side away from
      the playing hand, so the part you touch sits under your thumb. Right-handed is the default: bars on the left, the touch area on the right. */
@@ -448,7 +449,7 @@
      an all-rounder when her two best are close. Every pup raised adds to the family bonus on all game coins, and a grown pup who is
      visiting helps in the games of their own skill. The numbers are in Sim.T (famBonusEach and below). */
   PN.SKILLS = {
-    water: { icon: 'drop', tint: 'sea', name: 'Swimming', spec: 'Swimmer', games: ['catch', 'swim'] },
+    water: { icon: 'drop', tint: 'sea', name: 'Swimming', spec: 'Swimmer', games: ['catch', 'swim', 'canoe'] },
     sport: { icon: 'ball', tint: 'warm', name: 'Sports', spec: 'Sporty', games: ['ball', 'stack', 'stackco', 'toss', 'curl', 'sled'] },
     brain: { icon: 'star', tint: 'sky', name: 'Brains', spec: 'Clever', games: ['shuffle', 'puff', 'piano', 'type', 'coffee', 'bj'] },
     care: { icon: 'heart', tint: 'rose', name: 'Care', spec: 'Cuddler', games: [] },   // cuddles and saunas

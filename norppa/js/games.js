@@ -50,6 +50,14 @@
       cut: { at: 'bottom', lines: ['Anything hanging over the edge breaks off, so the next seal gets a smaller scoop to land on.', 'Line them up for each other!'] },
       perfect: { at: 'bottom', lines: ['Perfect! That one is worth 2 points.', 'Perfect scoops in a row from both seals are Teamwork!'] },
     },
+    canoe: {   // Seal Canoe on your own (online games have no tutorial). Hands-on: tap each side once, then tips
+      start: { do: 'tap', demo: 'tap', at: 'top', get lines() { return [desktopSteering() ? 'Tap the left side, or press A or ←, to paddle on the left.' : 'Tap the left side of the screen to paddle on the left.', 'A stroke on the left turns the canoe to the right.']; } },
+      right: { do: 'tap', demo: 'tap', at: 'top', get lines() { return [desktopSteering() ? 'Now tap the right side, or press D or →.' : 'Now tap the right side to paddle on the right.', 'That turns the canoe back to the left.']; } },
+      both: { at: 'top', lines: ['Paddle on both sides at the same moment to go straight.', 'Strokes in sync push the hardest!'] },
+      sync: { at: 'top', lines: ['In sync! Keep paddling together for a sync streak and bonus points.'] },
+      drift: { at: 'top', lines: ['Stop paddling and the river carries you along.'] },
+      bank: { at: 'top', lines: ['Bumping the bank slows you down. Paddle on one side to steer away.'] },
+    },
     puff: {
       start: { do: 'tap', target: '#puffBoard .pf-c', glow: '#puffBoard', demo: 'tap', at: 'bottom', lines: ['Tap any tile to open it. The first tap is always safe.', 'Open every tile without waking a pufferfish. The quicker you clear it, the more coins.'] },
       open: { at: 'bottom', lines: ['A number counts the pufferfish touching that tile.', 'Hold a tile, or switch to Flag, to mark one you have found.'] },
@@ -417,10 +425,10 @@
     UI.closeSheet();
     UI.setBubble(null);
     const seal = PN.Game.seal, ext = Games.ext[id];
-    const mumMode = !versus && PN.Game.state.settings.mumMode === true && id !== 'coffee' && id !== 'shuffle' && id !== 'stack' && id !== 'stackco';
+    const mumMode = !versus && PN.Game.state.settings.mumMode === true && id !== 'coffee' && id !== 'shuffle' && id !== 'stack' && id !== 'stackco' && id !== 'canoe';
     UI.showHud(false);
     $('gamehud').hidden = false;
-    if (id === 'catch' || id === 'sled' || ((id === 'stack' || id === 'stackco') && !PN.Theme?.geezer) || (id === 'ball' && !ext) || (id === 'swim' && !PN.Theme?.geezer)) {
+    if (id === 'catch' || id === 'sled' || id === 'canoe' || ((id === 'stack' || id === 'stackco') && !PN.Theme?.geezer) || (id === 'ball' && !ext) || (id === 'swim' && !PN.Theme?.geezer)) {
       const surface = $('gl');
       surface.tabIndex = -1;
       surface.focus({ preventScroll: true });   // the Play button can otherwise keep focus through the sheet's closing animation
@@ -437,7 +445,7 @@
     const hint = ext ? ext.hint : id === 'catch' ? 'Slide left and right to catch the fish. Mind the snowballs.' : 'Slide or use ←/→ or A/D to get under the ball.';
     const mumHint = id === 'swim' && !PN.Theme?.geezer ? 'Tap or press Space to swim up through the gaps. You get one go.' : PN.MUM_GAME_TEXT?.[id];
     const desktopHint = id === 'catch' || id === 'sled' ? steeringHint :
-      id === 'stack' && !PN.Theme?.geezer ? 'Tap or press Space to drop a scoop.' : id === 'stackco' ? 'Take turns: tap or press Space to drop a scoop.' : '';
+      id === 'stack' && !PN.Theme?.geezer ? 'Tap or press Space to drop a scoop.' : id === 'stackco' ? 'Take turns: tap or press Space to drop a scoop.' : id === 'canoe' ? 'Paddle with A and D, or ← and →. Both together go straight.' : '';
     $('gHint').textContent = tr(desktopHint && desktopSteering() ? desktopHint : mumMode ? mumHint || hint : hint);
     if (ext) {
       g = { id, ext, seal, mumMode, phase: 'count', clock: 0, said: -1, score: 0, items: [], caught: {}, keyL: 0, keyR: 0, secs: 0 };

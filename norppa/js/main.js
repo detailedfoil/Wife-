@@ -1361,8 +1361,12 @@
   async function coopPick(id) {
     if (PN.GAMES[id].dev && !state.dev) return;
     UI.closeSheet();
-    const v = await UI.modal({ title: tr(PN.GAMES[id].title), html: '<p>' + tr('Two seals take turns building one ice cream together.') + '</p><p class="note">' + tr('Online: each of you plays on your own phone. One phone: pass it to the other player between turns.') + '</p>',
-      actions: [{ label: tr('Play with a friend online'), value: 'online' }, { label: tr('Two seals, one phone'), value: 'one', cls: 'ghost' }, { label: tr('Not now'), value: 0 }] });
+    const boat = id === 'canoe', online = !PN.Online || !PN.Online.coopOk || PN.Online.coopOk(id);   // the canoe goes online in a later stage
+    const html = boat ? '<p>' + tr('Two seals paddle one canoe down the river. Paddle together to go fastest.') + '</p><p class="note">' + tr(online ? 'Online: each of you holds one paddle on your own phone. On your own: you hold both paddles.' : 'On your own you hold both paddles. Paddling online with a friend is coming next.') + '</p>'
+      : '<p>' + tr('Two seals take turns building one ice cream together.') + '</p><p class="note">' + tr('Online: each of you plays on your own phone. One phone: pass it to the other player between turns.') + '</p>';
+    const acts = [{ label: tr(boat ? 'Paddle on my own' : 'Two seals, one phone'), value: 'one', cls: online ? 'ghost' : '' }, { label: tr('Not now'), value: 0 }];
+    if (online) acts.unshift({ label: tr('Play with a friend online'), value: 'online' });
+    const v = await UI.modal({ title: tr(PN.GAMES[id].title), html, actions: acts });
     if (v === 'online') {
       if (PN.Online) { await PN.Online.open(); if (PN.Online.room && !PN.Online.friend) UI.toast(tr('When your friend is in the room, tap {0} again to start.', tr(PN.GAMES[id].title)), 'globe', '', 5200); }
       return;
@@ -1376,6 +1380,11 @@
   /* The extra lines on a co-op result card: both seals' share, and the longest run of perfects in a row. Nobody is ranked. */
   function coopLines(co) {
     if (!co) return '';
+    if (co.kind === 'canoe') {                    // Seal Canoe: what the score is made of, and how well the paddles went together
+      const line = (a, b) => '<div class="co-row"><b>' + a + '</b><span>' + b + '</span></div>';
+      return '<div class="co-result cn-result">' + line(tr('Distance'), tr('{0} m', co.dist)) + (co.fish ? line(tr('label|Fish'), co.fish) : '') + line(tr('Strokes in sync'), co.syncPct + '%')
+        + line(tr('Longest sync streak'), co.best) + line(tr('Sync bonus'), tr('{0} points', co.syncPts)) + '</div>';
+    }
     const esc = UI.esc, row = (p) => '<div class="co-row' + (p === co.me ? ' me' : '') + '"><b>' + esc(co.names[p] || '') + (p === co.me ? ' ' + tr('(you)') : '') + '</b><span>' + tr('{0} scoops', co.pl[p].placed) + '</span><span>' + tr('{0} perfect', co.pl[p].perfect) + '</span></div>';
     return '<div class="co-result"><p class="co-total">' + tr('{0} scoops stacked together', co.layers) + '</p>' + row(0) + row(1)
       + '<p class="note">' + tr('Longest run of perfect scoops in a row: {0}', co.best) + '</p>' + (co.solo ? '<p class="note">' + tr('Your friend left part way, so you finished it on your own.') + '</p>' : '') + '</div>';

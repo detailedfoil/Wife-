@@ -800,3 +800,19 @@ html:not(.lefty) .sg-pad { left: auto; right: calc(16px + var(--sr)); }
   .result-key { display: inline-block; margin-inline-start: .4em; padding: .08em .36em; border: 1px solid currentColor;
     border-radius: .32em; font: 800 .78em/1.15 var(--body); vertical-align: .08em; white-space: nowrap; }
 }
+/* Seal Canoe (developer mode): the two paddle pads, the sync streak, and the hint lifted above the pads */
+.cn-pads { position: absolute; left: calc(10px + var(--sl)); right: calc(10px + var(--sr)); bottom: calc(14px + var(--sb)); display: flex; justify-content: space-between; gap: 12px; pointer-events: none; z-index: 1; }
+.cn-pad { flex: 0 1 240px; height: 84px; border-radius: 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; background: rgba(255, 255, 255, .22); border: 2px solid rgba(255, 255, 255, .7); color: #fff; font: 600 15px var(--display); text-shadow: 0 2px 0 rgba(13, 24, 60, .45); box-shadow: 0 4px 14px rgba(13, 24, 60, .18); }
+.cn-pad svg { width: 30px; height: 30px; filter: drop-shadow(0 2px 0 rgba(13, 24, 60, .35)); }
+.cn-pad.r svg { transform: scaleX(-1); }
+.cn-pad small { font: 800 11px var(--body); opacity: .85; letter-spacing: .04em; }
+.cn-pad.hit { animation: cn-hit .28s ease-out; }
+.cn-pad.sync { animation: cn-sync .5s ease-out; }
+@keyframes cn-hit { 0% { transform: scale(.9); background: rgba(255, 255, 255, .5); } 100% { transform: scale(1); } }
+@keyframes cn-sync { 0% { transform: scale(.92); background: rgba(255, 211, 107, .85); border-color: #fff3c4; } 100% { transform: scale(1); } }
+.cn-streak { position: absolute; left: 50%; top: calc(60px + var(--st)); transform: translateX(-50%); padding: 5px 14px; border-radius: 16px; background: rgba(255, 211, 107, .92); color: #6b4a00; font: 800 14px var(--body); box-shadow: 0 2px 8px rgba(120, 80, 0, .25); pointer-events: none; opacity: 0; transition: opacity .3s; white-space: nowrap; }
+.cn-streak b { font-size: 16px; }
+.cn-streak.on { opacity: 1; }
+.cn-streak.pulse { animation: pop .35s cubic-bezier(.2, .9, .3, 1.4); }
+.gamehud.cn-on .g-hint:not(.tut) { bottom: calc(112px + var(--sb)); }
+@media (orientation: landscape) and (max-height: 500px) { .cn-pad { height: 66px; flex-basis: 200px; } .cn-streak { top: calc(8px + var(--st)); } .gamehud.cn-on .g-hint:not(.tut) { bottom: calc(90px + var(--sb)); } }

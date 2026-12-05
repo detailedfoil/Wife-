@@ -1,0 +1,635 @@
+/* Pikku Norppa: Seal Canoe (developer mode, December 2026).
+   Two seals in one wooden canoe paddle down an endless river. The left paddle turns the canoe right, the right paddle turns it
+   left, both together go straight, and strokes made at the same moment (in sync) push harder. Leave the paddles alone and the
+   current carries you downstream. The canoe has momentum and turns with weight, so it keeps gliding and keeps turning a little.
+   The rules live in PN.CanoeSim, which draws nothing, so tools/clinic/canoe_sim_check.cjs can test the handling in node.
+   The 3D game is PN.Games.ext.canoe. On your own you hold both paddles: two halves of the screen, or A/D and the arrow keys. */
+(function (PN) {
+  'use strict';
+  const PI = Math.PI;
+  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+  function mulberry(seed) {                  // the same small random numbers on every phone
+    let a = seed >>> 0;
+    return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  }
+
+  /* ================= the river =================
+     The river runs down the y axis (metres downstream); its middle wanders sideways (cx) and its half width (hw) changes, so
+     there is never a loop or a dead end. Control points every SEG metres, joined with smooth curves. Bands by distance:
+     a calm lake, then narrower, then logs, rocks and ice, then rapids, then winding with a bit of everything. */
+  const SEG = 12;
+  const BANDS = [
+    { from: 0, name: 'lake', hw: 6.8, wob: 1.0, cur: 0.45, wind: 0 },
+    { from: 100, name: 'narrow', hw: 4.7, wob: 3.0, cur: 0.6, wind: 0 },
+    { from: 250, name: 'obstacles', hw: 5.4, wob: 2.4, cur: 0.75, wind: 0 },
+    { from: 500, name: 'rapids', hw: 4.5, wob: 2.0, cur: 1.6, wind: 0 },
+    { from: 750, name: 'winding', hw: 4.9, wob: 1.2, cur: 1.0, wind: 6 },
+  ];
+  const bandAt = (y) => { let i = 0; while (i + 1 < BANDS.length && y >= BANDS[i + 1].from) i++; return i; };
+  function blend(y, key) {                   // changes smoothly over the first 30 m of each band
+    const i = bandAt(y), b = BANDS[i], p = BANDS[Math.max(0, i - 1)];
+    return lerp(p[key], b[key], smooth(b.from, b.from + 30, y));
+  }
+  function catmull(p0, p1, p2, p3, t) {
+    return 0.5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (3 * p1 - p0 - 3 * p2 + p3) * t * t * t);
+  }
+  function River(seed) {
+    const r = mulberry(seed), xs = [], ws = [];
+    let walk = 0, phase = 0;
+    function grow() {
+      const i = xs.length, y = i * SEG;
+      if (y < 36) { xs.push(0); ws.push(BANDS[0].hw); return; }      // the start is straight and wide
+      const wob = blend(y, 'wob'), wind = blend(y, 'wind');
+      walk = walk * 0.72 + (r() - 0.5) * 2 * wob;
+      phase += 2 * PI * SEG / (105 + r() * 30);
+      const prev = xs[i - 1];
+      xs.push(clamp(walk + wind * Math.sin(phase), prev - 4.8, prev + 4.8));   // never steeper than about 1 in 2.5
+      ws.push(blend(y, 'hw') + (r() - 0.5) * 1.0);
+    }
+    function at(arr, y) {
+      const f = y / SEG, i = Math.floor(f);
+      while (xs.length < i + 4) grow();
+      const g = (j) => arr[Math.max(0, j)];
+      return catmull(g(i - 1), g(i), g(i + 1), g(i + 2), f - i);
+    }
+    return {
+      cx: (y) => at(xs, y),
+      hw: (y) => at(ws, y),
+      cur: (y) => blend(Math.max(0, y), 'cur'),
+      band: (y) => bandAt(Math.max(0, y)),
+      dir(y) { const d = at(xs, y + 1) - at(xs, y - 1), n = Math.hypot(d, 2); return [d / n, 2 / n]; },   // downstream, as [x, y]
+    };
+  }
+
+  /* ================= the canoe =================
+     A stroke pushes for POWER seconds. Each paddle needs RECOVER seconds to give a full stroke (mashing gives weak ones, slower
+     overall than a steady rhythm, and nothing at all inside COOL). A stroke on its own pushes at LONE strength and turns the canoe (left paddle: right turn).
+     Two strokes from different paddles within the sync window pair up: their turning cancels and both push at SYNC strength.
+     Water drag works on the speed through the water (the current moves the water), and is far stronger sideways than forward
+     (the keel), which is what makes the canoe carve round a turn instead of skidding. */
+  const C = {
+    STEP: 1 / 60, COOL: 0.15, RECOVER: 0.55, POWER: 0.28, THRUST: 0.62, LONE: 0.85, SYNC: 1.35, TURN: 0.72, WIN: 0.13,
+    KF: 0.42, KQ: 0.035, KL: 3.2, KW: 2.3, HALF: 1.4, BEAM: 0.42,
+  };
+  function make(seed, opts) {
+    opts = opts || {};
+    const s = {
+      C, river: River((seed >>> 0) || 1), t: 0, x: 0, y: 4, vx: 0, vy: 0, h: 0, w: 0, startY: 4,
+      last: [-9, -9], strokes: [], win: opts.win || C.WIN,
+      streak: 0, best: 0, pairs: 0, count: 0, dist: 0, boost: 0, bankT: 0, events: [],
+    };
+    s.prev = { x: s.x, y: s.y, h: s.h };
+    return s;
+  }
+  function pairUp(s, a, b) {
+    const fx = Math.sin(s.h), fy = Math.cos(s.h);
+    [a, b].forEach((k) => {
+      const top = (C.SYNC - k.mul) * k.given;            // the part already pushed gets the sync strength too
+      s.vx += fx * top; s.vy += fy * top;
+      k.mul = C.SYNC;
+      s.w -= k.spun; s.h -= k.turned;                    // and the bit of turning it started is taken back
+      k.yaw = 0; k.spun = 0; k.turned = 0;
+    });
+    a.mate = b; b.mate = a;
+    s.pairs++; s.streak++; s.best = Math.max(s.best, s.streak); s.boost = 1;
+    s.events.push({ type: 'sync', streak: s.streak });
+  }
+  /* A paddle stroke. pad 0 is the left paddle, 1 the right. t is when it was pressed (on the sim's clock); now if left out.
+     Returns null when that paddle is still too soon after its last stroke. */
+  function stroke(s, pad, t) {
+    if (t == null || t > s.t) t = s.t;
+    if (t - s.last[pad] < C.COOL) return null;
+    const eff = s.last[pad] < -5 ? 1 : clamp(Math.pow((t - s.last[pad]) / C.RECOVER, 1.5), 0.2, 1);   // a steady stroke every RECOVER seconds is fastest; mashing gives weak strokes
+    s.last[pad] = t; s.count++;
+    const k = { pad, t, eff, mul: C.LONE, yaw: pad ? -1 : 1, age: s.t - t, done: 0, given: 0, spun: 0, turned: 0, mate: null };
+    const other = s.strokes.find((o) => o.pad !== pad && !o.mate && Math.abs(o.t - t) <= s.win);
+    s.strokes.push(k);
+    s.events.push({ type: 'stroke', pad, eff, sync: !!other });
+    if (other) pairUp(s, other, k);
+    return { sync: !!other, eff };
+  }
+  function step(s) {
+    const dt = C.STEP, R = s.river;
+    s.prev.x = s.x; s.prev.y = s.y; s.prev.h = s.h;
+    s.t += dt;
+    let fx = Math.sin(s.h), fy = Math.cos(s.h);
+    const decay = Math.exp(-C.KW * dt);
+    for (let i = s.strokes.length - 1; i >= 0; i--) {
+      const k = s.strokes[i];
+      k.age += dt;
+      const p = (Math.min(k.age, C.POWER) - Math.min(k.done, C.POWER)) / C.POWER;   // the share of the push in this step (a late stroke catches up at once)
+      k.done = k.age;
+      if (p > 0) {
+        const dv = C.THRUST * k.eff * p;
+        s.vx += fx * dv * k.mul; s.vy += fy * dv * k.mul; k.given += dv;
+        if (k.yaw) { const dw = k.yaw * C.TURN * k.eff * p; s.w += dw; k.spun += dw; }
+      }
+      k.spun *= decay; k.turned += k.spun * dt;
+      if (k.age > Math.max(C.POWER, s.win) + 0.02) {
+        s.strokes.splice(i, 1);
+        if (!k.mate && s.streak) { s.streak = 0; s.events.push({ type: 'break' }); }   // a stroke nobody matched ends the run of syncs
+      }
+    }
+    // the river keeps the canoe pointing more or less downstream: past about 70 degrees it pushes the bow back round
+    const d = R.dir(s.y), along = Math.atan2(d[0], d[1]);
+    let rel = s.h - along; rel = Math.atan2(Math.sin(rel), Math.cos(rel));
+    if (Math.abs(rel) > 1.2) s.w -= Math.sign(rel) * (Math.abs(rel) - 1.2) * 4 * dt;
+    s.w *= decay;
+    s.h += s.w * dt;
+    if (s.h > PI) s.h -= 2 * PI; else if (s.h < -PI) s.h += 2 * PI;
+    fx = Math.sin(s.h); fy = Math.cos(s.h);
+    const cur = R.cur(s.y), ux = d[0] * cur, uy = d[1] * cur;
+    const rx = s.vx - ux, ry = s.vy - uy;
+    const rf = rx * fx + ry * fy, rl = rx * fy - ry * fx;              // through the water: forward, and sideways (to the right)
+    const af = C.KF * rf + C.KQ * rf * Math.abs(rf), al = C.KL * rl;
+    s.vx -= (fx * af + fy * al) * dt; s.vy -= (fy * af - fx * al) * dt;
+    s.x += s.vx * dt; s.y += s.vy * dt;
+    s.boost = Math.max(0, s.boost - dt);
+    s.bankT = Math.max(0, s.bankT - dt);
+    banks(s, fx, fy);
+    s.dist = Math.max(s.dist, s.y - s.startY);
+  }
+  /* The banks: the bow, the stern and the middle are kept inside the water; a bump bounces the canoe off and turns it away. */
+  function banks(s, fx, fy) {
+    const R = s.river;
+    let hit = 0, side = 0;
+    for (const [ox, oy, pad] of [[fx * C.HALF, fy * C.HALF, 0.25], [-fx * C.HALF, -fy * C.HALF, 0.25], [0, 0, 0.25 + C.BEAM]]) {
+      const px = s.x + ox, py = s.y + oy, d = px - R.cx(py), lim = R.hw(py) - pad;
+      if (Math.abs(d) <= lim) continue;
+      const sd = Math.sign(d), over = Math.abs(d) - lim;
+      s.x -= sd * over;
+      const vn = s.vx * sd;                              // speed into the bank
+      if (vn > 0) {
+        const J = vn * 1.3;
+        s.vx -= sd * J;
+        s.w -= oy * sd * J * 0.35;                       // an end that hits swings away
+        if (vn > 0.5) { s.vy *= 0.92; }
+        if (vn > hit) { hit = vn; side = sd; }
+      }
+    }
+    if (hit > 0.6 && s.bankT <= 0) { s.bankT = 0.4; s.events.push({ type: 'bank', side, hard: hit }); }
+  }
+  const speed = (s) => Math.hypot(s.vx, s.vy);
+  PN.CanoeSim = { C, BANDS, River, make, stroke, step, speed };
+
+  if (typeof THREE === 'undefined' || !PN.Games || !PN.Games.kit3d) return;
+
+  /* ================= the 3D game ================= */
+  const T = THREE, U = PN.U, W = PN.World, A = PN.Audio, tr = PN.L, G = PN.Games, K = G.kit, Sim = PN.CanoeSim;
+  const CH = 24;                                   // the banks are built in pieces this long
+  const STROKE_T = 0.55;                           // how long a paddle's swing takes on screen
+  const BAND_SAY = ['', 'The river narrows', 'Logs and rocks ahead!', 'Rapids!', 'Winding river'];
+
+  const canoe = (() => {
+    let view = null, sim = null, acc = 0, going = false, clock = 0, seed = 1;
+    let boat = null, hull = null, shadow = null, water = null, flow = 0, puffs = null;
+    const seals = [null, null], holders = [], paddles = [], anim = [{ t: 9, entered: true }, { t: 9, entered: true }];
+    const chunks = new Map(), firPool = [], rings = [];
+    const cam = { yaw: 0, x: 0, z: 0, ready: false };
+    let roll = 0, rollV = 0, pitch = 0, idle = 0, band = 0, syncPts = 0, shown = '', wakeT = 0;
+    let hud = null, padEls = [], streakEl = null, tut = { left: 0, right: 0, both: false };
+    let bankMat = null;
+
+    /* ---------- pictures painted once ---------- */
+    function waterTex() {
+      const t = U.tex(256, 256, (c, w, h) => {
+        const r = U.rng(4471);
+        c.fillStyle = '#4d93a7'; c.fillRect(0, 0, w, h);
+        for (let i = 0; i < 26; i++) {                 // soft deeper and lighter patches
+          const x = r() * w, y = r() * h, rad = 20 + r() * 50;
+          for (const dx of [-w, 0, w]) for (const dy of [-h, 0, h]) {
+            const g = c.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, rad);
+            g.addColorStop(0, i % 2 ? 'rgba(38,104,128,0.22)' : 'rgba(120,186,196,0.18)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+            c.fillStyle = g; c.fillRect(x + dx - rad, y + dy - rad, rad * 2, rad * 2);
+          }
+        }
+        for (let i = 0; i < 34; i++) {                 // faint glints drawn along the flow
+          const x = r() * w, y = r() * h, len = 8 + r() * 18, bend = (r() - 0.5) * 8;
+          c.strokeStyle = i % 5 ? 'rgba(214,240,240,0.16)' : 'rgba(255,255,255,0.3)';
+          c.lineWidth = 1 + r() * 2; c.lineCap = 'round';
+          for (const dx of [-w, 0, w]) for (const dy of [-h, 0, h]) {
+            c.beginPath(); c.moveTo(x + dx, y + dy); c.quadraticCurveTo(x + dx + bend, y + dy + len / 2, x + dx, y + dy + len); c.stroke();
+          }
+        }
+      });
+      t.wrapS = t.wrapT = T.RepeatWrapping;
+      return t;
+    }
+    function plankTex(outside) {
+      return U.tex(256, 256, (c, w, h) => {
+        const r = U.rng(outside ? 77 : 78);
+        c.fillStyle = outside ? '#b9774a' : '#e2b27e'; c.fillRect(0, 0, w, h);
+        const n = 9;
+        for (let i = 0; i < n; i++) {                  // strakes along the hull, each a slightly different wood
+          const x0 = i * w / n, tone = r();
+          c.fillStyle = outside ? `rgba(${120 + tone * 40},${62 + tone * 26},${32 + tone * 14},0.35)` : `rgba(${200 + tone * 30},${150 + tone * 30},${100 + tone * 20},0.35)`;
+          c.fillRect(x0, 0, w / n, h);
+          c.fillStyle = outside ? 'rgba(70,36,20,0.55)' : 'rgba(150,100,60,0.45)'; c.fillRect(x0, 0, 1.5, h);
+          for (let k = 0; k < 7; k++) {                // grain
+            c.strokeStyle = outside ? 'rgba(90,46,24,0.18)' : 'rgba(160,110,70,0.2)'; c.lineWidth = 1;
+            const gx = x0 + r() * w / n; c.beginPath(); c.moveTo(gx, 0);
+            for (let y = 0; y <= h; y += 16) c.lineTo(gx + Math.sin(y * 0.05 + k) * 2, y);
+            c.stroke();
+          }
+        }
+        if (outside) {                                 // a painted band under each gunwale
+          for (const x of [0, w - 22]) { c.fillStyle = '#c4553f'; c.fillRect(x, 0, 22, h); }
+          c.fillStyle = '#f4e7c8'; c.fillRect(22, 0, 3, h); c.fillRect(w - 25, 0, 3, h);
+        }
+      });
+    }
+    let blobTex = null;
+    function blob() {
+      if (!blobTex) blobTex = U.tex(64, 64, (c) => {
+        const g = c.createRadialGradient(32, 32, 0, 32, 32, 32);
+        g.addColorStop(0, 'rgba(20,50,70,0.45)'); g.addColorStop(1, 'rgba(20,50,70,0)');
+        c.fillStyle = g; c.fillRect(0, 0, 64, 64);
+      });
+      return blobTex;
+    }
+
+    /* ---------- the canoe ---------- */
+    const LEN = 3.0;
+    const bw = (u) => 0.43 * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(u), 2.4)), 0.55);   // half the beam along the length (u from -1 stern to 1 bow)
+    const bot = (u) => -0.27 + 0.22 * Math.pow(Math.abs(u), 3.2);
+    const top = (u) => 0.1 + 0.18 * Math.pow(Math.abs(u), 5);
+    function hullPoint(u, phi, k) {                    // phi: -PI/2 the right gunwale, 0 the keel, PI/2 the left gunwale; k shrinks it inwards
+      const s = Math.sin(phi), c = Math.cos(phi);
+      return new T.Vector3(bw(u) * k * Math.sign(s) * Math.pow(Math.abs(s), 0.65), top(u) - (top(u) - bot(u)) * Math.pow(c, 1.6) * (k < 1 ? k : 1) + (k < 1 ? (1 - k) * 0.6 : 0), u * LEN / 2);
+    }
+    function buildBoat() {
+      const g = new T.Group(); g.rotation.order = 'YXZ';
+      const NI = 30, NJ = 16, pos = [], uv = [], idx = [];
+      for (let i = 0; i <= NI; i++) {
+        const u = -1 + 2 * i / NI;
+        for (let j = 0; j <= NJ; j++) {
+          const p = hullPoint(u, -PI / 2 + PI * j / NJ, 1);
+          pos.push(p.x, p.y, p.z); uv.push(j / NJ, i / NI * 3);
+          if (i < NI && j < NJ) { const a = i * (NJ + 1) + j, b = a + NJ + 1; idx.push(a, b, a + 1, a + 1, b, b + 1); }
+        }
+      }
+      const geo = new T.BufferGeometry();
+      geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
+      geo.setIndex(idx); geo.computeVertexNormals();
+      const outT = plankTex(true), inT = plankTex(false);
+      [outT, inT].forEach((t) => { t.wrapS = t.wrapT = T.RepeatWrapping; });
+      const outside = new T.MeshStandardMaterial({ map: outT, roughness: 0.55, side: T.BackSide });     // the faces are wound to point inwards
+      const inside = new T.MeshStandardMaterial({ map: inT, roughness: 0.7, side: T.FrontSide });
+      hull = new T.Group();
+      hull.add(new T.Mesh(geo, outside), new T.Mesh(geo, inside));
+      g.add(hull);
+      const dark = U.mat(0x7a4a2c, { roughness: 0.6 }), mid = U.mat(0xc08a58, { roughness: 0.7 }), light = U.mat(0xe7bd86, { roughness: 0.7 });
+      for (const side of [-1, 1]) {                    // gunwales
+        const pts = [];
+        for (let i = 0; i <= 24; i++) { const u = -0.985 + 1.97 * i / 24, p = hullPoint(u, side * PI / 2, 1); p.y += 0.012; pts.push(p); }
+        g.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts), 48, 0.034, 6, false), dark));
+      }
+      for (let r = -3; r <= 3; r++) {                  // ribs inside
+        const u = r * 0.24, pts = [];
+        for (let j = 0; j <= 10; j++) pts.push(hullPoint(u, -PI / 2 + PI * j / 10, 0.94));
+        g.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts), 16, 0.016, 5, false), mid));
+      }
+      for (const z of [0.72, -0.72]) {                 // two seats and a middle thwart
+        const u = z / (LEN / 2), w = bw(u) * 1.9;
+        g.add(U.box(w, 0.045, 0.24, light, 0, 0.0, z));
+      }
+      g.add(U.box(bw(0) * 2, 0.04, 0.07, dark, 0, top(0) - 0.01, 0));
+      for (const end of [-1, 1]) {                     // little decks at the ends and the stem posts
+        const u = end * 0.86, p = hullPoint(u, PI / 2, 1);
+        const deck = U.box(p.x * 1.7, 0.03, 0.28, dark, 0, p.y - 0.01, end * (LEN / 2) * 0.86);
+        deck.rotation.x = end * -0.18; g.add(deck);
+        const stem = U.box(0.05, 0.16, 0.06, dark, 0, top(end) - 0.02, end * (LEN / 2 - 0.01)); stem.rotation.x = end * -0.3; g.add(stem);
+      }
+      shadow = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: blob(), transparent: true, depthWrite: false, toneMapped: false }));
+      shadow.rotation.x = -PI / 2; shadow.scale.set(1.3, 3.6, 1); shadow.position.y = -0.008;
+      view.scene.add(shadow);
+      // the paddles, one each side, held by the seal on that seat: the bow seal holds the left paddle, the stern seal the right
+      [[1, 0.72], [-1, -0.72]].forEach(([side, z], pad) => {
+        const holder = new T.Group(); holder.position.set(0, -0.12, z - 0.1); g.add(holder); holders[pad] = holder;
+        const pivot = new T.Group(), swing = new T.Group(), lean = new T.Group();
+        pivot.position.set(side * 0.34, 0.44, z + 0.1); pivot.add(swing); swing.add(lean);
+        const shaft = U.cyl(0.021, 0.021, 1.22, dark, 0, -0.33, 0, 8);
+        const grip = U.box(0.13, 0.035, 0.04, dark, 0, 0.27, 0);
+        const blade = U.ball(0.12, light, 0, -1.0, 0, 0.78, 1.8, 0.16, 14);
+        const tip = new T.Object3D(); tip.position.set(0, -1.1, 0);
+        lean.add(shaft, grip, blade, tip);
+        g.add(pivot);
+        paddles[pad] = { side, pivot, swing, lean, tip, sw: 0.9, le: 1.0 };
+      });
+      return g;
+    }
+
+    /* ---------- the seals ---------- */
+    function sealFor(who) {                            // 'me', a friend's profile, or null for a stand-in seal
+      const st = PN.Game.state;
+      let look, stage, wear = null, grow = 1;
+      if (who === 'me') { look = st.appearance; stage = st.stage; wear = st.wearing; grow = PN.Game.seal ? PN.Game.seal.grow : 1; }
+      else if (who && who.appearance) { look = who.appearance; stage = clamp(who.stage | 0, 0, 2); wear = who.wearing; }
+      else { look = { coat: st.appearance && st.appearance.coat === 'silver' ? 'brown' : 'silver', belly: 'pearl', marking: 'charcoal' }; stage = 2; }
+      const s = new PN.Seal({ stage, appearance: look });
+      s.freeY = true; s.shadow.visible = false; s.grow = grow; s.applyScale();
+      if (wear) ['head', 'neck', 'face', 'back'].forEach((slot) => { const id = wear[slot]; if (id && PN.items[id]) s.setWear(slot, id); });
+      return s;
+    }
+    function seat(pad, who) {
+      if (seals[pad]) { holders[pad].remove(seals[pad].g); seals[pad].dispose(); }
+      const s = seals[pad] = sealFor(who);
+      holders[pad].add(s.g);
+      holders[pad].scale.setScalar(0.42 / s.size);
+      s.place(0, 0, 0, 0);
+    }
+
+    /* ---------- the banks and the forest, built a piece at a time as the river comes ---------- */
+    const PROFILE = [[-1.4, -0.5, 0x3d7586], [-0.2, -0.04, 0x80a0a6], [0.04, 0.06, 0xe4f0f4], [0.3, 0.13, 0xbfd4dc],
+      [0.8, 0.34, 0xe9f0f3], [1.7, 0.54, 0xf8f8f3], [4.2, 0.68, 0xedf3f5], [11, 0.82, 0xf3f6f7], [40, 0.9, 0xf1f5f7]];
+    function bankMesh(k, side) {
+      const R = sim.river, y0 = k * CH, n = CH / 1.5, P = PROFILE.length, pts = [], col = [], idx = [], tint = new T.Color();
+      for (let j = 0; j <= n; j++) {
+        const y = y0 + j * 1.5, e = R.cx(y) + side * R.hw(y);
+        PROFILE.forEach(([o, hgt, c], i) => {
+          const lump = i > 3 ? 0.07 * Math.sin(y * 0.61 + o * 1.7 + side) + 0.05 * Math.sin(y * 1.37 - o) : 0;
+          pts.push(e + side * o, hgt + lump, -y);
+          tint.setHex(c); col.push(tint.r, tint.g, tint.b);
+        });
+        if (j === n) break;
+        for (let i = 0; i < P - 1; i++) {
+          const a = j * P + i, b = a + P;
+          if (side > 0) idx.push(a, a + 1, b, a + 1, b + 1, b); else idx.push(a, b, a + 1, a + 1, b, b + 1);
+        }
+      }
+      const geo = new T.BufferGeometry();
+      geo.setAttribute('position', new T.Float32BufferAttribute(pts, 3)); geo.setAttribute('color', new T.Float32BufferAttribute(col, 3));
+      geo.setIndex(idx); geo.computeVertexNormals();
+      return new T.Mesh(geo, bankMat);
+    }
+    function fir() { return firPool.pop() || G.kit3d.winterFir(1); }
+    function makeChunk(k) {
+      const R = sim.river, rr = U.rng((seed * 131 + k * 7919) >>> 0), ch = { meshes: [], firs: [] };
+      for (const side of [-1, 1]) {
+        const m = bankMesh(k, side); view.scene.add(m); ch.meshes.push(m);
+        for (let i = 0; i < 9; i++) {
+          const y = k * CH + rr() * CH, near = i < 6, o = near ? 2.2 + rr() * 8 : 11 + rr() * 16;
+          const f = fir(); f.scale.setScalar(near ? 1.4 + rr() * 1.2 : 2.2 + rr() * 1.4);
+          f.position.set(R.cx(y) + side * (R.hw(y) + o), o < 4 ? 0.55 : 0.75, -y); f.visible = true;
+          view.scene.add(f); ch.firs.push(f);
+        }
+      }
+      chunks.set(k, ch);
+    }
+    function dropChunk(k) {
+      const ch = chunks.get(k);
+      ch.meshes.forEach((m) => { view.scene.remove(m); m.geometry.dispose(); });
+      ch.firs.forEach((f) => { view.scene.remove(f); firPool.push(f); });
+      chunks.delete(k);
+    }
+    function syncChunks() {
+      const k0 = Math.floor((sim.y - 30) / CH), k1 = Math.floor((sim.y + 105) / CH);
+      for (const k of Array.from(chunks.keys())) if (k < k0 || k > k1) dropChunk(k);
+      for (let k = k0; k <= k1; k++) if (!chunks.has(k)) makeChunk(k);
+    }
+    function clearChunks() { for (const k of Array.from(chunks.keys())) dropChunk(k); }
+
+    /* ---------- ripples on the water: the wake, paddle splashes and the gold ring of a stroke in sync ---------- */
+    function buildRings() {
+      const geo = new T.RingGeometry(0.86, 1, 40);
+      for (let i = 0; i < 48; i++) {
+        const m = new T.Mesh(geo, new T.MeshBasicMaterial({ color: 0xe9f7f8, transparent: true, opacity: 0, depthWrite: false, toneMapped: false }));
+        m.rotation.x = -PI / 2; m.visible = false; view.scene.add(m);
+        rings.push({ m, life: 0, max: 1, r0: 0.1, r1: 1, op: 0.4 });
+      }
+    }
+    let ringNext = 0;
+    function ring(x, z, r0, r1, life, op, color) {
+      const r = rings[ringNext++ % rings.length];
+      r.m.position.set(x, 0.012 + (ringNext % 7) * 0.0015, z); r.m.visible = true; r.m.material.color.setHex(color || 0xe9f7f8);
+      r.life = r.max = life; r.r0 = r0; r.r1 = r1; r.op = op;
+    }
+    function stepRings(dt) {
+      rings.forEach((r) => {
+        if (r.life <= 0) return;
+        r.life -= dt;
+        if (r.life <= 0) { r.m.visible = false; return; }
+        const k = 1 - r.life / r.max, e = 1 - Math.pow(1 - k, 2.2);
+        r.m.scale.setScalar(lerp(r.r0, r.r1, e)); r.m.material.opacity = r.op * (1 - k);
+      });
+    }
+
+    function build() {
+      const k3 = G.kit3d;
+      view = k3.stage('#9fcbe4', '#eef5f8', { ground: 0xcfe0ea, hemi: 2.0, key: 1.35 });
+      const sc = view.scene;
+      sc.fog = new T.Fog(0xe6eff4, 30, 95);
+      const map = waterTex(); map.repeat.set(140 / 7, 140 / 7);
+      water = U.mesh(new T.PlaneGeometry(140, 140), new T.MeshStandardMaterial({ map, roughness: 0.32, metalness: 0.05 }), 0, -0.03, 0);
+      water.rotation.x = -PI / 2; sc.add(water);
+      bankMat = U.mat(0xffffff, { vertexColors: true, roughness: 1 });
+      boat = buildBoat(); sc.add(boat);
+      puffs = k3.Puffs(sc, 90, 0xf4fbff, 0.95);
+      buildRings();
+    }
+
+    /* ---------- the buttons on screen ---------- */
+    const PADDLE_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3l9 12" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" fill="none"/><path d="M15 13.5c2.6-1.2 5 .9 4.6 3.4-.4 2.4-3.3 4.4-5.6 3.3-2-1-1.7-5.4 1-6.7z" fill="currentColor"/></svg>';
+    function buildHud() {
+      const desk = window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+      hud = document.createElement('div'); hud.className = 'cn-pads';
+      hud.innerHTML = [0, 1].map((p) => '<div class="cn-pad ' + (p ? 'r' : 'l') + '">' + PADDLE_SVG + '<b>' + tr(p ? 'Right paddle' : 'Left paddle') + '</b>' + (desk ? '<small>' + (p ? 'D / →' : 'A / ←') + '</small>' : '') + '</div>').join('');
+      streakEl = document.createElement('div'); streakEl.className = 'cn-streak'; streakEl.setAttribute('role', 'status');
+      const gh = document.getElementById('gamehud');
+      gh.appendChild(hud); gh.appendChild(streakEl); gh.classList.add('cn-on');
+      padEls = Array.from(hud.querySelectorAll('.cn-pad'));
+    }
+    function flash(pad, sync) {
+      const el = padEls[pad]; if (!el) return;
+      el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit');
+      if (sync) padEls.forEach((e) => { e.classList.remove('sync'); void e.offsetWidth; e.classList.add('sync'); });
+    }
+    function paintStreak() {
+      if (!streakEl) return;
+      const n = sim.streak;
+      streakEl.classList.toggle('on', n >= 2);
+      if (n >= 2) { streakEl.innerHTML = tr('In sync') + ' <b>×' + n + '</b>'; streakEl.classList.remove('pulse'); void streakEl.offsetWidth; streakEl.classList.add('pulse'); }
+    }
+    const mult = () => 1 + Math.min(4, Math.floor(sim.streak / 4)) * 0.5;      // a long run of syncs is worth up to three times as much
+    const points = () => Math.floor(sim.dist) + syncPts;
+
+    /* ---------- playing ---------- */
+    function press(pad) {
+      if (!going || !sim) return;
+      const r = Sim.stroke(sim, pad);
+      if (!r) return;
+      anim[pad] = { t: 0, entered: false, sync: r.sync };
+      idle = 0;
+      flash(pad, r.sync);
+      A.play('splash', 0.22 + 0.2 * r.eff);
+      if (pad === 0) tut.left++; else tut.right++;
+      if (sim.count === 8) K.hint('');              // the controls are clear by now
+    }
+    function onEvents() {
+      sim.events.forEach((e) => {
+        if (e.type === 'stroke') rollV += (e.pad === 0 ? -1 : 1) * 0.55 * e.eff;
+        else if (e.type === 'sync') {
+          syncPts += Math.round(2 * mult());
+          ring(sim.x, -sim.y, 1.0, 3.4, 0.7, 0.75, 0xffd36b);
+          pitch -= 0.035;
+          if (e.streak === 1) K.beat('sync');
+          if (e.streak % 5 === 0) {
+            K.big(tr('In sync ×{0}!', e.streak)); A.play('chirp');
+            seals.forEach((s) => s && s.gesture('happy', true));
+          } else A.play('sparkle', 0.25);
+          paintStreak();
+        } else if (e.type === 'break') paintStreak();
+        else if (e.type === 'bank') {
+          A.play('thud', clamp(e.hard / 3, 0.3, 0.8));
+          seals.forEach((s) => s && s.gesture('surprise', true));
+          rollV += e.side * 1.2;
+          const R = sim.river, by = sim.y, bx = R.cx(by) + e.side * R.hw(by);
+          puffs.emit(bx - e.side * 0.2, 0.3, -by, 10, 2.2, 0.09, 0.6, 7);
+          K.beat('bank');
+        }
+      });
+      sim.events.length = 0;
+    }
+    function score() {
+      const s = points() + '|' + Math.floor(sim.dist);
+      if (s === shown) return;
+      shown = s;
+      K.score(points(), true);
+      K.time(Math.floor(sim.dist));
+    }
+
+    /* ---------- drawing ---------- */
+    const v1 = new T.Vector3();
+    function posePaddle(p, a, dt) {
+      const k = a.t / STROKE_T;
+      let sw = 0.9, le = 1.0;                          // resting across the gunwale, blade behind and out of the water
+      if (k < 0.12) { const e = k / 0.12; sw = lerp(0.9, -0.75, e); le = lerp(1.0, 0.42, e); }
+      else if (k < 0.55) { sw = lerp(-0.75, 0.65, (k - 0.12) / 0.43); le = 0.42; }
+      else if (k < 0.85) { const e = (k - 0.55) / 0.3; sw = lerp(0.65, 0.9, e); le = lerp(0.42, 1.0, e); }
+      p.sw = U.damp(p.sw, sw, 26, dt); p.le = U.damp(p.le, le, 26, dt);
+      p.swing.rotation.x = p.sw; p.lean.rotation.z = p.side * p.le;
+      if (!a.entered && k >= 0.12) {                   // the blade goes in: a splash and a ripple
+        a.entered = true;
+        p.tip.getWorldPosition(v1);
+        puffs.emit(v1.x, 0.05, v1.z, a.sync ? 9 : 6, 1.3, 0.05, 0.45, 6);
+        ring(v1.x, v1.z, 0.08, 0.7, 0.8, 0.5);
+      }
+      if (a.entered && !a.out && k >= 0.55) { a.out = true; p.tip.getWorldPosition(v1); ring(v1.x, v1.z, 0.1, 0.55, 0.7, 0.35); puffs.emit(v1.x, 0.05, v1.z, 3, 0.8, 0.04, 0.35, 6); }
+    }
+    function draw(dt) {
+      const a = acc / Sim.C.STEP, P = sim.prev;
+      let dh = sim.h - P.h; if (dh > PI) dh -= 2 * PI; else if (dh < -PI) dh += 2 * PI;
+      const x = lerp(P.x, sim.x, a), y = lerp(P.y, sim.y, a), h = P.h + dh * a;
+      rollV += (-28 * roll - 4.5 * rollV) * dt; roll += rollV * dt;
+      pitch = U.damp(pitch, 0, 3, dt);
+      boat.position.set(x, 0.015 * Math.sin(clock * 2.1), -y);
+      boat.rotation.set(pitch + 0.012 * Math.sin(clock * 1.7), PI - h, roll + 0.018 * Math.sin(clock * 1.3));
+      shadow.position.x = x; shadow.position.z = -y; shadow.rotation.z = h;
+      for (let p = 0; p < 2; p++) { anim[p].t += dt; posePaddle(paddles[p], anim[p], dt); }
+      seals.forEach((s, p) => {
+        if (!s) return;
+        s.update(dt, clock, null);
+        const pd = paddles[p], f = p === 0 ? s.flipL : s.flipR, sd = p === 0 ? 1 : -1;   // the flipper on the paddle's side reaches for it
+        f.rotation.x = -0.35 - pd.sw * 0.55; f.rotation.z = sd * (0.55 + (1 - pd.le) * 0.5);
+        s.sq.rotation.x += -(0.9 - pd.sw) * 0.06;     // and the seal leans into the stroke
+      });
+      // the wake: little ripples off the stern while the canoe moves through the water
+      const R = sim.river, d = R.dir(y), cur = R.cur(y), rel = Math.hypot(sim.vx - d[0] * cur, sim.vy - d[1] * cur);
+      wakeT -= dt;
+      if (wakeT <= 0 && rel > 0.7) {
+        wakeT = clamp(0.9 / rel, 0.14, 0.35);
+        const fx = Math.sin(h), fy = Math.cos(h);
+        for (const sd of [-1, 1]) ring(x - fx * 1.25 + fy * sd * 0.2, -(y - fy * 1.25 - fx * sd * 0.2), 0.12, 0.8 + rel * 0.12, 1.1, 0.2);
+        if (rel > 2.5) puffs.emit(x + fx * 1.45, 0.03, -(y + fy * 1.45), 1, 0.6, 0.04, 0.3, 4);
+      }
+      stepRings(dt);
+      puffs.update(dt);
+      // the water keeps its place on the ground while it follows the camera, and flows downstream
+      flow += cur * dt;
+      water.position.set(cam.x, -0.03, cam.z - 20);
+      const tile = 7, m = water.material.map;
+      m.offset.x = water.position.x / tile; m.offset.y = -water.position.z / tile - flow / tile;
+      syncChunks();
+      aim(dt, x, y);
+    }
+    const dampYaw = (a, b, k, dt) => { let d = b - a; d = Math.atan2(Math.sin(d), Math.cos(d)); return a + d * (1 - Math.exp(-k * dt)); };
+    function aim(dt, x, y) {
+      const hh = G.kit3d.lens(view), port = W.aspect < 0.85;
+      const elev = port ? 0.92 : 0.6;
+      const D = port ? clamp(3.3 / Math.tan(hh), 7.5, 16) : clamp(4.6 / Math.tan(hh), 7.5, 11);
+      const d = sim.river.dir(y + 6), yaw = Math.atan2(d[0], d[1]);
+      if (!cam.ready) { cam.ready = true; cam.yaw = yaw; cam.x = x; cam.z = -y; }
+      cam.yaw = dampYaw(cam.yaw, yaw, 1.4, dt);
+      cam.x = U.damp(cam.x, x, 7, dt); cam.z = U.damp(cam.z, -y, 7, dt);
+      const Fx = Math.sin(cam.yaw), Fz = -Math.cos(cam.yaw), ahead = 2.6, back = D * Math.cos(elev);
+      const c = view.camera;
+      c.position.set(cam.x - Fx * back, D * Math.sin(elev), cam.z - Fz * back);
+      c.lookAt(cam.x + Fx * ahead, 0, cam.z + Fz * ahead);
+      view.scene.fog.near = D + 14; view.scene.fog.far = D + 75;
+    }
+
+    return {
+      label: 'Points', label2: 'Metres', hint: 'Tap the left and right side to paddle. Both together go straight.',
+      view: () => view,
+      start() {
+        if (!view) build();
+        const vs = G.versusInfo && G.versusInfo();
+        seed = vs && vs.seed ? vs.seed >>> 0 : (Math.random() * 4294967296) >>> 0;
+        sim = Sim.make(seed);
+        acc = 0; going = false; clock = 0; roll = rollV = pitch = 0; idle = 0; syncPts = 0; shown = ''; wakeT = 0;
+        band = 0; flow = 0; cam.ready = false; tut = { left: 0, right: 0, both: false };
+        anim[0] = { t: 9, entered: true, out: true }; anim[1] = { t: 9, entered: true, out: true };
+        clearChunks(); rings.forEach((r) => { r.life = 0; r.m.visible = false; }); puffs.clear();
+        seat(0, 'me'); seat(1, null);
+        PN.Games.lastCo = null;
+        buildHud();
+        score();
+        draw(0.001);
+      },
+      go() { going = true; K.beat('start'); },
+      tutSpot(key) {
+        const half = window.innerWidth / 2, y = window.innerHeight - 70;
+        if (key === 'start') return { where: (px) => px < half, spot: { x: half / 2, y } };
+        if (key === 'right') return { where: (px) => px >= half, spot: { x: half * 1.5, y } };
+        return null;
+      },
+      pointer(type, px) { if (type === 'down') press(px < window.innerWidth / 2 ? 0 : 1); },
+      key(k) {
+        const key = k.length === 1 ? k.toLowerCase() : k;
+        if (key === 'a' || key === 'ArrowLeft') press(0);
+        else if (key === 'd' || key === 'ArrowRight') press(1);
+      },
+      peek: () => sim,                               // for the tests
+      update(dt, playing) {
+        clock += dt;
+        if (playing && going) {
+          acc += Math.min(dt, 0.1);
+          while (acc >= Sim.C.STEP) { acc -= Sim.C.STEP; Sim.step(sim); }
+          onEvents();
+          idle += dt;
+          if (idle > 3.5 && sim.count > 2) K.beat('drift');
+          if (tut.left && !tut.right && sim.t - sim.last[0] > 0.9) K.beat('right');
+          if (tut.left && tut.right && !tut.both && sim.t - Math.max(sim.last[0], sim.last[1]) > 0.8) { tut.both = true; K.beat('both'); }
+          const b = sim.river.band(sim.y);
+          if (b !== band) { band = b; if (BAND_SAY[b]) { K.big(tr(BAND_SAY[b]), 1.6); A.play('word'); } }
+          score();
+        } else acc = 0;
+        draw(dt);
+      },
+      stop() {
+        if (sim) {
+          const syncPct = sim.count ? Math.round(200 * sim.pairs / sim.count) : 0;
+          PN.Games.lastCo = { kind: 'canoe', solo: true, online: false, dist: Math.floor(sim.dist), fish: 0, syncPct: Math.min(100, syncPct), best: sim.best, syncPts, points: points() };
+        }
+        if (hud) hud.remove(); if (streakEl) streakEl.remove();
+        hud = streakEl = null; padEls = [];
+        document.getElementById('gamehud').classList.remove('cn-on');
+        going = false;
+      },
+    };
+  })();
+
+  G.ext.canoe = canoe;
+})(typeof window !== 'undefined' ? (window.PN = window.PN || {}) : module.exports);
