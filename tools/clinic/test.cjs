@@ -292,3 +292,14 @@ try{
  st.settings.noPups=false; assert.ok(S.pupBirthDue(st,now),'switched off, it comes');
  console.log('PASS: seal birth control blocks pups only in developer mode and only while on.');
 }
+
+/* Developer mode: coffee can be given in her sleep (it was the one thing she refused asleep). */
+{
+ const st=S.newState(now); const id='kahvi';
+ {
+  st.pantry[id]=2; st.asleep=true; st.sleepKind='night'; st.stats.food=20; st.stats.energy=10; st.stats.joy=30;
+  assert.equal(S.feed(st,id).why,'asleep','normal play: no coffee in her sleep');
+  st.dev=true; assert.ok(S.feed(st,id).ok,'developer mode: coffee in her sleep'); assert.equal(st.stats.food,100); assert.ok(st.asleep,'and she keeps sleeping');
+  console.log('PASS: developer mode lets her be fed coffee in her sleep.');
+ }
+}

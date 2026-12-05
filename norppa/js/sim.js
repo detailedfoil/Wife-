@@ -468,7 +468,7 @@
       return ok({ med: true });
     }
     if (it.full) {                         // coffee: tummy, happiness and energy all full at once. Not cleanliness, and it cures nothing (angry, anxiety, poorly)
-      if (state.asleep) return no('asleep');
+      if (state.asleep && !state.dev) return no('asleep');   // developer mode (Dec 2026): she can be fed anything in her sleep
       state.pantry[id]--;
       s.food = s.joy = s.energy = 100;
       state.coffee = true;                 // so she still goes to bed when the game is closed for the night

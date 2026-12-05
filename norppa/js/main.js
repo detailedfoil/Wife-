@@ -1148,7 +1148,7 @@
         return;
       }
       const awake = !seal.asleep;
-      if (it.full) { seal.gesture('gulp', true); A.play('gulp'); A.play('chirp'); FX.sparkle(head(), 14, 0xffc04a); FX.hearts(head(), 3); seal.gesture('happy'); }
+      if (it.full) { if (awake) seal.gesture('gulp', true); A.play('gulp'); A.play('chirp'); FX.sparkle(head(), 14, 0xffc04a); FX.hearts(head(), 3); if (awake) seal.gesture('happy'); }
       else if (it.energy) { if (awake) seal.gesture('gulp', true); A.play('gulp'); A.play('squeak', 0.4); FX.sparkle(head(), 6, 0xffc04a); }
       else { if (awake) seal.gesture('chomp', true); A.play('munch'); }
       if (r.fav) { FX.hearts(head(), 4); A.play('chirp'); if (awake) seal.gesture('happy'); }
