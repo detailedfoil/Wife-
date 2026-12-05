@@ -52,7 +52,7 @@ const speed = (s) => Math.hypot(s.vx, s.vy);
   run(s, 1.5);
   ok(wEnd > 0.2 && s.h > hEnd * 1.4, 'the turn carries on after the stroke', f2(hEnd) + ' -> ' + f2(s.h) + ' rad');
   ok(Math.abs(s.w) < 0.05, 'and then it settles', 'spin ' + f2(s.w));
-  ok(s.h > 0.15 && s.h < 0.45, 'one stroke turns about 10 to 25 degrees', (s.h * 180 / Math.PI).toFixed(0) + ' degrees');
+  ok(s.h > 0.35 && s.h < 0.7, 'one stroke turns about 20 to 40 degrees', (s.h * 180 / Math.PI).toFixed(0) + ' degrees');
 }
 // 5. no paddling: the current drifts the canoe downstream
 {
@@ -84,7 +84,7 @@ const speed = (s) => Math.hypot(s.vx, s.vy);
   const sync = run(fresh(), 15, every(0.55, [0, 1]));
   const alt = run(fresh(), 15, (() => { const L = every(0.55, [0]), R = every(0.55, [1], 0.275); return (t) => L(t).concat(R(t)); })());
   ok(speed(sync) > speed(alt) * 1.25, 'paddling in sync is clearly faster than taking turns', f2(speed(sync)) + ' vs ' + f2(speed(alt)) + ' m/s');
-  ok(alt.pairs === 0 && Math.abs(alt.h) < 0.25, 'taking turns stays roughly straight', 'heading ' + f2(alt.h));
+  ok(alt.pairs === 0 && Math.abs(alt.h) < 0.4, 'taking turns stays roughly straight', 'heading ' + f2(alt.h));
 }
 // 9. the banks hold the canoe in: paddle hard on one side for a long time
 {

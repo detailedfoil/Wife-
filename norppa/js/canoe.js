@@ -123,7 +123,7 @@
      Water drag works on the speed through the water (the current moves the water), and is far stronger sideways than forward
      (the keel), which is what makes the canoe carve round a turn instead of skidding. */
   const C = {
-    STEP: 1 / 60, COOL: 0.15, RECOVER: 0.55, POWER: 0.28, THRUST: 1.24, LONE: 0.85, SYNC: 1.35, TURN: 0.85, WIN: 0.13,
+    STEP: 1 / 60, COOL: 0.15, RECOVER: 0.55, POWER: 0.28, THRUST: 1.24, LONE: 0.85, SYNC: 1.35, TURN: 1.3, SIDE: 1.3, WIN: 0.13,
     KF: 0.42, KQ: 0.0175, KL: 3.2, KW: 2.3, HALF: 1.4, BEAM: 0.42,
   };
   function make(seed, opts) {
@@ -132,7 +132,7 @@
       C, river: River((seed >>> 0) || 1), t: 0, x: 0, y: 4, vx: 0, vy: 0, h: 0, w: 0, startY: 4,
       last: [-9, -9], strokes: [], win: opts.win || C.WIN,
       streak: 0, best: 0, pairs: 0, count: 0, dist: 0, boost: 0, bankT: 0, events: [],
-      lives: opts.lives || 3, imm: 0, fish: 0, over: false, careful: -1,
+      lives: opts.lives || 3, imm: 0, fish: 0, over: false, careful: -1, ghost: !!opts.ghost,
     };
     s.prev = { x: s.x, y: s.y, h: s.h };
     return s;
@@ -144,7 +144,8 @@
       s.vx += fx * top; s.vy += fy * top;
       k.mul = C.SYNC;
       s.w -= k.spun; s.h -= k.turned;                    // and the bit of turning it started is taken back
-      k.yaw = 0; k.spun = 0; k.turned = 0;
+      s.vx -= fy * k.slid; s.vy += fx * k.slid;
+      k.yaw = 0; k.spun = 0; k.turned = 0; k.slid = 0;
     });
     a.mate = b; b.mate = a;
     s.pairs++; s.streak++; s.best = Math.max(s.best, s.streak); s.boost = 1;
@@ -158,7 +159,7 @@
     if (t - s.last[pad] < C.COOL) return null;
     const eff = s.last[pad] < -5 ? 1 : clamp(Math.pow((t - s.last[pad]) / C.RECOVER, 1.5), 0.2, 1);   // a steady stroke every RECOVER seconds is fastest; mashing gives weak strokes
     s.last[pad] = t; s.count++;
-    const k = { pad, t, eff, mul: C.LONE, yaw: pad ? -1 : 1, age: s.t - t, done: 0, given: 0, spun: 0, turned: 0, mate: null };
+    const k = { pad, t, eff, mul: C.LONE, yaw: pad ? -1 : 1, age: s.t - t, done: 0, given: 0, spun: 0, turned: 0, slid: 0, mate: null };
     const other = s.strokes.find((o) => o.pad !== pad && !o.mate && Math.abs(o.t - t) <= s.win);
     s.strokes.push(k);
     s.events.push({ type: 'stroke', pad, eff, sync: !!other });
@@ -179,7 +180,11 @@
       if (p > 0) {
         const dv = C.THRUST * k.eff * p;
         s.vx += fx * dv * k.mul; s.vy += fy * dv * k.mul; k.given += dv;
-        if (k.yaw) { const dw = k.yaw * C.TURN * k.eff * p; s.w += dw; k.spun += dw; }
+        if (k.yaw) {
+          const dw = k.yaw * C.TURN * k.eff * p; s.w += dw; k.spun += dw;
+          const ds = k.yaw * C.SIDE * k.eff * p;       // and a lone stroke shoves the canoe sideways a little, away from the paddle
+          s.vx += fy * ds; s.vy -= fx * ds; k.slid += ds;
+        }
       }
       k.spun *= decay; k.turned += k.spun * dt;
       if (k.age > Math.max(C.POWER, s.win) + 0.02) {
@@ -206,7 +211,7 @@
     banks(s, fx, fy);
     s.imm = Math.max(0, s.imm - dt);
     things(s, fx, fy);
-    s.dist = Math.max(s.dist, s.y - s.startY);
+    if (!s.ghost && !s.over) s.dist = Math.max(s.dist, s.y - s.startY);   // online, the guest's distance comes from the host
   }
   /* The banks: the bow, the stern and the middle are kept inside the water; a bump bounces the canoe off and turns it away. */
   function banks(s, fx, fy) {
@@ -249,7 +254,7 @@
         s.events.push({ type: 'wave', side: sg.wave.side });
       }
       for (const f of sg.fish) {
-        if (f.got) continue;
+        if (f.got || s.ghost) continue;
         const [qx, qy] = near(f.x, f.y);
         if (Math.hypot(f.x - qx, f.y - qy) < 0.8) { f.got = true; s.fish++; s.events.push({ type: 'fish', id: f.id, x: f.x, y: f.y }); }
       }
@@ -263,7 +268,7 @@
         if (vn < 0) { s.vx -= 1.3 * vn * nx; s.vy -= 1.3 * vn * ny; }
         const ox2 = qx - s.x, oy2 = qy - s.y;
         s.w -= (ox2 * ny - oy2 * nx) * 0.6;          // a knock at one end swings the canoe round
-        if (s.imm > 0) continue;
+        if (s.imm > 0 || s.ghost) continue;
         s.lives--; s.imm = IMM; s.vx *= 0.55; s.vy *= 0.55; s.streak = 0;
         s.events.push({ type: 'hit', kind: o.kind, x: ox, y: oy, lives: s.lives });
         if (s.lives <= 0) { s.over = true; s.strokes.length = 0; s.events.push({ type: 'over' }); }
@@ -589,8 +594,15 @@
     const PADDLE_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3l9 12" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" fill="none"/><path d="M15 13.5c2.6-1.2 5 .9 4.6 3.4-.4 2.4-3.3 4.4-5.6 3.3-2-1-1.7-5.4 1-6.7z" fill="currentColor"/></svg>';
     function buildHud() {
       const desk = window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+      if (hud) hud.remove(); if (streakEl) streakEl.remove(); if (livesEl) livesEl.remove();
       hud = document.createElement('div'); hud.className = 'cn-pads';
-      hud.innerHTML = [0, 1].map((p) => '<div class="cn-pad ' + (p ? 'r' : 'l') + '">' + PADDLE_SVG + '<b>' + tr(p ? 'Right paddle' : 'Left paddle') + '</b>' + (desk ? '<small>' + (p ? 'D / →' : 'A / ←') + '</small>' : '') + '</div>').join('');
+      if (net && !net.solo) {
+        const mine = net.pad, side = mine ? 'r' : 'l';
+        hud.classList.add('one');
+        hud.innerHTML = '<div class="cn-pad big ' + side + '">' + PADDLE_SVG + '<b>' + tr(mine ? 'Right paddle' : 'Left paddle') + '</b><small>' + tr(desk ? 'Space, A, D or arrows' : 'Tap anywhere to paddle') + '</small></div>'
+          + '<div class="cn-mate ' + (mine ? 'l' : 'r') + '">' + PN.UI.esc(net.name || tr('Your friend')) + ' · ' + tr(mine ? 'Left paddle' : 'Right paddle') + '</div>';
+        net.mateEl = hud.querySelector('.cn-mate');
+      } else hud.innerHTML = [0, 1].map((p) => '<div class="cn-pad ' + (p ? 'r' : 'l') + '">' + PADDLE_SVG + '<b>' + tr(p ? 'Right paddle' : 'Left paddle') + '</b>' + (desk ? '<small>' + (p ? 'D / →' : 'A / ←') + '</small>' : '') + '</div>').join('');
       streakEl = document.createElement('div'); streakEl.className = 'cn-streak'; streakEl.setAttribute('role', 'status');
       livesEl = document.createElement('div'); livesEl.className = 'cn-lives'; livesEl.setAttribute('aria-label', tr('Lives'));
       const gh = document.getElementById('gamehud');
@@ -598,7 +610,7 @@
       padEls = Array.from(hud.querySelectorAll('.cn-pad'));
     }
     function flash(pad, sync) {
-      const el = padEls[pad]; if (!el) return;
+      const el = net && !net.solo ? (pad === net.pad ? padEls[0] : null) : padEls[pad]; if (!el) { if (sync) padEls.forEach((e) => { e.classList.remove('sync'); void e.offsetWidth; e.classList.add('sync'); }); return; }
       el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit');
       if (sync) padEls.forEach((e) => { e.classList.remove('sync'); void e.offsetWidth; e.classList.add('sync'); });
     }
@@ -618,8 +630,12 @@
     /* ---------- playing ---------- */
     function press(pad) {
       if (!going || !sim) return;
+      if (net && !net.solo) pad = net.pad;          // online each phone holds one paddle
+      if (net) catchUp();                            // the stroke is made now, even if the last frame was a while ago
       const r = Sim.stroke(sim, pad);
+      if (PN.Games.cnLog) PN.Games.cnLog.push(['me', pad, +sim.t.toFixed(3), r && r.sync]);
       if (!r) return;
+      if (net && !net.solo) netSend({ a: 'st', p: pad, t: +sim.t.toFixed(3) });
       anim[pad] = { t: 0, entered: false, sync: r.sync };
       idle = 0;
       flash(pad, r.sync);
@@ -627,11 +643,86 @@
       if (pad === 0) tut.left++; else tut.right++;
       if (sim.count === 8) K.hint('');              // the controls are clear by now
     }
+    /* ---------- online: one paddle per phone ----------
+       The host's phone runs the real canoe and decides hits, fish and the score. The guest's phone runs its own copy of the same
+       river and canoe (a ghost: it moves and bounces but decides nothing), so the guest's own strokes move the canoe at once, with
+       no wait. Each stroke is sent with the time it was pressed on the host's clock (the guest keeps an estimate of it), so the
+       host judges sync on when the strokes were really made, with a window widened for the network. About 15 times a second the
+       host sends where the canoe is, and the guest eases its copy towards that (snapping only if it is far out). */
+    let net = null;
+    const SNAP_EVERY = 1 / 15, SYNC_WIN_ONLINE = 0.22;
+    function netSend(m) { if (G.net) G.net.send('cn', m); }
+    const r3 = (n) => Math.round(n * 1000) / 1000;
+    function sendSnap() {
+      const fishGot = net.fishOut.splice(0);
+      netSend({ a: 'sn', t: r3(sim.t), x: r3(sim.x), y: r3(sim.y), vx: r3(sim.vx), vy: r3(sim.vy), h: r3(sim.h), w: r3(sim.w), L: sim.lives, im: r3(sim.imm),
+        f: sim.fish, o: sim.over ? 1 : 0, sk: sim.streak, b: sim.best, pr: sim.pairs, c: sim.count, sp: syncPts, d: Math.floor(sim.dist), g: fishGot });
+    }
+    function netIn(m) {
+      if (!net || !sim || m.kind !== 'cn') return;
+      if (m.a === 'st') {                            // the other phone's stroke
+        const pad = m.p === 1 ? 1 : 0;
+        if (pad === net.pad || !(m.t >= 0)) return;
+        const t = net.host ? clamp(+m.t, sim.t - 0.5, sim.t) : Math.min(+m.t, sim.t);
+        const r = Sim.stroke(sim, pad, t);
+        if (PN.Games.cnLog) PN.Games.cnLog.push(['in', pad, +m.t, +sim.t.toFixed(3), r && r.sync]);
+        if (!r) return;
+        anim[pad] = { t: Math.max(0, sim.t - t), entered: false, sync: r.sync };
+        flash(pad, r.sync);
+        if (net.mateEl) { net.mateEl.classList.remove('hit'); void net.mateEl.offsetWidth; net.mateEl.classList.add('hit'); }
+      } else if (m.a === 'sn' && !net.host) {        // where the host's canoe is
+        // keep this phone's clock on the host's: the least delayed of the recent snapshots shows best where the host's clock is
+        const o = +m.t - (net.t0 != null ? performance.now() / 1000 - net.t0 : sim.t), offs = net.offs;
+        offs.push(o); if (offs.length > 30) offs.shift();
+        const best = Math.max(...offs), fix = Math.abs(best) > 0.5 ? best : best * 0.4;
+        if (net.t0 != null) net.t0 -= fix;          // this phone's canoe catches up (or waits) on its next frames
+        for (let i = 0; i < offs.length; i++) offs[i] -= fix;
+        const lat = clamp(best - o + 0.05, 0, 0.4);  // how late this snapshot is
+        const tx = m.x + m.vx * lat, ty = m.y + m.vy * lat, th = m.h + m.w * lat;
+        const ex = tx - sim.x, ey = ty - sim.y;
+        let eh = th - sim.h; eh = Math.atan2(Math.sin(eh), Math.cos(eh));
+        if (sim.t > 2) net.jump = Math.max(net.jump, Math.hypot(ex, ey));   // the first moments, before the clocks agree, do not count
+        const k = Math.hypot(ex, ey) > 3 ? 1 : 0.3;
+        sim.x += ex * k; sim.y += ey * k; sim.h += eh * k;
+        sim.vx += (m.vx - sim.vx) * 0.5; sim.vy += (m.vy - sim.vy) * 0.5; sim.w += (m.w - sim.w) * 0.5;
+        if (k === 1) { sim.prev.x = sim.x; sim.prev.y = sim.y; sim.prev.h = sim.h; }
+        (m.g || []).forEach((g) => { const f = findFish(g); if (f && !f.got) { f.got = true; sim.events.push({ type: 'fish', id: f.id, x: f.x, y: f.y }); } });
+        if (m.L < sim.lives) sim.events.push({ type: 'hit', kind: '', x: sim.x, y: sim.y, lives: m.L });
+        sim.lives = m.L; sim.imm = m.im; sim.fish = m.f; sim.best = m.b; sim.pairs = m.pr; sim.count = Math.max(sim.count, m.c);
+        if (m.sk < sim.streak && m.sk === 0) sim.events.push({ type: 'break' });
+        sim.streak = m.sk; syncPts = m.sp; sim.dist = Math.max(sim.dist, m.d);
+        if (m.o && !sim.over) { sim.over = true; sim.events.push({ type: 'over' }); }
+        net.heard = clock;
+      }
+    }
+    function findFish(id) {
+      const R = sim.river, i0 = Math.floor((sim.y - 30) / R.SEG), i1 = Math.floor((sim.y + 30) / R.SEG);
+      for (let i = i0; i <= i1; i++) { const f = R.seg(i).fish.find((x) => x.id === id); if (f) return f; }
+      return null;
+    }
+    function catchUp() {
+      if (!net || net.t0 == null) return;
+      const target = performance.now() / 1000 - net.t0;
+      for (let n = 0; n < 60 && sim.t + Sim.C.STEP <= target; n++) Sim.step(sim);
+      acc = 0;
+    }
+    function snaps(dt) {
+      if (!net || !net.host || net.solo) return;
+      net.snapT -= dt;
+      if (net.snapT <= 0) { net.snapT = SNAP_EVERY; sendSnap(); }
+    }
+    function friendGone() {                         // the friend left: this phone takes both paddles and decides everything itself
+      if (!net || net.solo) return;
+      net.solo = true; sim.ghost = false; sim.win = Sim.C.WIN;
+      K.hint(tr('{0} had to go. You hold both paddles now.', PN.UI.esc(net.name || tr('Your friend'))));
+      if (seals[1 - net.pad]) seals[1 - net.pad].gesture('wave', true);
+      buildHud();
+    }
     function onEvents() {
       sim.events.forEach((e) => {
         if (e.type === 'stroke') rollV += (e.pad === 0 ? -1 : 1) * 0.55 * e.eff;
         else if (e.type === 'sync') {
-          syncPts += Math.round(2 * mult());
+          if (!(net && !net.host && !net.solo)) syncPts += Math.round(2 * mult());
           ring(sim.x, -sim.y, 1.0, 3.4, 0.7, 0.75, 0xffd36b);
           pitch -= 0.035;
           if (e.streak === 1) K.beat('sync');
@@ -650,6 +741,7 @@
           K.beat('bank');
         } else if (e.type === 'fish') {
           hideThing(e.id);
+          if (net && net.host && !net.solo) net.fishOut.push(e.id);
           A.play('gulp'); K.big('+' + FISH_PTS); K.caught('ahven', 1);
           puffs.emit(e.x, 0.3, -e.y, 8, 1.6, 0.06, 0.5, 5);
           ring(e.x, -e.y, 0.2, 1.2, 0.6, 0.6, 0xbfe9ff);
@@ -762,19 +854,22 @@
         if (!view) build();
         const vs = G.versusInfo && G.versusInfo();
         seed = vs && vs.seed ? vs.seed >>> 0 : (Math.random() * 4294967296) >>> 0;
-        sim = Sim.make(seed);
+        net = vs && vs.coop ? { host: !vs.me, pad: vs.me ? 1 : 0, name: vs.name || '', friend: vs.friend || null, solo: false, fishOut: [], offs: [], snapT: 0, heard: 0, jump: 0, mateEl: null } : null;
+        sim = Sim.make(seed, net ? { win: SYNC_WIN_ONLINE, ghost: !net.host } : null);
         acc = 0; going = false; clock = 0; roll = rollV = pitch = 0; idle = 0; syncPts = 0; shown = ''; wakeT = 0;
         band = 0; flow = 0; cam.ready = false; tut = { left: 0, right: 0, both: false };
         anim[0] = { t: 9, entered: true, out: true }; anim[1] = { t: 9, entered: true, out: true };
         clearChunks(); rings.forEach((r) => { r.life = 0; r.m.visible = false; }); puffs.clear();
-        seat(0, 'me'); seat(1, null); shake = 0;
+        if (net) { seat(net.pad, 'me'); seat(1 - net.pad, net.friend); } else { seat(0, 'me'); seat(1, null); }
+        shake = 0;
         PN.Games.lastCo = null;
         buildHud();
         paintLives();
         score();
         draw(0.001);
       },
-      go() { going = true; K.beat('start'); },
+      go() { going = true; if (!net) K.beat('start'); },
+      remote(m) { if (m.kind === 'cogone') friendGone(); else netIn(m); },
       tutSpot(key) {
         const half = window.innerWidth / 2, y = window.innerHeight - 70;
         if (key === 'start') return { where: (px) => px < half, spot: { x: half / 2, y } };
@@ -784,20 +879,25 @@
       pointer(type, px) { if (type === 'down') press(px < window.innerWidth / 2 ? 0 : 1); },
       key(k) {
         const key = k.length === 1 ? k.toLowerCase() : k;
+        if (net && !net.solo) { if (['a', 'd', ' ', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'Enter'].includes(key)) press(net.pad); return; }
         if (key === 'a' || key === 'ArrowLeft') press(0);
         else if (key === 'd' || key === 'ArrowRight') press(1);
       },
       peek: () => sim,                               // for the tests
+      netInfo: () => net && { host: net.host, pad: net.pad, solo: net.solo, jump: net.jump },
       update(dt, playing) {
         clock += dt;
+        // online both canoes must keep to real time even when frames are slow (the game loop caps a frame at 0.05 s)
+        if (net && going && net.t0 == null) net.t0 = performance.now() / 1000 - sim.t;
+        const sdt = net && going ? clamp(performance.now() / 1000 - net.t0 - sim.t - acc, 0, 1) : dt;   // online: catch up to the clock
         if (going && sim.over) {                    // after the last life: the canoe drifts on while the game ends
-          acc += Math.min(dt, 0.1);
+          acc += net ? sdt : Math.min(sdt, 0.1);
           while (acc >= Sim.C.STEP) { acc -= Sim.C.STEP; Sim.step(sim); }
-          sim.events.length = 0;
+          onEvents(); snaps(dt); score();           // online the last numbers can still arrive here
         } else if (playing && going) {
-          acc += Math.min(dt, 0.1);
+          acc += net ? sdt : Math.min(sdt, 0.1);
           while (acc >= Sim.C.STEP) { acc -= Sim.C.STEP; Sim.step(sim); }
-          onEvents();
+          onEvents(); snaps(dt);
           idle += dt;
           if (idle > 3.5 && sim.count > 2) K.beat('drift');
           if (tut.left && !tut.right && sim.t - sim.last[0] > 0.9) K.beat('right');
@@ -811,7 +911,7 @@
       stop() {
         if (sim) {
           const syncPct = sim.count ? Math.round(200 * sim.pairs / sim.count) : 0;
-          PN.Games.lastCo = { kind: 'canoe', solo: true, online: false, dist: Math.floor(sim.dist), fish: sim.fish, fishPts: sim.fish * FISH_PTS, syncPct: Math.min(100, syncPct), best: sim.best, syncPts, points: points() };
+          PN.Games.lastCo = { kind: 'canoe', solo: !net || net.solo, online: !!net, mate: net ? net.name : '', dist: Math.floor(sim.dist), fish: sim.fish, fishPts: sim.fish * FISH_PTS, syncPct: Math.min(100, syncPct), best: sim.best, syncPts, points: points() };
         }
         if (hud) hud.remove(); if (streakEl) streakEl.remove(); if (livesEl) livesEl.remove();
         hud = streakEl = livesEl = null; padEls = [];
