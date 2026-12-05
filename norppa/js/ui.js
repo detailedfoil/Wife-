@@ -628,7 +628,7 @@
   };
 
   /* ---------- messages ---------- */
-  /* o: { title, html, art, actions: [{label, value, cls}] }. Resolves with the chosen value. */
+  /* o: { title, html, art, actions: [{label, value, cls, key}] }. Only opted-in actions get an Enter shortcut. */
   let modalBusy = Promise.resolve();
   UI.modalOpen = false;
   UI.modalDelay = 500;          // ms after a pop-up opens in which its buttons ignore taps, so the second tap of a double tap cannot choose Close
@@ -637,14 +637,21 @@
       const m = $('modal'), card = $('modalCard');
       card.classList.toggle('game-result', o.layout === 'game-result'); card.classList.toggle('spend', o.layout === 'spend'); card.classList.toggle('energy', o.layout === 'energy');
       m.classList.toggle('over', !!o.over);   // over: true lifts it above the first screen, which comes later in the page
+      const actions = o.actions || [{ label: 'OK', value: 1 }];
+      const enterIndex = actions.findIndex(a => a.key === 'Enter');
       card.innerHTML = (o.art ? '<img class="art" src="' + o.art + '" alt="">' : '') + '<h3>' + o.title + '</h3>' + (o.html || '')
-        + '<div class="actions">' + (o.actions || [{ label: 'OK', value: 1 }]).map((a, i) => '<button class="btn ' + (a.cls || (i ? 'ghost' : '')) + '" data-i="' + i + '">' + a.label + '</button>').join('') + '</div>';
+        + '<div class="actions">' + actions.map((a, i) => {
+          const shortcut = i === enterIndex ? ' aria-keyshortcuts="Enter"' : '';
+          const cap = i === enterIndex ? ' <kbd class="result-key" aria-hidden="true">' + tr('Enter') + '</kbd>' : '';
+          return '<button class="btn ' + (a.cls || (i ? 'ghost' : '')) + '" data-i="' + i + '"' + shortcut + '>' + a.label + cap + '</button>';
+        }).join('') + '</div>';
       m.hidden = false; UI.modalOpen = true;
       const openedAt = performance.now();
       requestAnimationFrame(() => requestAnimationFrame(() => m.classList.add('open')));
       if (o.onOpen) o.onOpen(card);
       const done = (v) => {
         m.removeEventListener('click', onClick);
+        if (enterIndex >= 0) window.removeEventListener('keydown', onEnter);
         m.classList.remove('open');
         setTimeout(() => { m.hidden = true; UI.modalOpen = false; resolve(v); }, 220);
       };
@@ -654,10 +661,22 @@
         if (performance.now() - openedAt < UI.modalDelay) return;
         if (!b) { done(o.tapAway); return; }   // tapAway: a tap anywhere else closes the card with this value
         PN.Audio.play('tap');
-        const a = (o.actions || [{ value: 1 }])[+b.dataset.i];
+        const a = actions[+b.dataset.i];
         done(o.result ? o.result(a.value, card) : a.value);
       }
+      function onEnter(e) {
+        if (e.key !== 'Enter' || e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+        if (e.target?.closest?.('input, textarea, select, [contenteditable]')) return;
+        const replay = card.querySelector('.actions .btn[data-i="' + enterIndex + '"]');
+        if (!replay || replay.disabled) return;
+        const focused = e.target?.closest?.('button, [role="button"], a[href]');
+        if (focused && focused !== replay && card.contains(focused)) return; // focused actions keep normal Enter behaviour
+        e.preventDefault();
+        if (e.repeat || performance.now() - openedAt < UI.modalDelay) return;
+        replay.click();                            // same checks and result as the visible replay button
+      }
       m.addEventListener('click', onClick);
+      if (enterIndex >= 0) window.addEventListener('keydown', onEnter);
     });
     modalBusy = modalBusy.then(run, run);
     return modalBusy;

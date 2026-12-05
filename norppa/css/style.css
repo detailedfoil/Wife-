@@ -771,3 +771,10 @@ html:not(.lefty) .sg-pad { left: auto; right: calc(16px + var(--sr)); }
   .lb .lb-note { grid-area: note; }
   .lb-box { grid-area: box; margin: 0; max-height: calc(100vh - 190px); min-height: 120px; }
 }
+
+/* Keyboard cue beside the existing Play again action. */
+.result-key { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  .result-key { display: inline-block; margin-inline-start: .4em; padding: .08em .36em; border: 1px solid currentColor;
+    border-radius: .32em; font: 800 .78em/1.15 var(--body); vertical-align: .08em; white-space: nowrap; }
+}

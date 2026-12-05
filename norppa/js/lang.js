@@ -999,6 +999,8 @@
     'Scoops': 'Pallot',
     'scoops stacked': 'palloa pinottu',
     'Sweet!': 'Herkullista!',
+    'Tap or press Space to drop a scoop.': 'Pudota pallo napauttamalla tai painamalla välilyöntiä.',
+    'Press Space or tap to drop the scoop!': 'Pudota pallo painamalla välilyöntiä tai napauttamalla!',
     'Tap to stack the ice cream. Keep your cone balanced!': 'Pinoa jäätelöä napauttamalla. Pidä tötterö tasapainossa!',
     'Tap to stack each scoop neatly. Overhanging bits tumble off.': 'Pinoa jokainen pallo siististi napauttamalla. Yli jäävät palat putoavat pois.',
     'Floes slide across. Tap to set each one down on the tower. Whatever hangs over breaks off. Miss the tower and it is over.': 'Jäälautat liukuvat ohi. Laske jokainen torniin napauttamalla. Reunan yli jäävä osa lohkeaa pois. Jos lautta menee tornin ohi, peli päättyy.',

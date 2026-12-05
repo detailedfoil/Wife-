@@ -41,7 +41,7 @@
       again: { do: 'tap', demo: 'tap', at: 'bottom', lines: ['Bonk! You get three goes, and the average counts.', PN.Theme?.geezer ? 'Tap to start your next go.' : 'Tap or press Space to start your next go.'] },
     },
     stack: {
-      now: { do: 'tap', demo: 'tap', at: 'bottom', lines: ['Tap now to drop the scoop!', 'It is right over the tower, so it lands perfectly.'] },
+      now: { do: 'tap', demo: 'tap', at: 'bottom', get lines() { return [desktopSteering() && !PN.Theme?.geezer ? 'Press Space or tap to drop the scoop!' : 'Tap now to drop the scoop!', 'It is right over the tower, so it lands perfectly.']; } },
       cut: { at: 'bottom', lines: ['Anything hanging over the edge breaks off, so the tower gets narrower.', 'Line the scoops up to keep your width.'] },
       perfect: { at: 'bottom', lines: ['Perfect! Nothing breaks off.', 'Three perfect scoops in a row even win some width back.'] },
     },
@@ -364,6 +364,17 @@
         g.ext.key(e.key);
         return;
       }
+      if (g?.id === 'stack' && !PN.Theme?.geezer) {
+        if (g.phase !== 'play' || e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey ||
+            ![' ', 'Enter', 'ArrowDown', 'ArrowUp'].includes(e.key) || UI.modalOpen ||
+            e.target?.closest?.('input, textarea, select, [contenteditable], button, [role="button"], a[href]') ||
+            (g.paused && !g.gate)) return;
+        e.preventDefault();
+        if (e.repeat) return;
+        if (g.gate) gateDone();
+        g.ext.key(e.key);
+        return;
+      }
       if (g && (g.steerKeys || (g.id === 'swim' && !PN.Theme?.geezer))) {
         if (e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || g.phase !== 'play') return;
         const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
@@ -404,7 +415,7 @@
     const mumMode = !versus && PN.Game.state.settings.mumMode === true && id !== 'coffee' && id !== 'shuffle' && id !== 'stack';
     UI.showHud(false);
     $('gamehud').hidden = false;
-    if (id === 'catch' || id === 'sled' || (id === 'ball' && !ext) || (id === 'swim' && !PN.Theme?.geezer)) {
+    if (id === 'catch' || id === 'sled' || (id === 'stack' && !PN.Theme?.geezer) || (id === 'ball' && !ext) || (id === 'swim' && !PN.Theme?.geezer)) {
       const surface = $('gl');
       surface.tabIndex = -1;
       surface.focus({ preventScroll: true });   // the Play button can otherwise keep focus through the sheet's closing animation
@@ -420,7 +431,9 @@
     $('gBig').textContent = '';
     const hint = ext ? ext.hint : id === 'catch' ? 'Slide left and right to catch the fish. Mind the snowballs.' : 'Slide or use ←/→ or A/D to get under the ball.';
     const mumHint = id === 'swim' && !PN.Theme?.geezer ? 'Tap or press Space to swim up through the gaps. You get one go.' : PN.MUM_GAME_TEXT?.[id];
-    $('gHint').textContent = tr((id === 'catch' || id === 'sled') && desktopSteering() ? steeringHint : mumMode ? mumHint || hint : hint);
+    const desktopHint = id === 'catch' || id === 'sled' ? steeringHint :
+      id === 'stack' && !PN.Theme?.geezer ? 'Tap or press Space to drop a scoop.' : '';
+    $('gHint').textContent = tr(desktopHint && desktopSteering() ? desktopHint : mumMode ? mumHint || hint : hint);
     if (ext) {
       g = { id, ext, seal, mumMode, phase: 'count', clock: 0, said: -1, score: 0, items: [], caught: {}, keyL: 0, keyR: 0, secs: 0 };
       if (id === 'sled') g.steerKeys = new Set();

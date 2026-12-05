@@ -1394,7 +1394,7 @@
     const joyText = (nextJoy > 0 ? '+' : nextJoy < 0 ? '−' : '') + Math.abs(nextJoy);
     const replay = tr('Play again · {0} happiness', joyText);
     if (again) html += '<p class="result-estimate">' + tr('Happiness shown is for a full game.') + '</p>';
-    const v = await UI.modal({ title, layout: 'game-result', html, actions: (again ? [{ label: replay, value: 1 }] : []).concat([{ label: tr(again ? 'Enough for now' : 'Lovely'), value: 0 }], boards && !lbNew ? [{ label: tr('Leaderboard'), value: 2 }] : []) });
+    const v = await UI.modal({ title, layout: 'game-result', html, actions: (again ? [{ label: replay, value: 1, key: 'Enter' }] : []).concat([{ label: tr(again ? 'Enough for now' : 'Lovely'), value: 0 }], boards && !lbNew ? [{ label: tr('Leaderboard'), value: 2 }] : []) });
     save();
     if (boards && (lbNew || v === 2)) { await PN.Board.open(id, { slide: lbNew }); save(); }   // a new best: the board comes up by itself and slides to the new place
     if (v === 1) G.startGame(id);
