@@ -816,3 +816,9 @@ html:not(.lefty) .sg-pad { left: auto; right: calc(16px + var(--sr)); }
 .cn-streak.pulse { animation: pop .35s cubic-bezier(.2, .9, .3, 1.4); }
 .gamehud.cn-on .g-hint:not(.tut) { bottom: calc(112px + var(--sb)); }
 @media (orientation: landscape) and (max-height: 500px) { .cn-pad { height: 66px; flex-basis: 200px; } .cn-streak { top: calc(8px + var(--st)); } .gamehud.cn-on .g-hint:not(.tut) { bottom: calc(90px + var(--sb)); } }
+.cn-lives { position: absolute; left: calc(12px + var(--sl)); top: calc(60px + var(--st)); display: flex; gap: 3px; pointer-events: none; }
+.cn-lives i { font: normal 22px/1 var(--body); color: rgba(255, 255, 255, .45); text-shadow: 0 2px 0 rgba(13, 24, 60, .35); transition: color .3s; }
+.cn-lives i.on { color: #ff6f8e; }
+.cn-lives i.lost { animation: cn-lost .6s ease-out; }
+@keyframes cn-lost { 0% { transform: scale(1.6); color: #ff6f8e; } 100% { transform: scale(1); } }
+@media (orientation: landscape) and (max-height: 500px) { .cn-lives { top: auto; bottom: calc(84px + var(--sb)); } }
