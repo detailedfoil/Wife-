@@ -1382,8 +1382,8 @@
     if (!co) return '';
     if (co.kind === 'canoe') {                    // Seal Canoe: what the score is made of, and how well the paddles went together
       const line = (a, b) => '<div class="co-row"><b>' + a + '</b><span>' + b + '</span></div>';
-      return '<div class="co-result cn-result">' + line(tr('Distance'), tr('{0} m', co.dist)) + (co.fish ? line(tr('label|Fish'), co.fish) : '') + line(tr('Strokes in sync'), co.syncPct + '%')
-        + line(tr('Longest sync streak'), co.best) + line(tr('Sync bonus'), tr('{0} points', co.syncPts)) + '</div>';
+      return '<div class="co-result cn-result">' + (co.online && co.mate ? '<p class="co-total">' + tr('Paddled together with {0}', UI.esc(co.mate)) + '</p>' : '') + line(tr('Distance'), tr('{0} m', co.dist)) + (co.fish ? line(tr('label|Fish'), co.fish) : '') + line(tr('Strokes in sync'), co.syncPct + '%')
+        + line(tr('Longest sync streak'), co.best) + line(tr('Sync bonus'), tr('{0} points', co.syncPts)) + (co.online && co.solo ? '<p class="note">' + tr('Your friend left part way, so you finished on your own.') + '</p>' : '') + '</div>';
     }
     const esc = UI.esc, row = (p) => '<div class="co-row' + (p === co.me ? ' me' : '') + '"><b>' + esc(co.names[p] || '') + (p === co.me ? ' ' + tr('(you)') : '') + '</b><span>' + tr('{0} scoops', co.pl[p].placed) + '</span><span>' + tr('{0} perfect', co.pl[p].perfect) + '</span></div>';
     return '<div class="co-result"><p class="co-total">' + tr('{0} scoops stacked together', co.layers) + '</p>' + row(0) + row(1)

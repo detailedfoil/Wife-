@@ -43,10 +43,12 @@ const paddle = (p, secs, pads, period = 550) => p.evaluate(([secs, pads, period]
   await a.evaluate(() => { PN.UI.closeSheet(); PN.Game.startGame('canoe'); });
   await a.waitForTimeout(800);
   const acts = await a.evaluate(() => [...document.querySelectorAll('#modalCard button')].map((b) => b.textContent.trim()));
-  check('the pick card offers paddling alone (online comes in stage 5)', acts.some((t) => /Paddle on my own|Melon yksin/.test(t)) && !acts.some((t) => /online|verkossa/i.test(t)), acts.join(' | '));
+  check('the pick card offers paddling with a friend online or alone', acts.some((t) => /Paddle on my own|Melon yksin/.test(t)) && acts.some((t) => /online|verkossa/i.test(t)), acts.join(' | '));
   await shot(a, 'canoe_pick');
   await clickWhen(a, L('Paddle on my own', 'Melon yksin'));
   check('the game starts', await until(a, () => PN.Games.active === 'canoe', 6000));
+  // the handling checks below paddle blind, so clear the first 300 m of obstacles (the river shape stays)
+  await a.evaluate(() => { const s = PN.Games.ext.canoe.peek(); for (let i = 0; i < 25; i++) s.river.seg(i).obs.length = 0; });
   await a.waitForTimeout(500);
   await shot(a, 'canoe_start');
   // the hands-on tutorial: tap the left side, then the right side

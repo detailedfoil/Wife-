@@ -36,7 +36,7 @@
   /* Co-op games (developer mode, 5 Dec 2026): both players build one thing together instead of playing against each other. Started by the
      host like any game, with the 'coop' mode (no stakes, no winner). The game itself talks through PN.Games.net (Ice Cream Stack Co-op sends
      each drop as 'cs'). Both players need developer mode on until the owner releases them. */
-  const COOP_GAMES = { stackco: 1 };
+  const COOP_GAMES = { stackco: 1, canoe: 1 };
   const devOk = (id) => !(PN.GAMES[id] && PN.GAMES[id].dev) || !!(PN.Game.state && PN.Game.state.dev);
   const local = /^(localhost|127\.\d+\.\d+\.\d+|\[::1\])$/.test(location.hostname) || /[?&]mp=local\b/.test(location.search);
 
@@ -210,7 +210,7 @@
       }
       return;
     }
-    if (m.kind === 'seat' || m.kind === 'cs') { if (race && race.k === m.k && PN.Games.netIn) PN.Games.netIn(m); return; }   // Seat Shuffle: where the other player sat; Stack Co-op: their drop   // Seat Shuffle: where the other player sat
+    if (m.kind === 'seat' || m.kind === 'cs' || m.kind === 'cn') { if (race && race.k === m.k && PN.Games.netIn) PN.Games.netIn(m); return; }   // Seat Shuffle: where the other player sat; Stack Co-op: their drop   // Seat Shuffle: where the other player sat
     if (m.kind === 'score' || m.kind === 'end') {
       if (!race || race.k !== m.k) return;
       race.them.s = m.s | 0; race.them.t = m.t;
@@ -338,7 +338,7 @@
     if (mode === 'stake' && !myCoins()) { send('answer', { k: m.k, yes: false, why: 'coins' }); return; }
     PN.Audio.play('chirp');
     const card = mode === 'coop'
-      ? { title: tr('Play together!'), html: '<p>' + tr('<b>{0}</b> wants to play {1} with you.', fname(), title) + '</p><p class="note">' + tr('You take turns and build it together. One shared score, no winner.') + '</p>' }
+      ? { title: tr('Play together!'), html: '<p>' + tr('<b>{0}</b> wants to play {1} with you.', fname(), title) + '</p><p class="note">' + tr(m.game === 'canoe' ? 'You each hold one paddle of the same canoe. One shared score, no winner.' : 'You take turns and build it together. One shared score, no winner.') + '</p>' }
       : mode === 'all'
       ? { title: tr('Winner takes it all'), html: '<p>' + tr('<b>{0}</b> wants to play {1} against you.', fname(), title) + '</p><p>' + tr('Winner takes it all: the winner gets the coins they earn plus the coins the loser would have earned. The loser gets none from this game.') + '</p>' }
       : mode === 'stake'

@@ -822,3 +822,10 @@ html:not(.lefty) .sg-pad { left: auto; right: calc(16px + var(--sr)); }
 .cn-lives i.lost { animation: cn-lost .6s ease-out; }
 @keyframes cn-lost { 0% { transform: scale(1.6); color: #ff6f8e; } 100% { transform: scale(1); } }
 @media (orientation: landscape) and (max-height: 500px) { .cn-lives { top: auto; bottom: calc(84px + var(--sb)); } }
+.cn-pads.one { justify-content: center; }
+.cn-pad.big { flex: 0 1 420px; height: 92px; font-size: 18px; }
+.cn-mate { position: absolute; bottom: 104px; padding: 4px 12px; border-radius: 14px; background: rgba(255, 255, 255, .8); color: var(--ink-soft); font: 800 13px var(--body); max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; box-shadow: 0 2px 6px rgba(23, 38, 77, .15); }
+.cn-mate.l { left: 0; } .cn-mate.r { right: 0; }
+.cn-mate.hit { animation: cn-sync .4s ease-out; }
+@media (orientation: landscape) and (max-height: 500px) { .cn-pad.big { height: 66px; } .cn-mate { bottom: 76px; } }
+@media (orientation: landscape) and (max-height: 500px) { .cn-mate.l { left: 110px; } }
