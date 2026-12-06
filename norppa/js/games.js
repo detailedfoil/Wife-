@@ -64,9 +64,9 @@
     },
     fishnet: {   // Fish Net Frenzy, solo or two on one device (online games have no tutorial). Hands-on: drag a seal first
       start: { do: 'tap', demo: 'swipe', at: 'top', get lines() { return [desktopSteering() ? 'Touch the water, or press A or D, then drag to move a seal. Both seals hold one net.' : 'Touch the water and drag to move a seal. Both seals hold one net.', 'Spread the net wide under a shoal of fish to catch the lot.']; } },
-      fish: { at: 'top', lines: ['Caught some! Every fish in the net is a point.'] },
-      wall: { at: 'top', lines: ['A rock wall! Squeeze the net together and take both seals through the same gap.', 'A hit, or seals in different gaps, ends the round.'] },
-      gap: { at: 'top', lines: ['Clean through! The walls come quicker as you go, so spread out for fish between them.'] },
+      fish: { at: 'top', lines: ['Fish in the net! Every fish you catch is a point.'] },
+      rock: { at: 'top', lines: ['A rock ahead! Pull the net in and steer both seals round it.', 'Hit a rock, or catch the net on one, and the round is over.'] },
+      gap: { at: 'top', lines: ['Clear! The rocks come quicker as you go, so spread out for fish in between.'] },
     },
     puff: {
       start: { do: 'tap', target: '#puffBoard .pf-c', glow: '#puffBoard', demo: 'tap', at: 'bottom', lines: ['Tap any tile to open it. The first tap is always safe.', 'Open every tile without waking a pufferfish. The quicker you clear it, the more coins.'] },

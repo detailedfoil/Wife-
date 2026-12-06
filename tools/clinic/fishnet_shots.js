@@ -18,12 +18,13 @@ require('fs').mkdirSync(require('path').dirname(OUT), { recursive: true });
     const F = PN.FishNetSim, pk = PN.Games.ext.fishnet.peek(); if (!pk) return null;
     const things = [];
     F.FISH.forEach((f) => things.push({ at: f.at, type: 'fish', x: f.x }));
-    F.eventList.forEach((e) => things.push({ at: e[0] + e[3], type: 'rock', gaps: e[5] }));
-    const next = things.filter((q) => q.at > pk.t).sort((a, b) => a.at - b.at);
-    if (!next.length) return { x: 0.5, pk };
-    if (next[0].type === 'rock') { const gp = next[0].gaps.slice().sort((a, b) => b[1] - a[1])[0]; return { x: gp[0] - 0.039, pk }; }
-    const fish = next.filter((q) => q.type === 'fish' && q.at < next[0].at + 1.2).slice(0, 5), c = fish.reduce((a, q) => a + q.x, 0) / fish.length;
-    return { x: c - 0.16, pk };
+    F.eventList.forEach((e) => things.push({ at: e[0] + e[3], type: 'rock', x: e[2], half: e[4] }));
+    const next = things.filter((q) => q.at > pk.t && q.at < pk.t + 1.6).sort((a, b) => a.at - b.at);
+    const rock = next.find((q) => q.type === 'rock');
+    if (rock && rock.at < pk.t + 0.7) { const c = Math.max(0.1, Math.min(0.9, rock.x + (rock.x < 0.5 ? 1 : -1) * (rock.half + 0.1))); return { x: c - 0.039, pk }; }
+    const fish = next.filter((q) => q.type === 'fish').slice(0, 3);
+    if (!fish.length) return { x: 0.5, pk };
+    return { x: fish.reduce((a, q) => a + q.x, 0) / fish.length - 0.16, pk };
   });
   let last = 0, down = false;
   const shots = secs.slice();
