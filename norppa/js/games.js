@@ -25,6 +25,8 @@
      'start' runs when play begins (after the 3-2-1); the rest when the game calls K.beat(name) at that moment.
      demo: the little hand in the card (swipe, tap, drag, flick); at: top or bottom, so the card does not cover the action.
      Seal Seat Shuffle has its own two-bus tutorial in arcade.js. */
+  /* Blackjack's five-hand table (developer mode) has its own tutorial, so players who know the old table are shown the new one once. */
+  const tutId = (id) => (id === 'bj' && PN.isDev && PN.isDev() ? 'bj5' : id);
   const TUTORIALS = {
     ball: {
       start: { do: 'swipe', demo: 'swipe', at: 'top', lines: [PN.Theme?.geezer ? 'Slide your finger left or right to move the seal.' : 'Slide left or right, or use the arrow keys or A/D.', 'Get under the ball and keep it bouncing on {seal}\'s nose!'] },
@@ -94,6 +96,11 @@
       play: { do: 'tap', target: '[data-bj="hit"], [data-bj="stand"]', at: 'top', lines: ['Your turn! Hit takes another card. Stand keeps what you have.', 'Face cards count 10, and an Ace is 1 or 11.'] },
       settled: { at: 'top', lines: ['Win and you get your bet back and more. Lose and it is gone.', 'Tap Cash out whenever you like to take your tokens home.'] },
       slide: { do: 'tap', target: '.bj-slide', demo: 'swipe', at: 'top', lines: ['You can bet more now! Slide to choose how much to bet.', 'The most you can bet is a third of your tokens.'] },
+    },
+    bj5: {
+      start: { do: 'tap', target: '[data-bj="bet"]', demo: 'tap', at: 'top', lines: ['Five hands, no bets. Tap Deal to start the first one.', 'Beat the dealer by getting closer to 21 without going over.'] },
+      play: { do: 'tap', target: '[data-bj="hit"], [data-bj="stand"]', at: 'top', lines: ['Your turn! Hit takes another card. Stand keeps what you have.', 'Face cards count 10, and an Ace is 1 or 11.'] },
+      settled: { at: 'top', lines: ['Every hand you win adds to your take home. A finished table always pays something.', 'Win all five hands for a big jackpot!'] },
     },
     sauna: {
       // the heat bar sits on the side away from the playing hand (left for right-handed players, see PN.lefty)
@@ -196,10 +203,10 @@
   /* A game calls this when something worth explaining has just happened. Once per game per step, and only while the tutorial is on. */
   function beat(key, opts) {
     if (!g || !g.tut || g.paused || g.phase === 'over') return false;
-    const src = (TUTORIALS[g.id] || {})[key];
+    const src = (TUTORIALS[g.tutId || g.id] || {})[key];
     if (!src || g.tut.shown[key]) return false;
     const b = Object.assign({ key }, src);
-    const lines = g.mumMode && MUM_TUTORIAL_LINES[g.id];
+    const lines = g.mumMode && !g.tutId && MUM_TUTORIAL_LINES[g.id];
     if (lines && lines[key]) b.lines = g.id === 'sled' && key === 'start' && desktopSteering() ? [steeringHint, ...lines[key].slice(1)] : lines[key];
     g.tut.shown[key] = 1; g.tut.count++;
     if (b.do) tutAsk(b, opts); else tutTip(b);
@@ -453,7 +460,7 @@
       g = { id, ext, seal, mumMode, phase: 'count', clock: 0, said: -1, score: 0, items: [], caught: {}, keyL: 0, keyR: 0, secs: 0 };
       if (id === 'sled') g.steerKeys = new Set();
       if (versus) { g.versus = versus; g.rng = seeded(versus.seed); }
-      else if (TUTORIALS[id] && !Games.tutorial.seen(id)) g.tut = { shown: {}, count: 0 };
+      else if (TUTORIALS[tutId(id)] && !Games.tutorial.seen(tutId(id))) { g.tut = { shown: {}, count: 0 }; g.tutId = tutId(id); }
       ext.start();
       W.override = ext.view();
       return;
@@ -720,7 +727,7 @@
     const id = g.id, score = g.score, caught = g.caught, secs = g.secs, frames = g.frames || 0, mum = !!g.mumMode;
     let info = Games.lastInfo || null;
     if (g.versus && PN.Online) PN.Online.myEnd(score, !!quit);
-    if (g.tut && (!quit || g.tut.count > 1)) Games.tutorial.mark(id);   // leaving straight away from the first card does not count as having seen it
+    if (g.tut && (!quit || g.tut.count > 1)) Games.tutorial.mark(g.tutId || id);   // leaving straight away from the first card does not count as having seen it
     tutHide(); g.gate = null;
     Games.lastInfo = null;
     (g.items || []).forEach((it) => W.scene.remove(it.m));
