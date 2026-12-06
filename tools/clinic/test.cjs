@@ -334,6 +334,9 @@ try{
  const finish=(now)=>{ const dd=S.dailyEnsure(y,now); dd.goals.forEach((g)=>{ if(g.t==='score')g.p=g.n; else if(g.t==='plays')y.counters.games+=g.n; else if(g.t==='feed')y.counters.feeds+=g.n; else y.counters.pets+=g.n; }); let r; dd.goals.forEach((g,i)=>{ r=S.dailyClaim(y,i,now); }); return r; };
  let last; for(let i=0;i<7;i++) last=finish(T0+i*day); assert.ok(last.streak===7&&last.got===2,'a seventh day in a row pays two'); assert.equal(y.pantry.salmiakki,8);
  y.pantry.salmiakki=S.T.salmiMax; assert.equal(finish(T0+7*day).got,0,'the pantry is full');
+ // the goals can be built on any day for any save (a negative hash index once picked no game and threw)
+ for(let c=0;c<40;c++){ const z=S.newState(T0+c*7919); z.dev=true; z.stage=2; z.createdAt=T0+c*123457; z.lb={stack:15,swim:12,piano:300,toss:8,shuffle:900}; Object.keys(PN.GAMES).forEach(id=>{ if(PN.GAMES[id].price>0) z.owned['game_'+id]=true; });
+   for(let d=0;d<60;d++){ const dd=S.dailyEnsure(z,T0+d*day); assert.equal(dd.goals.length,3); dd.goals.forEach(g=>assert.ok(g.n>0&&isFinite(g.n),'every goal has a real target')); } }
  // eating one holds tummy, happiness and cleanliness at 100 for 8 hours, only in developer mode, one at a time
  const eat=(dev)=>{ const x=S.newState(T0); x.dev=dev; x.stage=2; x.pantry.salmiakki=2; x.lastSeen=Date.now(); x.stats.food=40;x.stats.joy=40;x.stats.clean=40;x.stats.energy=90; return x; };
  const w=eat(true), rw=S.feed(w,'salmiakki'); assert.ok(rw.ok&&rw.super); assert.equal(w.stats.food,100); assert.equal(S.feed(w,'salmiakki').why,'active','a second one is kept for later'); assert.equal(w.pantry.salmiakki,1);
