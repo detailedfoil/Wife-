@@ -1361,17 +1361,18 @@
   async function coopPick(id) {
     if (PN.GAMES[id].dev && !state.dev) return;
     UI.closeSheet();
-    const boat = id === 'canoe', online = !PN.Online || !PN.Online.coopOk || PN.Online.coopOk(id);   // the canoe goes online in a later stage
-    const html = boat ? '<p>' + tr('Two seals paddle one canoe down the river. Paddle together to go fastest.') + '</p><p class="note">' + tr(online ? 'Online: each of you holds one paddle on your own phone. On your own: you hold both paddles.' : 'On your own you hold both paddles. Paddling online with a friend is coming next.') + '</p>'
-      : '<p>' + tr('Two seals take turns building one ice cream together.') + '</p><p class="note">' + tr('Online: each of you plays on your own phone. One phone: pass it to the other player between turns.') + '</p>';
-    const acts = [{ label: tr(boat ? 'Paddle on my own' : 'Two seals, one phone'), value: 'one', cls: online ? 'ghost' : '' }, { label: tr('Not now'), value: 0 }];
-    if (online) acts.unshift({ label: tr('Play with a friend online'), value: 'online' });
+    const boat = id === 'canoe';                  // the canoe can also be paddled alone; Stack Co-op is online only (owner, 6 Dec 2026: no two seals on one phone)
+    const html = boat ? '<p>' + tr('Two seals paddle one canoe down the river. Paddle together to go fastest.') + '</p><p class="note">' + tr('Online: each of you holds one paddle on your own phone. On your own: you hold both paddles.') + '</p>'
+      : '<p>' + tr('Two seals take turns building one ice cream together.') + '</p><p class="note">' + tr('Each of you plays on your own phone. Make a room, or join your friend\u2019s.') + '</p>';
+    const acts = [{ label: tr('Play with a friend online'), value: 'online' }];
+    if (boat) acts.push({ label: tr('Paddle on my own'), value: 'one', cls: 'ghost' });
+    acts.push({ label: tr('Not now'), value: 0 });
     const v = await UI.modal({ title: tr(PN.GAMES[id].title), html, actions: acts });
     if (v === 'online') {
       if (PN.Online) { await PN.Online.open(); if (PN.Online.room && !PN.Online.friend) UI.toast(tr('When your friend is in the room, tap {0} again to start.', tr(PN.GAMES[id].title)), 'globe', '', 5200); }
       return;
     }
-    if (v !== 'one' || blocked() || bedBusy || PN.Games.active) return;
+    if (v !== 'one' || !boat || blocked() || bedBusy || PN.Games.active) return;
     const c = S.canPlay(state);
     if (!c.ok) { refuse(c.why); return; }
     seal.halt();
