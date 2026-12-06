@@ -366,7 +366,7 @@
       const boardCard = st.dev && PN.Board && !(PN.Theme && PN.Theme.geezer) ? row({ icon: 'trophy', title: tr('Leaderboards'), text: tr('Every game\u2019s best scores: everyone, and the seals you have met online.'), act: 'boards', cls: 'board-row online-card' }) : '';   // developer mode only, right under the online button
       // Daily goals (developer mode for now): three goals a day that fit this player, and a slower-falling-bars boost for doing them
       let dailyCard = '';
-      if (st.dev && !(PN.Theme && PN.Theme.geezer) && S.dailyEnsure) {
+      try { if (st.dev && !(PN.Theme && PN.Theme.geezer) && S.dailyEnsure && S.salmiLeft) {
         const d = S.dailyEnsure(st, now), left = S.salmiLeft(st, now), streak = S.dailyStreak(st, now), allDone = d.goals.every((g) => g.claimed);
         const text = (g) => g.t === 'score' ? tr('Score {0} in {1}', g.n, tr(PN.GAMES[g.game].title)) : g.t === 'plays' ? tr('Play {0} games', g.n) : g.t === 'feed' ? tr('Feed {seal} {0} times', g.n) : tr('Pet {seal} {0} times', g.n);
         dailyCard = '<div class="daily-card"><b class="daily-head">' + ic('star') + tr('Daily goals') + (streak > 0 ? '<span class="daily-streak">' + tr('Streak: {0} days', streak) + '</span>' : '') + '</b>'
@@ -376,7 +376,7 @@
               + (g.claimed ? '<span class="dg-done">' + ic('check') + '</span>' : '<button class="btn small" data-do="dailyclaim" data-id="' + i + '"' + (done ? '' : ' disabled') + '>' + tr('Claim') + '</button>') + '</div>';
           }).join('')
           + '<p class="daily-note">' + (left > 0 ? tr('Super salmiakki is working: tummy, happiness and cleanliness stay full for {0} more.', mins(left)) : allDone ? '' : tr('Do all three for a super salmiakki: it keeps tummy, happiness and cleanliness full for 8 hours.')) + (allDone ? ' ' + tr('All done today! New goals tomorrow.') : '') + '</p></div>';
-      }
+      } } catch (e) { dailyCard = ''; }   // a broken goals card must never take the Play tab with it
       let h = onlineCard + boardCard + dailyCard + tiredBanner + (moods.muck > 0 ? '<div class="sulk-card"><b>' + tr('{0} is mucky.', esc(st.name)) + '</b> ' + tr('Every game pays {0}% less until {seal} has had a sauna.', moods.muck) + '</div>' : '')
         + happyCard + '<p class="lead">' + tr('The heart by a game shows whether it lifts happiness (arrow up) or lowers it (arrow down), and by how much for every minute you play it. Each play wears a game out a little and makes the others more fun.') + '</p>';
       h += '<div class="rows">';
