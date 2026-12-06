@@ -717,7 +717,8 @@
 
   /* ---------- the end of any game ---------- */
   function finish(quit) {
-    const id = g.id, score = g.score, caught = g.caught, secs = g.secs, frames = g.frames || 0, info = Games.lastInfo || null, mum = !!g.mumMode;
+    const id = g.id, score = g.score, caught = g.caught, secs = g.secs, frames = g.frames || 0, mum = !!g.mumMode;
+    let info = Games.lastInfo || null;
     if (g.versus && PN.Online) PN.Online.myEnd(score, !!quit);
     if (g.tut && (!quit || g.tut.count > 1)) Games.tutorial.mark(id);   // leaving straight away from the first card does not count as having seen it
     tutHide(); g.gate = null;
@@ -726,6 +727,8 @@
     if (shoreSets[id]) W.scene.remove(shoreSets[id]);
     if (g.homeBallMaterial) W.ball.material = g.homeBallMaterial;
     if (g.ext && g.ext.stop) g.ext.stop();
+    const co = (id === 'canoe' || id === 'stackco') && Games.lastCo;   // co-op games: how it was played, for the play stats (set when the game stops)
+    if (co) info = (co.online ? (co.solo ? 'online-alone' : 'online') : 'solo') + (id === 'canoe' ? ' d' + co.dist + ' s' + co.syncPct + ' f' + co.fish : ' l' + co.layers);
     g = null;
     Games.active = null;
     W.override = null;
