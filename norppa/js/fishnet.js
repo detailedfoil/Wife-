@@ -19,9 +19,14 @@ const FISH=(()=>{let a=20261206;const r=()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math
  while(t<LENGTH-.4){
   t+=(.5+r())/(1.6+2*t/LENGTH);
   const x=.07+r()*.86;
-  if(rockAt.some(([w,rx,rh])=>Math.abs(t-w)<.5&&Math.abs(x-rx)<rh+.05))continue;
+  if(r()<.45||rockAt.some(([w,rx,rh])=>Math.abs(t-w)<.5&&Math.abs(x-rx)<rh+.05))continue;
   out.push({at:t,x,tr:travel(t)});
  }
+ // fish bunch up on both sides of every rock, so going round one pays
+ rockAt.forEach(([w,rx,rh])=>{for(const side of[-1,1]){const n=r()<.25?2:1;for(let k=0;k<n;k++){
+  const x=rx+side*(rh+.07+r()*.09),at=w+(r()-.5)*1.1;
+  if(x>.05&&x<.95&&at>2.2&&at<LENGTH-.4)out.push({at,x,tr:travel(at)});}}});
+ out.sort((p,q)=>p.at-q.at);
  return out;})();
 const MAX_FISH=FISH.length;
 const tail=()=>.75;
