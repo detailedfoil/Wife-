@@ -2667,8 +2667,8 @@
     let view = null, el = null, wordEl = null, countEl = null, barEl = null, boxEl = null, inEl = null, phEl = null, livesEl = null, streakEl = null, cardEl = null;
     let fishes = [], puffs = null, fish = null, flight = 0, fishI = 0, sealScreenY = 0, besideCard = false, camX = 0, halfW = 3;
     let kb = null, keys = {}, keyList = [], space = null, fins = [], finAlt = 0;
-    /* Some keyboards (HeliBoard on Android 15) keep their own copy of the text and send all of it again with the next letter, even after the box was emptied.
-       lastRaw is what the keyboard last said the text was; ghost is what it held when a word ended or a letter was thrown away. New letters are what comes after the ghost. */
+    /* Keep the old IME text across fresh events: Android keyboards can send it again after
+       the new attempt is already under way. It isn't part of the word the player is typing. */
     let ghost = '', lastRaw = '', composing = false;
     let paintRoom, pixelsPerUnit = 107;
     const mp = new T.Vector3(), kp = new T.Vector3();
@@ -2761,7 +2761,7 @@
     function forgetText(typo) {
       if (lastRaw) ghost = lastRaw;
       lastRaw = '';
-      inEl.value = '';
+      showTypedInput();
       if (typo && composing) { composing = false; try { inEl.blur(); inEl.focus({ preventScroll: true }); } catch (e) { /* a tap will do it */ } }
     }
     function nextWord(again) {   // again: a typo, so the same word starts over
@@ -2831,7 +2831,58 @@
         } else if (!bad) { bad = true; smash(c, false); wrong(); }
       }
       if (mode === 'type') { paintWord(); setPh(); }
-      inEl.value = mode === 'type' ? word.slice(0, typed) : '';
+      showTypedInput();
+    }
+    function showTypedInput() {
+      const value = mode === 'type' ? word.slice(0, typed) : '';
+      if (inEl.value !== value) inEl.value = value;
+    }
+    function newLetters(value) {
+      // Compare what we accepted, not a raw string index: phrase spaces can be omitted.
+      const accepted = word.slice(0, typed);
+      let j = 0;
+      for (const c of accepted) {
+        if (c === ' ') { if (value[j] === ' ') j++; continue; }
+        while (value[j] === ' ') j++;
+        if (value[j++] !== c) return null;
+      }
+      return value.slice(j);
+    }
+    function matchesNext(letters) {
+      if (!letters) return false;
+      const next = letters.replace(/^ +/, '')[0];
+      return !!next && next === word.slice(typed).replace(/^ +/, '')[0];
+    }
+    function fitsWord(letters) {
+      return !!letters && word.slice(typed).replace(/ /g, '').startsWith(letters.replace(/ /g, ''));
+    }
+    function typingInput(e) {
+      const raw = inEl.value.normalize('NFC').toLowerCase();
+      const type = e.inputType || '';
+      if (mode !== 'type') {
+        if (raw) ghost = raw;
+        lastRaw = '';
+        showTypedInput();
+        return;
+      }
+      if (/^delete/.test(type)) { showTypedInput(); return; }
+      const direct = newLetters(raw);
+      const explicit = !e.isComposing && !composing && /^(insertText|insertFromPaste)$/.test(type) &&
+        !!e.data && direct === e.data.normalize('NFC').toLowerCase();
+      const replay = ghost && raw.startsWith(ghost) ? newLetters(raw.slice(ghost.length)) : null;
+      let letters = direct;
+      if (raw === ghost && !explicit && (!matchesNext(direct) || direct.length > 1)) {
+        // An unchanged old composition isn't a new keystroke. A fresh matching letter still counts.
+        letters = null;
+      } else if (replay && (direct === null || (!explicit && (!matchesNext(direct) || (fitsWord(replay) && !fitsWord(direct)))))) {
+        letters = replay;
+      }
+      if (letters) {
+        lastRaw = raw;
+        chars(letters);
+      } else {
+        showTypedInput();  // Backspace, a duplicate, or a rewrite before the accepted prefix.
+      }
     }
     /* A fin comes down on a key (the other fin on the other side, one after the other in the middle). ok: false means a typo, and the key flashes red. */
     function smash(ch, ok) {
@@ -2914,20 +2965,7 @@
       inEl.setAttribute('aria-label', tr('Type the word'));
       inEl.addEventListener('compositionstart', () => { composing = true; });
       inEl.addEventListener('compositionend', () => { composing = false; });
-      inEl.addEventListener('input', (e) => {
-        const raw = inEl.value, del = /^delete/.test(e.inputType || '');
-        let v = raw;
-        if (ghost) {
-          if (del && ghost.startsWith(raw)) { ghost = raw; v = ''; }   // backspacing through the old text
-          else if (!del && raw.length > ghost.length && raw.startsWith(ghost)) v = raw.slice(ghost.length);   // the old text came back with the new letters after it
-          else if (!del && raw === ghost) { ghost = ''; }   // the very same letters typed again: a new start
-          else ghost = '';
-        }
-        if (mode !== 'type') { ghost = raw; lastRaw = ''; inEl.value = ''; return; }   // typed when it did not count: the keyboard still has it, so it is the ghost now
-        lastRaw = raw;
-        if (v.length <= typed) { inEl.value = word.slice(0, typed); return; }   // a backspace: nothing to take back
-        chars(v.slice(typed));
-      });
+      inEl.addEventListener('input', typingInput);
       inEl.addEventListener('keydown', (e) => { if (e.key === 'Enter') e.preventDefault(); });
       // A tap anywhere (but the top bar) keeps the keyboard up and the box focused; in the pause before the first word it also starts the game.
       document.addEventListener('pointerdown', (e) => {
