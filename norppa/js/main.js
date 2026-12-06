@@ -1378,7 +1378,7 @@
     if (PN.GAMES[id].dev && !state.dev) return;
     UI.closeSheet();
     const fishnet = id === 'fishnet', boat = id === 'canoe';                  // the canoe can also be paddled alone; Stack Co-op is online only (owner, 6 Dec 2026: no two seals on one phone)
-    const html = fishnet ? '<p>' + tr('Work one net together. Pick the same gap through each wall. One hit ends the round.') + '</p><p class="note">' + tr('Best in landscape. Drag your seal, or use A / D and the arrow keys.') + '</p>' : boat ? '<p>' + tr('Two seals paddle one canoe down the river. Paddle together to go fastest.') + '</p><p class="note">' + tr('Online: each of you holds one paddle on your own phone. On your own: you hold both paddles.') + '</p>'
+    const html = fishnet ? '<p>' + tr('Work one net together. Pick the same gap through each wall. One hit ends the round.') + '</p><p class="note">' + tr('Landscape only: turn your phone sideways. Drag your seal, or use A / D and the arrow keys.') + '</p>' : boat ? '<p>' + tr('Two seals paddle one canoe down the river. Paddle together to go fastest.') + '</p><p class="note">' + tr('Online: each of you holds one paddle on your own phone. On your own: you hold both paddles.') + '</p>'
       : '<p>' + tr('Two seals take turns building one ice cream together.') + '</p><p class="note">' + tr('Each of you plays on your own phone. Make a room, or join your friend\u2019s.') + '</p>';
     const acts = [{ label: tr('Play with a friend online'), value: 'online' }];
     if (boat) acts.push({ label: tr('Paddle on my own'), value: 'one', cls: 'ghost' });
