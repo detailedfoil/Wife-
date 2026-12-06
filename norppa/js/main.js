@@ -1973,6 +1973,7 @@
     const c = state.counters;
     c.bestCatch = 0; c.bestBall = 0; c.bestPairs = 0;
     Object.keys(PN.GAMES).forEach((id) => { const k = PN.GAMES[id].best; if (k) c[k] = 0; });
+    S.dailyReset(state);   // daily goals stop leaning on the old scores
     A.play('tap'); save(); UI.renderSheet(); UI.refresh();
     UI.toast(tr('High scores reset.'), 'check');
   };

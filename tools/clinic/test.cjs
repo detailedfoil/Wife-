@@ -333,10 +333,19 @@ try{
  let last; for(let i=0;i<7;i++) last=finish(T0+i*day); assert.ok(last.streak===7&&last.got===2,'a seventh day in a row pays two'); assert.equal(y.pantry.salmiakki,8);
  y.pantry.salmiakki=S.T.salmiMax; assert.equal(finish(T0+7*day).got,0,'the pantry is full');
  // the goals can be built on any day for any save (a negative hash index once picked no game and threw)
- for(let c=0;c<40;c++){ const z=S.newState(T0+c*7919); z.dev=true; z.stage=2; z.createdAt=T0+c*123457; z.lb={stack:15,swim:12,piano:300,toss:8,shuffle:900}; Object.keys(PN.GAMES).forEach(id=>{ if(PN.GAMES[id].price>0) z.owned['game_'+id]=true; });
+ for(let c=0;c<40;c++){ const z=S.newState(T0+c*7919); z.dev=true; z.stage=2; z.createdAt=T0+c*123457; z.hist={stack:[15],swim:[12],piano:[300],toss:[8],shuffle:[900]}; Object.keys(PN.GAMES).forEach(id=>{ if(PN.GAMES[id].price>0) z.owned['game_'+id]=true; });
    for(let d=0;d<60;d++){ const dd=S.dailyEnsure(z,T0+d*day); assert.equal(dd.goals.length,3); dd.goals.forEach(g=>assert.ok(g.n>0&&isFinite(g.n),'every goal has a real target')); } }
+ // the owner's case: swim history [15,16], an old best of 28 only in the leaderboard record (state.lb) must not lift the goal
+ { const o=S.newState(T0); o.dev=true; o.stage=2; o.createdAt=T0-20*day; o.owned.game_swim=true; o.hist={swim:[15,16]}; o.lb={swim:28}; o.counters.bestCatch=0;
+   const a=S.dailyAbility(o,'swim'); assert.equal(a.best,16); const t=S.dailyEnsure(o,T0).goals.find(g=>g.game==='swim'); assert.ok(!t||t.n<=18,'swim goal stays near the recent 15 to 16: '+(t&&t.n));
+   // resetting scores: recent results go, unfinished score goals become care goals, claimed ones stay
+   const r=S.newState(T0); r.dev=true; r.stage=2; r.createdAt=T0-20*day; r.owned.game_swim=true; r.owned.game_stack=true; r.hist={swim:[15,16],stack:[10,12]};
+   const dd=S.dailyEnsure(r,T0); const sc=dd.goals.filter(g=>g.t==='score'); assert.ok(sc.length>=1); sc[0].claimed=true;
+   S.dailyReset(r); const after=S.dailyEnsure(r,T0); assert.equal(after.goals.length,3); assert.equal(Object.keys(r.hist).length,0);
+   assert.equal(after.goals.filter(g=>g.t==='score'&&!g.claimed).length,0,'no unfinished score goals after a reset'); assert.equal(after.goals.filter(g=>g.claimed).length,1,'a claimed goal stays claimed');
+   assert.ok(after.goals.every(g=>g.t==='score'||g.n>0)); }
  // some days one goal is "unlock a new game", only while there is one to open and they can pay for it
- { const shop=()=>{ const q=S.newState(T0); q.stage=2; q.createdAt=T0-5*day; q.dev=false; q.lb={stack:15}; q.owned={game_stack:true}; return q; };
+ { const shop=()=>{ const q=S.newState(T0); q.stage=2; q.createdAt=T0-5*day; q.dev=false; q.hist={stack:[15]}; q.owned={game_stack:true}; return q; };
    const has=(q)=>{ let n=0; for(let d=0;d<40;d++){ q.daily=null; if(S.dailyEnsure(q,T0+d*day).goals.some(g=>g.t==='unlock')) n++; } return n; };
    const rich=shop(); rich.coins=100000; const broke=shop(); broke.coins=0; const all=shop(); all.coins=100000; Object.keys(PN.GAMES).forEach(id=>{ if(PN.GAMES[id].price>0) all.owned['game_'+id]=true; });
    const nr=has(rich); assert.ok(nr>5&&nr<35,'about half the days offer an unlock: '+nr); assert.equal(has(broke),0,'nothing they cannot afford'); assert.equal(has(all),0,'nothing when every game is open');
