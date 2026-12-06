@@ -306,10 +306,10 @@
 
   const cell = (id, inner, cls, act) => '<button class="cell ' + (cls || '') + '" data-do="' + act + '" data-id="' + id + '">' + inner + '</button>';
   /* The colour of a tile in the shop and the larder: orange for food, yellow for energy drinks, and coffee brown for the coffee, which is a special thing of its own. */
-  const tint = (raw) => { const it = PN.items[raw.id] || raw; return it.full ? 'k-coffee' : it.energy ? 'k-drink' : it.kind === 'fish' || it.kind === 'food' || it.kind === 'med' ? 'k-food' : ''; };
+  const tint = (raw) => { const it = PN.items[raw.id] || raw; return it.super ? 'k-coffee' : it.full ? 'k-coffee' : it.energy ? 'k-drink' : it.kind === 'fish' || it.kind === 'food' || it.kind === 'med' ? 'k-food' : ''; };
   /* What a thing to eat or drink does, shown under its Finnish name in the shop and the pantry. */
   const gain = (icon, n, tip) => '<span class="gain" title="' + esc(tip) + '">' + ic(icon) + '+' + n + '</span>';
-  const effect = (it) => it.full ? tr('Fills tummy, happiness and energy') : it.kind === 'med' || it.med ? tr('Cures a poorly seal') : it.energy ? gain('bolt', it.energy, tr('Energy')) + gain('fish', it.food, tr('Tummy')) : gain('fish', it.food, tr('Tummy'));
+  const effect = (it) => it.super ? tr('Tummy, happiness and cleanliness stay full for 8 hours') : it.full ? tr('Fills tummy, happiness and energy') : it.kind === 'med' || it.med ? tr('Cures a poorly seal') : it.energy ? gain('bolt', it.energy, tr('Energy')) + gain('fish', it.food, tr('Tummy')) : gain('fish', it.food, tr('Tummy'));
   const eats = (it) => '<b lang="fi">' + esc(it.fi) + '</b><small>' + effect(it) + '</small>';
   const names = (it) => it.id === 'cookie'
     ? '<b>Cookie</b><small>' + (PN.isFi() ? 'hölmö' : 'stupid') + '</small>'
@@ -364,7 +364,20 @@
       const onlineCard = onl ? '<button class="row online-row online-card" data-do="online"><span class="ic-wrap">' + ic('globe') + '</span><span class="txt"><b>' + tr('Play with a friend') + ' <span class="beta-tag">' + tr('Online beta') + '</span></b><span class="d">' + (inRoom ? (fr ? tr('Playing with {0} in room {1}', esc(fr.name || ''), inRoom) : tr('In room {0}. Waiting for a friend.', inRoom)) : tr('Make or join a room: both seals on the shore, and games against each other.')) + '</span></span></button>' : '';
       const tiredBanner = G().energyLow() ? '<div class="sulk-card"><b>' + tr('{0} is out of energy.', esc(st.name)) + '</b> ' + tr('No need to wait for sleep. An energy drink fills {seal} up right now.') + '<p style="margin:10px 0 0"><button class="btn small" data-do="tiredcard">' + ic('bolt') + tr('Energy drinks') + '</button></p></div>' : '';
       const boardCard = st.dev && PN.Board && !(PN.Theme && PN.Theme.geezer) ? row({ icon: 'trophy', title: tr('Leaderboards'), text: tr('Every game\u2019s best scores: everyone, and the seals you have met online.'), act: 'boards', cls: 'board-row online-card' }) : '';   // developer mode only, right under the online button
-      let h = onlineCard + boardCard + tiredBanner + (moods.muck > 0 ? '<div class="sulk-card"><b>' + tr('{0} is mucky.', esc(st.name)) + '</b> ' + tr('Every game pays {0}% less until {seal} has had a sauna.', moods.muck) + '</div>' : '')
+      // Daily goals (developer mode for now): three goals a day that fit this player, and a slower-falling-bars boost for doing them
+      let dailyCard = '';
+      if (st.dev && !(PN.Theme && PN.Theme.geezer) && S.dailyEnsure) {
+        const d = S.dailyEnsure(st, now), left = S.salmiLeft(st, now), streak = S.dailyStreak(st, now), allDone = d.goals.every((g) => g.claimed);
+        const text = (g) => g.t === 'score' ? tr('Score {0} in {1}', g.n, tr(PN.GAMES[g.game].title)) : g.t === 'plays' ? tr('Play {0} games', g.n) : g.t === 'feed' ? tr('Feed {seal} {0} times', g.n) : tr('Pet {seal} {0} times', g.n);
+        dailyCard = '<div class="daily-card"><b class="daily-head">' + ic('star') + tr('Daily goals') + (streak > 0 ? '<span class="daily-streak">' + tr('Streak: {0} days', streak) + '</span>' : '') + '</b>'
+          + d.goals.map((g, i) => {
+            const p = S.dailyProgress(st, g), done = p >= g.n;
+            return '<div class="daily-goal' + (g.claimed ? ' got' : '') + '"><span class="dg-t">' + text(g) + '<i class="dg-bar"><u style="width:' + Math.round(100 * p / g.n) + '%"></u></i></span><span class="dg-n">' + p + ' / ' + g.n + '</span>'
+              + (g.claimed ? '<span class="dg-done">' + ic('check') + '</span>' : '<button class="btn small" data-do="dailyclaim" data-id="' + i + '"' + (done ? '' : ' disabled') + '>' + tr('Claim') + '</button>') + '</div>';
+          }).join('')
+          + '<p class="daily-note">' + (left > 0 ? tr('Super salmiakki is working: tummy, happiness and cleanliness stay full for {0} more.', mins(left)) : allDone ? '' : tr('Do all three for a super salmiakki: it keeps tummy, happiness and cleanliness full for 8 hours.')) + (allDone ? ' ' + tr('All done today! New goals tomorrow.') : '') + '</p></div>';
+      }
+      let h = onlineCard + boardCard + dailyCard + tiredBanner + (moods.muck > 0 ? '<div class="sulk-card"><b>' + tr('{0} is mucky.', esc(st.name)) + '</b> ' + tr('Every game pays {0}% less until {seal} has had a sauna.', moods.muck) + '</div>' : '')
         + happyCard + '<p class="lead">' + tr('The heart by a game shows whether it lifts happiness (arrow up) or lowers it (arrow down), and by how much for every minute you play it. Each play wears a game out a little and makes the others more fun.') + '</p>';
       h += '<div class="rows">';
       h += row({ icon: 'dive', tint: 'sea', title: tr('Dive'), text: tr('Send {0} down the ice hole and see what comes back up.', esc(st.name)) + '<em class="risk">' + tr('High risk, high reward. {seal} might come back angry.') + '</em>', act: 'dive', cls: off(dive), side: dive.ok ? tr('ready') : dive.why === 'wait' ? mins(st.dive.readyAt - now) : why(dive) });
@@ -396,7 +409,7 @@
       let h = '';
       const price = (it) => coinTag(it.price + (st.dev ? ' · ' + tr('Free') : ''), st.coins >= S.price(st, it.price) ? 'buy' : 'cant');
       if (UI.tab === 'food') {
-        const list = D.FISH.filter((f) => f.price).concat(D.FOODS);
+        const list = D.FISH.filter((f) => f.price).concat(D.FOODS.filter((f) => !f.reward));
         h = '<p class="lead">' + tr('Fresh from the village. Tap to buy one.') + '</p><div class="grid">' + list.map((it) => cell(it.id, thumb(it.id) + eats(it) + price(it) + (st.pantry[it.id] ? '<span class="count">' + st.pantry[it.id] + '</span>' : ''), tint(it), 'buy')).join('') + '</div>';
       } else if (UI.tab === 'shops') {
         const level = st.dev ? Infinity : Math.max(st.maxLevel || 1, S.level(st).level), shop = PN.SHOPS.find((x) => x.id === UI.shopId);
@@ -614,6 +627,7 @@
     else if (act === 'devdirty') game.devDirty();
     else if (act === 'devtut') game.devTutorials();
     else if (act === 'devboardme') game.devBoardMe();
+    else if (act === 'dailyclaim') game.dailyClaim(+id);
     else if (act === 'boards') { UI.closeSheet(); PN.Board.open(id || null); }
     else if (act === 'devcreate') PN.Clinic.create({ mock: true });
     else if (act === 'devpeek') game.previewGame(id);

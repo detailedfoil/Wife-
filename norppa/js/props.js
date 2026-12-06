@@ -485,6 +485,14 @@
       [[-0.05, 0.4, 0.035], [0.04, 0.47, 0.03], [-0.01, 0.55, 0.024]].forEach((p) => g.add(U.ball(p[2], U.mat(0xffffff, { transparent: true, opacity: 0.55 }), p[0], p[1], 0)));
       return g;
     },
+    /* A little heap of black diamond-shaped salmiakki sweets with a silver shine. */
+    salmiakki() {
+      const black = U.mat(0x15131a, { roughness: 0.28 }), g = U.group();
+      const sweet = (x, y, z, ry, rz) => { const m = U.mesh(new T.OctahedronGeometry(0.1), black, x, y, z); m.scale.set(1.5, 0.55, 0.9); m.rotation.set(0, ry, rz); return m; };
+      [[-0.1, 0.07, 0.02, 0.3, 0.1], [0.1, 0.07, -0.02, -0.4, -0.12], [0, 0.07, 0.12, 1.2, 0.05], [0.0, 0.17, 0, 0.7, 0.0]].forEach((a) => g.add(sweet.apply(null, a)));
+      g.add(U.ball(0.02, U.mat(0xdfe6ee, { roughness: 0.2 }), 0.02, 0.24, 0.03));
+      return g;
+    },
     lakkamehu() {
       const glass = new T.MeshStandardMaterial({ color: 0xffb02e, roughness: 0.12, transparent: true, opacity: 0.86,
         emissive: 0xc46a00, emissiveIntensity: 0.45 });
