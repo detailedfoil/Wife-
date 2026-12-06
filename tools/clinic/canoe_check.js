@@ -100,7 +100,7 @@ const paddle = (p, secs, pads, period = 550) => p.evaluate(([secs, pads, period]
   check('logs, rocks and ice ahead in the obstacle stretch', things.o >= 6, JSON.stringify(things));
   await shot(a, 'canoe_obstacles');
   let lostShot = false;
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < 90; i++) {
     await paddle(a, 1, [0, 1]);
     const st = await a.evaluate(() => { const s = PN.Games.ext.canoe.peek(); return { lives: s.lives, over: s.over, imm: s.imm }; });
     if (!lostShot && st.lives < 3 && st.imm > 1.2) { lostShot = true; await shot(a, 'canoe_hit'); }

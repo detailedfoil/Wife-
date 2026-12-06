@@ -289,11 +289,11 @@
 
   const canoe = (() => {
     let view = null, sim = null, acc = 0, going = false, clock = 0, seed = 1;
-    let boat = null, hull = null, shadow = null, water = null, flow = 0, puffs = null;
+    let boat = null, hull = null, shadow = null, bilge = null, bilgeFoam = null, lid = null, sloshT = 0, water = null, flow = 0, puffs = null;
     const seals = [null, null], holders = [], paddles = [], anim = [{ t: 9, entered: true }, { t: 9, entered: true }];
     const chunks = new Map(), firPool = [], rings = [];
     const cam = { yaw: 0, x: 0, z: 0, ready: false };
-    let shake = 0, roll = 0, rollV = 0, pitch = 0, idle = 0, band = 0, syncPts = 0, shown = '', wakeT = 0;
+    let sink = 0, foamT = 0, shake = 0, roll = 0, rollV = 0, pitch = 0, idle = 0, band = 0, syncPts = 0, shown = '', wakeT = 0;
     let hud = null, padEls = [], streakEl = null, livesEl = null, tut = { left: 0, right: 0, both: false };
     let bankMat = null;
 
@@ -364,6 +364,29 @@
       const s = Math.sin(phi), c = Math.cos(phi);
       return new T.Vector3(bw(u) * k * Math.sign(s) * Math.pow(Math.abs(s), 0.65), top(u) - (top(u) - bot(u)) * Math.pow(c, 1.6) * (k < 1 ? k : 1) + (k < 1 ? (1 - k) * 0.6 : 0), u * LEN / 2);
     }
+    /* The hull's outline seen from above at height y (in the canoe's own space), k shrinks it a touch. */
+    function outline(y, k, hole) {                   // hole: also cut out the same outline shrunk by this much (a ring along the edge)
+      const right = [];
+      for (let i = 0; i <= 40; i++) {
+        const u = -1 + 2 * i / 40, t = top(u), b = bot(u);
+        let x = 0;
+        if (y >= t) x = bw(u); else if (y > b) { const c = Math.pow((t - y) / (t - b), 1 / 1.6), sn = Math.sqrt(Math.max(0, 1 - c * c)); x = bw(u) * Math.pow(sn, 0.65); }
+        if (x > 0.004) right.push([x * k, u * LEN / 2 * (k < 1 ? 0.995 : 1)]);
+      }
+      const sh = new T.Shape();
+      right.forEach(([x, z], i) => (i ? sh.lineTo(x, -z) : sh.moveTo(x, -z)));
+      for (let i = right.length - 1; i >= 0; i--) sh.lineTo(-right[i][0], -right[i][1]);
+      if (hole && right.length > 2) {
+        const zm = (right[0][1] + right[right.length - 1][1]) / 2, hz = (z) => zm + (z - zm) * (1 - (1 - hole) * 0.6);
+        const h = new T.Path();
+        right.forEach(([x, z], i) => (i ? h.lineTo(x * hole, -hz(z)) : h.moveTo(x * hole, -hz(z))));
+        for (let i = right.length - 1; i >= 0; i--) h.lineTo(-right[i][0] * hole, -hz(right[i][1]));
+        sh.holes.push(h);
+      }
+      const geo = new T.ShapeGeometry(sh, 1);
+      geo.rotateX(-PI / 2);                          // flat, lying in the canoe
+      return geo;
+    }
     function buildBoat() {
       const g = new T.Group(); g.rotation.order = 'YXZ';
       const NI = 30, NJ = 16, pos = [], uv = [], idx = [];
@@ -407,8 +430,19 @@
         deck.rotation.x = end * -0.18; g.add(deck);
         const stem = U.box(0.05, 0.16, 0.06, dark, 0, top(end) - 0.02, end * (LEN / 2 - 0.01)); stem.rotation.x = end * -0.3; g.add(stem);
       }
+      // The river must not show inside the canoe: an invisible lid at the waterline is drawn after the canoe and before the river,
+      // so the river is hidden wherever the canoe is. Water that comes in (one more each life lost) is a surface of its own inside.
+      // It follows the river's level when the canoe sits lower in the water (draw() moves it and reshapes it).
+      lid = new T.Mesh(outline(-0.012, 1.0), new T.MeshBasicMaterial({ colorWrite: false }));
+      lid.position.y = -0.012; lid.renderOrder = 1; lid.userData.built = -0.012; g.add(lid);
+      // murkier and lighter than the river, with a ring of froth along its edge, so it reads as water slopping about in the canoe
+      bilge = new T.Mesh(outline(-0.2, 0.93), new T.MeshStandardMaterial({ color: 0xa6e2d6, emissive: 0x1d3c38, map: waterTex(), roughness: 0.2, metalness: 0.05 }));
+      bilge.material.map.repeat.set(0.45, 0.45); bilge.renderOrder = 0.5; bilge.visible = false; bilge.userData.y = -0.3; bilge.userData.built = -0.2;
+      bilgeFoam = new T.Mesh(outline(-0.2, 0.93, 0.8), new T.MeshBasicMaterial({ color: 0xe6f6f3, toneMapped: false }));
+      bilgeFoam.position.y = 0.004; bilgeFoam.renderOrder = 0.5; bilge.add(bilgeFoam);
+      g.add(bilge);
       shadow = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: blob(), transparent: true, depthWrite: false, toneMapped: false }));
-      shadow.rotation.x = -PI / 2; shadow.scale.set(1.3, 3.6, 1); shadow.position.y = -0.008;
+      shadow.rotation.x = -PI / 2; shadow.scale.set(1.3, 3.6, 1); shadow.position.y = -0.024;
       view.scene.add(shadow);
       // the paddles, one each side, held by the seal on that seat: the bow seal holds the left paddle, the stern seal the right
       [[1, 0.72], [-1, -0.72]].forEach(([side, z], pad) => {
@@ -469,11 +503,40 @@
       geo.setIndex(idx); geo.computeVertexNormals();
       return new T.Mesh(geo, bankMat);
     }
+    /* Stones with snow caps and tufts of dry reeds along the water's edge, one merged mesh per bank piece. */
+    let stoneGeo = null, reedGeo = null;
+    function shoreMesh(k, side, rr) {
+      if (!stoneGeo) { stoneGeo = new T.IcosahedronGeometry(1, 0).toNonIndexed(); reedGeo = new T.ConeGeometry(0.035, 1, 3, 1, true).toNonIndexed(); reedGeo.translate(0, 0.5, 0); }
+      const R = sim.river, pos = [], col = [], c = new T.Color(), m = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), v = new T.Vector3(), sc = new T.Vector3();
+      const put = (geo, x, y, z, sx, sy, sz, rx, ry, rz, colour) => {
+        e.set(rx, ry, rz); q.setFromEuler(e); sc.set(sx, sy, sz); m.compose(v.set(x, y, z), q, sc);
+        const P = geo.attributes.position, w = new T.Vector3();
+        for (let i = 0; i < P.count; i++) { w.fromBufferAttribute(P, i); const top = w.y; w.applyMatrix4(m); pos.push(w.x, w.y, w.z); colour(top, c); col.push(c.r, c.g, c.b); }
+      };
+      for (let i = 0; i < 9; i++) {                  // stones half in the water
+        const y = k * CH + rr() * CH, e0 = R.cx(y) + side * R.hw(y), o = -0.15 + rr() * 0.9, sz = 0.18 + rr() * 0.32, grey = 0.48 + rr() * 0.14;
+        put(stoneGeo, e0 + side * o, -0.04 + sz * 0.15, -y, sz * (1 + rr() * 0.5), sz * 0.6, sz * (1 + rr() * 0.6), rr() * 0.3, rr() * 6.3, rr() * 0.3,
+          (t, c) => (t > 0.7 ? c.setHex(0xf3f6f7) : c.setRGB(grey, grey * 1.06, grey * 1.12)));
+      }
+      for (let i = 0; i < 4; i++) {                  // tufts of reeds poking out of the shallows
+        const y = k * CH + rr() * CH, e0 = R.cx(y) + side * R.hw(y), o = -0.35 + rr() * 0.3;
+        for (let j = 0; j < 5; j++) {
+          const h = 0.45 + rr() * 0.45;
+          put(reedGeo, e0 + side * (o + (rr() - 0.5) * 0.3), -0.05, -y + (rr() - 0.5) * 0.4, 1, h, 1, (rr() - 0.5) * 0.5, 0, (rr() - 0.5) * 0.5,
+            (t, c) => c.setHex(t > 0.6 ? 0xd9c48a : 0x9a8350));
+        }
+      }
+      const geo = new T.BufferGeometry();
+      geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new T.Float32BufferAttribute(col, 3));
+      geo.computeVertexNormals();
+      return new T.Mesh(geo, bankMat);
+    }
     function fir() { return firPool.pop() || G.kit3d.winterFir(1); }
     function makeChunk(k) {
       const R = sim.river, rr = U.rng((seed * 131 + k * 7919) >>> 0), ch = { meshes: [], firs: [] };
       for (const side of [-1, 1]) {
         const m = bankMesh(k, side); view.scene.add(m); ch.meshes.push(m);
+        const st = shoreMesh(k, side, rr); view.scene.add(st); ch.meshes.push(st);
         for (let i = 0; i < 9; i++) {
           const y = k * CH + rr() * CH, near = i < 6, o = near ? 2.2 + rr() * 8 : 11 + rr() * 16;
           const f = fir(); f.scale.setScalar(near ? 1.4 + rr() * 1.2 : 2.2 + rr() * 1.4);
@@ -583,7 +646,7 @@
       sc.fog = new T.Fog(0xe6eff4, 30, 95);
       const map = waterTex(); map.repeat.set(140 / 7, 140 / 7);
       water = U.mesh(new T.PlaneGeometry(140, 140), new T.MeshStandardMaterial({ map, roughness: 0.32, metalness: 0.05 }), 0, -0.03, 0);
-      water.rotation.x = -PI / 2; sc.add(water);
+      water.rotation.x = -PI / 2; water.renderOrder = 2; sc.add(water);
       bankMat = U.mat(0xffffff, { vertexColors: true, roughness: 1 });
       boat = buildBoat(); sc.add(boat);
       puffs = k3.Puffs(sc, 90, 0xf4fbff, 0.95);
@@ -752,6 +815,7 @@
           seals.forEach((s) => s && s.gesture(e.lives > 0 ? 'surprise' : 'sad', true));
           rollV += (Math.random() < 0.5 ? -1 : 1) * 2.2; pitch += 0.08; shake = 0.35;
           puffs.emit(e.x, 0.3, -e.y, 16, 2.6, 0.08, 0.6, 7);
+          puffs.emit(sim.x, 0.45, -sim.y, 14, 1.4, 0.07, 0.6, 6);   // and some of the river splashes in
           paintLives(true);
           if (e.lives > 0) { K.big(tr(e.lives === 1 ? 'Last life!' : 'Ouch!'), 1); K.beat('hit'); }
         } else if (e.type === 'over') {
@@ -799,7 +863,30 @@
       const x = lerp(P.x, sim.x, a), y = lerp(P.y, sim.y, a), h = P.h + dh * a;
       rollV += (-28 * roll - 4.5 * rollV) * dt; roll += rollV * dt;
       pitch = U.damp(pitch, 0, 3, dt);
-      boat.position.set(x, 0.015 * Math.sin(clock * 2.1), -y);
+      // water in the boat: none at first, more for each life lost, nearly full when the last one goes (and she settles lower)
+      const lost = 3 - sim.lives, want = [-0.3, -0.12, -0.06, -0.02][clamp(lost, 0, 3)];
+      const B = bilge.userData;
+      B.y = U.damp(B.y, want, 2.5, dt);
+      bilge.visible = B.y > -0.255;
+      if (bilge.visible && Math.abs(B.y - B.built) > 0.004) {
+        bilge.geometry.dispose(); bilge.geometry = outline(B.y, 0.93); B.built = B.y;
+        bilgeFoam.geometry.dispose(); bilgeFoam.geometry = outline(B.y, 0.93, 0.8 + 0.1 * smooth(-0.14, -0.02, B.y));
+      }
+      bilge.position.y = B.y + 0.006 * Math.sin(clock * 3.1);
+      bilge.rotation.set(-pitch * 0.8, 0, -roll * 0.8);   // the water stays level while the canoe rocks
+      bilge.material.map.offset.set(0.05 * Math.sin(clock * 0.9), clock * 0.03);
+      sloshT -= dt * (lost + Math.abs(rollV) * 2);
+      if (bilge.visible && lost > 0 && sloshT <= 0) {     // and it slops about, throwing up the odd drop
+        sloshT = 0.5 + Math.random() * 0.6;
+        const u = (Math.random() * 2 - 1) * 0.75, side = Math.random() < 0.5 ? -1 : 1;
+        v1.set(side * bw(u) * 0.7, B.y + 0.02, u * LEN / 2); bilge.parent.localToWorld(v1);
+        puffs.emit(v1.x, v1.y, v1.z, 2 + lost, 0.7, 0.035, 0.35, 5);
+      }
+      sink = U.damp(sink, sim.over ? 0.12 : lost * 0.035, 2, dt);
+      boat.position.set(x, 0.015 * Math.sin(clock * 2.1) - sink, -y);
+      const ly = Math.min(0.08, -0.026 - boat.position.y);   // the river's surface (-0.03) in the canoe's own space, just above it
+      lid.position.y = ly;
+      if (Math.abs(ly - lid.userData.built) > 0.006) { lid.geometry.dispose(); lid.geometry = outline(ly, 1.0); lid.userData.built = ly; }
       boat.rotation.set(pitch + 0.012 * Math.sin(clock * 1.7), PI - h, roll + 0.018 * Math.sin(clock * 1.3));
       shadow.position.x = x; shadow.position.z = -y; shadow.rotation.z = h;
       for (let p = 0; p < 2; p++) { anim[p].t += dt; posePaddle(paddles[p], anim[p], dt); }
@@ -819,6 +906,20 @@
         for (const sd of [-1, 1]) ring(x - fx * 1.25 + fy * sd * 0.2, -(y - fy * 1.25 - fx * sd * 0.2), 0.12, 0.8 + rel * 0.12, 1.1, 0.2);
         if (rel > 2.5) puffs.emit(x + fx * 1.45, 0.03, -(y + fy * 1.45), 1, 0.6, 0.04, 0.3, 4);
       }
+      // the rapids run white: lighter water and foam breaking here and there
+      const rapid = smooth(1.2, 2.6, cur);
+      water.material.color.setRGB(1 + 0.12 * rapid, 1 + 0.18 * rapid, 1 + 0.16 * rapid);
+      foamT -= dt;
+      if (foamT <= 0 && rapid > 0.1) {
+        foamT = 0.18 / rapid;
+        const fy = y + 3 + Math.random() * 14, fx = R.cx(fy) + (Math.random() * 2 - 1) * R.hw(fy) * 0.9;
+        ring(fx, -fy, 0.2, 0.9 + Math.random() * 0.8, 1.4, 0.45);
+        puffs.emit(fx, 0.05, -fy, 3, 0.9, 0.07, 0.5, 4);
+      }
+      if (rel > 3) {                                 // the bow pushes up a little wave either side
+        const fx = Math.sin(h), fy = Math.cos(h);
+        if (Math.random() < dt * rel * 2) for (const sd of [-1, 1]) puffs.emit(x + fx * 1.35 + fy * sd * 0.2, 0.04, -(y + fy * 1.35 - fx * sd * 0.2), 1, 0.5, 0.045, 0.35, 3);
+      }
       stepRings(dt);
       puffs.update(dt);
       // the water keeps its place on the ground while it follows the camera, and flows downstream
@@ -831,16 +932,17 @@
       boat.visible = !(sim.imm > 0 && Math.floor(clock * 10) % 2);   // blinking while safe after a hit
       aim(dt, x, y);
     }
+    let camTest = null;                              // tests only: a close look at the canoe
     const dampYaw = (a, b, k, dt) => { let d = b - a; d = Math.atan2(Math.sin(d), Math.cos(d)); return a + d * (1 - Math.exp(-k * dt)); };
     function aim(dt, x, y) {
       const hh = G.kit3d.lens(view), port = W.aspect < 0.85;
-      const elev = port ? 0.92 : 0.6;
-      const D = port ? clamp(3.3 / Math.tan(hh), 7.5, 16) : clamp(4.6 / Math.tan(hh), 7.5, 11);
+      const elev = camTest ? camTest.elev : port ? 0.92 : 0.6;
+      const D = camTest ? camTest.D : port ? clamp(3.3 / Math.tan(hh), 7.5, 16) : clamp(4.6 / Math.tan(hh), 7.5, 11);
       const d = sim.river.dir(y + 6), yaw = Math.atan2(d[0], d[1]);
       if (!cam.ready) { cam.ready = true; cam.yaw = yaw; cam.x = x; cam.z = -y; }
       cam.yaw = dampYaw(cam.yaw, yaw, 1.4, dt);
       cam.x = U.damp(cam.x, x, 7, dt); cam.z = U.damp(cam.z, -y, 7, dt);
-      const Fx = Math.sin(cam.yaw), Fz = -Math.cos(cam.yaw), ahead = port ? 4.2 : 4.6, back = D * Math.cos(elev);
+      const Fx = Math.sin(cam.yaw), Fz = -Math.cos(cam.yaw), ahead = camTest ? 0 : port ? 4.2 : 4.6, back = D * Math.cos(elev);
       const c = view.camera;
       c.position.set(cam.x - Fx * back, D * Math.sin(elev), cam.z - Fz * back);
       c.lookAt(cam.x + Fx * ahead, 0, cam.z + Fz * ahead);
@@ -861,7 +963,7 @@
         anim[0] = { t: 9, entered: true, out: true }; anim[1] = { t: 9, entered: true, out: true };
         clearChunks(); rings.forEach((r) => { r.life = 0; r.m.visible = false; }); puffs.clear();
         if (net) { seat(net.pad, 'me'); seat(1 - net.pad, net.friend); } else { seat(0, 'me'); seat(1, null); }
-        shake = 0;
+        shake = 0; sink = 0; foamT = 0; bilge.userData.y = -0.3; bilge.visible = false;
         PN.Games.lastCo = null;
         buildHud();
         paintLives();
@@ -884,6 +986,7 @@
         else if (key === 'd' || key === 'ArrowRight') press(1);
       },
       peek: () => sim,                               // for the tests
+      camTest: (o) => { camTest = o || null; },
       netInfo: () => net && { host: net.host, pad: net.pad, solo: net.solo, jump: net.jump },
       update(dt, playing) {
         clock += dt;
