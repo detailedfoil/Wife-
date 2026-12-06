@@ -37,7 +37,7 @@ const paddle = (p, secs, pads, period = 550) => p.evaluate(([secs, pads, period]
   await a.evaluate(() => { PN.Game.openSheet ? PN.Game.openSheet('play') : PN.UI.openSheet('play'); });
   await a.waitForTimeout(900);
   const row = await a.evaluate(() => !!document.querySelector('#sheetBody [data-id="canoe"]'));
-  check('Play tab (developer mode): Seal Canoe in the Play together group', row);
+  check('Play tab (developer mode): Seal Canoe in the Play list', row);
   await a.evaluate(() => { const r = document.querySelector('#sheetBody [data-id="canoe"]'); if (r) r.scrollIntoView({ block: 'center' }); });
   await shot(a, 'canoe_play_tab');
   await a.evaluate(() => { PN.UI.closeSheet(); PN.Game.startGame('canoe'); });

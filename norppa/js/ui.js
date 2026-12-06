@@ -387,15 +387,14 @@
         if (!S.gameOwned(st, id)) return row({ icon: 'lock', tint: gm.tint, title: tr(gm.title), text, act: 'unlock', id, cls: st.coins >= S.price(st, gm.price) ? '' : ' off', side: tr('Unlock {0}', gm.price) + (st.dev ? ' · ' + tr('Free') : '') });
         return row({ icon: gm.icon, tint: gm.tint, title: tr(gm.title), text, act: 'game', id, cls: off(can), side: can.ok ? (moods.games[id] ? mood(id) : '') + (best ? '<small>' + tr('best {0}', gm.low ? PN.mmss(best) : best) + '</small>' : '') : why(can) });
       };
-      PN.GAME_ORDER.forEach((id) => {
-        const gm = PN.GAMES[id];
-        if (gm.dev && !st.dev) return;                       // developer-mode games are not shown otherwise
-        if (gm.coop) return;                                 // co-op games have their own group below
-        h += gameRow(id);
-      });
-      h += '</div>';
-      const together = PN.GAME_ORDER.filter((id) => PN.GAMES[id].coop && (!PN.GAMES[id].dev || st.dev));   // co-op games (developer mode, 5 Dec 2026)
-      if (together.length) h += '<div class="shelf">' + tr('Play together') + '</div><p class="lead">' + tr('Two seals, one game: take turns with a friend online, or pass one phone.') + '</p><div class="rows">' + together.map(gameRow).join('') + '</div>';
+      const shown = PN.GAME_ORDER.filter((id) => !(PN.GAMES[id].dev && !st.dev));   // developer-mode games are not shown otherwise
+      const inLobby = !!(PN.Online && PN.Online.friend);
+      if (!inLobby) h += shown.map(gameRow).join('') + '</div>';   // on your own, co-op games sit in the list with the rest
+      else {                                                       // in a lobby with a friend the list splits: co-op games, and the games you can race
+        const coop = shown.filter((id) => PN.GAMES[id].coop), versus = shown.filter((id) => !PN.GAMES[id].coop && PN.Online.raceOk(id));
+        h += '</div>' + (coop.length ? '<div class="shelf">' + tr('Co-op') + '</div><div class="rows">' + coop.map(gameRow).join('') + '</div>' : '')
+          + '<div class="shelf">' + tr('Competitive') + '</div><div class="rows">' + versus.map(gameRow).join('') + '</div>';
+      }
       if (owned.length >= 4) {   // with only the three free games there is nothing worth leaving out yet
         h += '<div class="shelf">' + tr('Leave out') + '<span>' + tr('{0} of {1}', moods.skips, moods.skipMax) + '</span></div><p class="lead">' + tr('Not keen on a game? Leave out up to {0}. A game left out is never one of the favourites, and still wears out if you play it.', moods.skipMax) + '</p><div class="chips wrap">'
           + owned.map((id) => '<button class="chip-btn' + (moods.games[id].skip ? ' on' : '') + '" data-do="skip" data-id="' + id + '" aria-pressed="' + moods.games[id].skip + '">' + tr(PN.GAMES[id].title) + '</button>').join('') + '</div>';
