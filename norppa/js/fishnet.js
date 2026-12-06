@@ -2,47 +2,37 @@
 (function(PN) {
 'use strict';
 const LENGTH=45, LINE=.72, BANK=.04, SEAL_GAP=.065;
-// Each wall lists its openings as [centre, half-width].
-const wallPatterns=[
- [[.20,.074],[.48,.054],[.77,.076]],
- [[.24,.077],[.68,.052]],
- [[.16,.052],[.44,.078],[.79,.066]],
- [[.32,.051],[.72,.078]],
- [[.19,.071],[.47,.066],[.82,.051]],
- [[.25,.052],[.67,.073]],
- [[.17,.071],[.49,.051],[.82,.068]],
- [[.29,.074],[.75,.05]],
- [[.13,.05],[.43,.071],[.74,.068]],
- [[.27,.05],[.70,.073]],
- [[.21,.066],[.53,.049],[.81,.068]],
- [[.18,.068],[.48,.066],[.81,.049]],
-];
-// The walls: [appears at, 'rock', -, seconds to reach the seals, -, openings].
-const eventList=wallPatterns.map((pat,i)=>[1+i*3.49+1.72,'rock',null,1.45-i*.044,null,pat.map(([x,half])=>[x,Math.min(.105,half*1.32)])]);
+const SEAL_HALF=.035;   // how far a canoe reaches either side of its spot
+const travel=t=>Math.max(1,1.45-.044*(t-1)/3.49);   // seconds a thing takes to come down the screen; it shortens as the round goes
+/* The rocks: single rocks at random spots and moments, a bit more often as the round goes, never closer than 0.9 s apart so there is always time
+   to steer round one. [appears at, 'rock', x, seconds to reach the seals, half-width]. */
+const eventList=(()=>{let a=20261207;const r=()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296;};
+ const out=[];let t=3.4;
+ while(t<LENGTH-1){const dur=travel(t);out.push([t-dur,'rock',.1+.8*r(),dur,.035+.03*r()]);t+=1.5-.65*t/LENGTH+.5*r();}
+ return out;})();
 /* The fish come one at a time, each at its own spot across the river, a few more every second as the round goes. Not in groups: the net has to be
-   spread wide and swept across to get them, then pulled in tight for each wall (no fish arrive right around a wall). FISH = [{at, x, tr}]: when it
+   spread wide and swept across to get them, then steered clear of each rock (no fish arrive right where a rock does). FISH = [{at, x, tr}]: when it
    reaches the seals, where, and how many seconds it took to swim down the screen. */
-const wallAt=eventList.map(e=>e[0]+e[3]);
+const rockAt=eventList.map(e=>[e[0]+e[3],e[2],e[4]]);
 const FISH=(()=>{let a=20261206;const r=()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296;};
  const out=[];let t=2.2;
  while(t<LENGTH-.4){
-  t+=(.5+r())/(2+2.4*t/LENGTH);
-  if(wallAt.some(w=>t>w-.8&&t<w+.45))continue;
-  out.push({at:t,x:.07+r()*.86,tr:Math.max(1,1.45-.044*(t-1)/3.49)});
+  t+=(.5+r())/(1.6+2*t/LENGTH);
+  const x=.07+r()*.86;
+  if(rockAt.some(([w,rx,rh])=>Math.abs(t-w)<.5&&Math.abs(x-rx)<rh+.05))continue;
+  out.push({at:t,x,tr:travel(t)});
  }
  return out;})();
 const MAX_FISH=FISH.length;
 const tail=()=>.75;
 const ROCKS=eventList.filter(e=>e[1]==='rock').length;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-const gapFits=(l,r,center,half=.14)=>l>=center-half&&r<=center+half;
-const matchingGap=(l,r,gaps)=>gaps.findIndex(([x,half])=>gapFits(l,r,x,half));
-const gapAt=(x,gaps)=>gaps.findIndex(([center,half])=>gapFits(x,x,center,half));
+const rockHits=(l,r,x,half)=>r+SEAL_HALF>x-half&&l-SEAL_HALF<x+half;   // a rock anywhere along the net, or under either canoe, snags it
 function round(){return {t:0,fish:0,lastX:.5,fnext:0,crash:'',clears:0,next:0,events:[],endpoints:[.29,.71],feedback:'',flash:0};}
 function tick(g,dt){
  if(g.crash)return true;
  g.t=Math.min(LENGTH,g.t+dt);g.flash=Math.max(0,g.flash-dt);
- while(g.next<eventList.length&&eventList[g.next][0]<=g.t){const i=g.next,[at,type,x,dur,half,gaps]=eventList[g.next++];g.events.push({at,type,x,dur,half,gaps,i,scored:false});}
+ while(g.next<eventList.length&&eventList[g.next][0]<=g.t){const i=g.next,[at,type,x,dur,half]=eventList[g.next++];g.events.push({at,type,x,dur,half,i,scored:false});}
  while(g.fnext<FISH.length&&FISH[g.fnext].at<=g.t){   // each fish counts the moment it reaches the net: the net either covers it or it swims on
   const f=FISH[g.fnext++],[l,r]=g.endpoints;
   if(f.x>=l-.006&&f.x<=r+.006){g.fish++;g.lastX=f.x;}
@@ -50,12 +40,9 @@ function tick(g,dt){
  for(const e of g.events){
   if(!e.scored&&g.t>=e.at+e.dur){
    e.scored=true;const [l,r]=g.endpoints;
-   const chosen=matchingGap(l,r,e.gaps);
-   if(chosen!==-1){g.clears++;g.feedback='Clean through!';}
+   if(!rockHits(l,r,e.x,e.half)){g.clears++;g.feedback='Clean through!';}
    else{
-    const left=gapAt(l,e.gaps),right=gapAt(r,e.gaps);
-    g.crash=left>=0&&right>=0?'split':'hit';
-    g.feedback=g.crash==='split'?'Split gaps! Net snagged.':'Hit the wall!';
+    g.crash='hit';g.feedback='Hit a rock!';
     g.t=e.at+e.dur;g.flash=1.25;return true;
    }
    g.flash=1.25;
@@ -70,13 +57,13 @@ function move(g,side,x){
  g.endpoints[side]=side===0?clamp(x,BANK,right-SEAL_GAP):clamp(x,left+SEAL_GAP,1-BANK);
 }
 function eventsAt(t){
- return eventList.flatMap(([at,type,x,dur,half,gaps],i)=>t>=at&&t<at+dur+tail()?[{at,type,x,dur,half,gaps,i,scored:t>=at+dur}]:[]);
+ return eventList.flatMap(([at,type,x,dur,half],i)=>t>=at&&t<at+dur+tail()?[{at,type,x,dur,half,i,scored:t>=at+dur}]:[]);
 }
-PN.FishNetSim={round,tick,move,matchingGap,eventsAt,eventList,LENGTH,ROCKS,FISH,MAX_FISH};
+PN.FishNetSim={round,tick,move,rockHits,SEAL_HALF,eventsAt,eventList,LENGTH,ROCKS,FISH,MAX_FISH};
 if(typeof THREE==='undefined'||!PN.Games)return;
 const T=THREE,G=PN.Games,K=G.kit,W=PN.World,U=PN.U,A=PN.Audio,tr=PN.L||((x)=>x);
 const LINE_Z=3.2, TOP_Z=-5.25, WATER=0x2f93b4, SKY=0xbfe3f0;
-const help='Spread for fish. Both seals through the same gap.';
+const help='Spread the net for fish. Steer round the rocks.';
 let view,g,seals,holders,netLine,segments,floats,netSheet,netGeo,meshes,mat,shapes,bands,net,alone,going,life,gl,keys,drags,wait,sendTimer,lastHint,displayT,didEnd;
 let sealHolders,fishMeshes,foam,rings,waterMap,sealRings,fishTpl,lastFish,lastClears,lastCrash,clock,guestLook,preFrac,topZ;
 function waterTexture(){
@@ -210,17 +197,9 @@ const splash=(x,z,col)=>{
  const r=rings.find(q=>q.userData.age>=1)||rings[0];r.position.set(x,.06,z);r.userData.age=0;r.userData.col=col||0xffffff;r.material.color.setHex(r.userData.col);r.visible=true;
 };
 function eventMesh(e){
- const root=new T.Group();
- {
-  let previous=0;const o=rand(e.i*131+11);
-  const row=(lo,hi,z,r0)=>{
-   const w=(hi-lo)*12;if(w<=.05)return;
-   const n=Math.max(1,Math.round(w/(r0*1.45)));
-   for(let k=0;k<n;k++){rock(root,atX(lo)+(k+.5)*w/n,z+(o()-.5)*.3,Math.min(r0*(.95+o()*.3),Math.max(.3,w/n*.62)),(e.i*97+k)|0,true);}
-  };
-  e.gaps.forEach(([x,half])=>{const lo=x-half;row(previous,lo,0,.72);row(previous,lo,-.55,.58);previous=x+half;});
-  row(previous,1,0,.72);row(previous,1,-.55,.58);
- }
+ const root=new T.Group(),o=rand(e.i*131+11),R=e.half*12*1.2;
+ rock(root,atX(e.x),0,R,(e.i*97)|0,true);
+ if(R>.62){rock(root,atX(e.x)-R*.75,-.3,R*.55,(e.i*97+1)|0,true);rock(root,atX(e.x)+R*.7,.25,R*.5,(e.i*97+2)|0,true);}
  bands.add(root);meshes.set(e.i,root);return root;
 }
 /* World z of the water at the top of the screen, so objects slide in from the edge instead of appearing in mid-water. */
@@ -230,7 +209,7 @@ function groundZ(ny){
  if(_d.y>-.03)return -30;   // the top of the screen is above the horizon
  return Math.max(-30,c.position.z+_d.z*(-c.position.y/_d.y));
 }
-const visEvents=(t)=>eventList.flatMap(([at,type,x,dur,half,gaps],i)=>t>=at-dur*preFrac&&t<at+dur+tail()?[{at,type,x,dur,half,gaps,i,scored:t>=at+dur}]:[]);
+const visEvents=(t)=>eventList.flatMap(([at,type,x,dur,half],i)=>t>=at-dur*preFrac&&t<at+dur+tail()?[{at,type,x,dur,half,i,scored:t>=at+dur}]:[]);
 const landscape=()=>window.innerWidth>=window.innerHeight;
 const visible=()=>!document.hidden&&landscape();   // the game is landscape only: held upright it pauses and asks for the phone to be turned
 function viewFrame(t,ends){
@@ -280,7 +259,7 @@ function viewFrame(t,ends){
   m.visible=sink>0;m.position.set(atX(f.x),.16-(1-sink)*.25,TOP_Z+(LINE_Z-TOP_Z)*p);m.scale.setScalar(sink);m.rotation.y=Math.sin(clock*7+m.userData.ph)*.22;
  }
  for(const [k,m] of fishMeshes){if(!fishLive.has(k)){bands.remove(m);fishMeshes.delete(k);}}
- waterMap.offset.y=(t*.6)%1;   // the water slides past at the speed the walls come
+ waterMap.offset.y=(t*.6)%1;   // the water slides past at the speed the rocks come
  for(const q of rings){if(q.userData.age<1){q.userData.age+=.04;const k=q.userData.age;q.scale.setScalar(.6+k*1.6);q.material.opacity=.55*(1-k);if(k>=1)q.visible=false;}}
 }
 let turnCard;
@@ -355,7 +334,7 @@ function receive(m){
  }else if(net.side===1&&m.type==='snap'&&Number.isFinite(m.t)&&m.t>=g.t&&Array.isArray(m.p)&&m.p.length===2&&m.p.every(Number.isFinite)){
   net.ready=m.ready;
   g.t=clamp(m.t,0,LENGTH);g.fish=clamp(m.s|0,0,MAX_FISH);if(Number.isFinite(m.lx))g.lastX=clamp(m.lx,0,1);g.clears=clamp(m.c|0,0,ROCKS);
-  g.crash=m.crash==='hit'||m.crash==='split'?m.crash:'';
+  g.crash=m.crash==='hit'?'hit':'';
   g.feedback=typeof m.f==='string'?m.f.slice(0,40):'';g.flash=Number.isFinite(m.flash)?clamp(m.flash,0,1.25):0;
   g.endpoints[0]=clamp(m.p[0],BANK,1-BANK-SEAL_GAP);move(g,1,g.endpoints[1]);
   if(!drags.size&&!axis('a','d')&&!axis('ArrowLeft','ArrowRight'))move(g,1,m.p[1]);
@@ -401,7 +380,7 @@ G.ext.fishnet={
    else if(g.flash>.55)text(g.feedback);
    else{
     const e=eventsAt(g.t).find(x=>!x.scored);
-    text(e?.type==='rock'?'Pick the same gap!':help);
+    text(e?.type==='rock'?'Steer round the rock!':help);
    }
   }
   clock+=Math.min(dt,.05);
@@ -411,7 +390,7 @@ G.ext.fishnet={
    if(g.fish>lastFish){splash(atX(g.lastX),LINE_Z+.1,0xfff2b0);A.play('pop');if(lastFish===0)K.beat('fish');}
    if(g.clears>lastClears){splash(mid,LINE_Z+.1,0xb7ffdf);A.play('chirp');if(lastClears===0)K.beat('gap');}
    if(g.crash&&!lastCrash){splash(mid,LINE_Z,0xff889c);A.play('nope');}
-   if(!g.crash&&playing&&canPlay){const e=eventsAt(g.t).find(x=>!x.scored&&x.type==='rock');if(e&&e.at+.3<=g.t)K.beat('wall');}
+   if(!g.crash&&playing&&canPlay){const e=eventsAt(g.t).find(x=>!x.scored&&x.type==='rock');if(e&&e.at+.3<=g.t)K.beat('rock');}
   }
   lastFish=g.fish;lastClears=g.clears;lastCrash=g.crash;
   viewFrame(net?.side===1?displayT:g.t,g.endpoints);
