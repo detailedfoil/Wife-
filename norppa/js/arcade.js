@@ -1278,11 +1278,18 @@
      a minute, like the other games, and bolder betting pays about the same on average but far more often ends with nothing.
      The dealer is quick and the next bet is ready the moment a hand is over, so a hand takes about four seconds. */
   const bj = (() => {
+    /* Five-hand table (developer mode for now, 6 Dec 2026): a visit is five hands. There are no bets. Finishing pays at least TAKE_MIN tokens (less if
+       she cashes out early, in step with the hands played), every hand won adds TAKE_WIN and every tie TAKE_TIE, and winning all five adds TAKE_JACKPOT.
+       Hands themselves play exactly as before. Simulated: about 43% of hands are won, 9% tied, so a visit takes home about 43 tokens on average (about 24 coins at
+       0.5 a token and the usual +10% from mood and helpers), most between 23 and 62, and one visit in 67 is the jackpot (225 tokens, about 125 coins).
+       A visit is about 40 seconds (a hand is 5 s for a bot, about 7 s for a person), so that is about 33 coins a minute: a little over the usual 30,
+       because Blackjack is the last game anyone unlocks. */
+    const FIVE_HANDS = 5, TAKE_MIN = 10, TAKE_WIN = 13, TAKE_TIE = 6, TAKE_JACKPOT = 150;
     const START = 10, MIN = 5, PAY = 3.5, CAP = 50;    // the house can pay out 50 tokens of winnings (25 coins), then the table closes
     // The most she can bet is a third of her pile (5 at least). All in, over and over, paid twice what any other game does for no skill at all.
     const most = () => Math.min(stack, Math.max(MIN, Math.floor(stack / 3)));
     const SUITS = ['♠', '♥', '♦', '♣'], RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
-    let view = null, el = null, deck = [], you = [], house = [], stack = START, bet = 0, frac = 0, mode = 'bet', wait = 0, msg = '', hide = true, lock = 0;
+    let view = null, el = null, deck = [], you = [], house = [], five = false, handNo = 0, handsDone = 0, wins = 0, ties = 0, stack = START, bet = 0, frac = 0, mode = 'bet', wait = 0, msg = '', hide = true, lock = 0;
     /* The pace of a hand, in seconds. The dealer used to be done before anyone could follow what happened, so now each card gets time to sink in:
        the deal goes one card at a time, then a pause on Stand, the hidden card turns over, and every card the dealer draws gets its own beat. */
     const DEAL_STEP = 0.5, PAUSE = { stand: 0.8, bust: 0.9, reveal: 1.1, draw: 1.1 };
@@ -1317,7 +1324,7 @@
     };
     /* a tower of chips that grows with the tokens she has */
     function chips() {
-      const n = Math.min(7, Math.ceil(stack / 3)), colours = ['#e5484d', '#f4f7ff', '#3b82f6', '#f2a71b'];
+      const n = Math.min(7, Math.ceil((five ? take() : stack) / (five ? 8 : 3))), colours = ['#e5484d', '#f4f7ff', '#3b82f6', '#f2a71b'];
       let s = '';
       for (let k = 0; k < n; k++) s += '<i style="--c:' + colours[k % colours.length] + '"></i>';
       return s;
@@ -1328,31 +1335,39 @@
       const suggestion = G.mumMode && mode === 'play' ? suggestedMove() : '';
       let btns = '';
       // With only one bet possible (5) there is nothing to slide, so no slider; otherwise it runs from the minimum to the maximum
-      if (mode === 'bet') btns = btn('bet', betLabel(), 'go', stack < MIN) + (most() > MIN ? '<div class="bj-slide"><input type="range" id="bjRange" min="0" max="100" step="1" value="' + Math.round(frac * 100) + '" aria-label="' + tr('How much to bet') + '">'
+      if (five) btns = mode === 'bet' ? btn('bet', tr('Deal hand {0} of {1}', handNo + 1, FIVE_HANDS), 'go', handNo >= FIVE_HANDS)
+        : btn('hit', tr('Hit'), suggestion === 'hit' ? 'go' : '', mode !== 'play') + btn('stand', tr('Stand'), suggestion === 'hit' ? '' : 'go', mode !== 'play');
+      else if (mode === 'bet') btns = btn('bet', betLabel(), 'go', stack < MIN) + (most() > MIN ? '<div class="bj-slide"><input type="range" id="bjRange" min="0" max="100" step="1" value="' + Math.round(frac * 100) + '" aria-label="' + tr('How much to bet') + '">'
         + '<span class="bj-ticks"><i></i><i></i><i></i></span><span class="bj-ends"><span>' + tr('Minimum') + '</span><span>' + tr('Maximum') + '</span></span></div>' : '');
       else btns = btn('hit', tr('Hit'), suggestion === 'hit' ? 'go' : '', mode !== 'play')
         + btn('stand', tr('Stand'), suggestion === 'hit' ? '' : 'go', mode !== 'play');
       el.innerHTML = '<div class="bj-top"><div class="bj-row"><div class="bj-who">' + tr('Dealer') + '<b>' + (theirs.length ? (hide ? (G.mumMode ? total(theirs.slice(0, 1)) + ' + ?' : '?') : total(theirs)) : '') + '</b></div><div class="bj-cards">'
         + theirs.map((c, k) => card(c, hide && k === 1, flipHole && k === 1)).join('') + '</div></div>'
         + '<div class="bj-row"><div class="bj-who">' + tr('You') + '<b>' + (mine.length ? total(mine) : '') + '</b></div><div class="bj-cards">' + mine.map((c) => card(c)).join('') + '</div></div></div>'
-        + '<div class="bj-panel"><div class="bj-bank"><div class="bj-stack" aria-hidden="true">' + chips() + '</div><div class="bj-have"><b>' + stack + '</b><span>' + tr(stack === 1 ? 'token' : 'tokens') + '</span></div>'
-        + (live ? '<div class="bj-bet"><span>' + tr('On the table') + '</span><b>' + bet + '</b></div>' : '') + '</div>'
+        + '<div class="bj-panel"><div class="bj-bank"><div class="bj-stack" aria-hidden="true">' + chips() + '</div><div class="bj-have"><b>' + (five ? take() : stack) + '</b><span>' + (five ? tr('take home') : tr(stack === 1 ? 'token' : 'tokens')) + '</span></div>'
+        + (five ? '<div class="bj-bet"><span>' + tr('Hand') + '</span><b>' + Math.min(FIVE_HANDS, handNo || 1) + ' / ' + FIVE_HANDS + '</b></div>' : live ? '<div class="bj-bet"><span>' + tr('On the table') + '</span><b>' + bet + '</b></div>' : '') + '</div>'
         + '<div class="bj-msg">' + (suggestion ? tr(suggestion === 'hit' ? 'Try Hit' : 'Try Stand') : msg) + '</div><div class="bj-potential" id="bjPotential">' + potentialLabel() + '</div><div class="bj-btns">' + btns + '</div></div>';
       fresh.clear(); flipHole = false;
-      if (mode === 'bet' && most() > MIN) K.beat('slide');   // tutorial: the first time there is more than one bet to choose from
+      if (!five && mode === 'bet' && most() > MIN) K.beat('slide');   // tutorial: the first time there is more than one bet to choose from
     }
     // How much the bar says: nothing is 5, the top is everything, and in between is that share of what you have now.
     const betNow = () => Math.min(most(), Math.max(MIN, Math.round(MIN + frac * (most() - MIN))));
     const betLabel = () => tr('Bet {0}', betNow());
     const potentialLabel = () => {
+      if (five) return mode === 'bet' && handNo < FIVE_HANDS ? tr('Win a hand: +{0}. Win all five: +{1} jackpot!', TAKE_WIN, TAKE_JACKPOT) : '';
       if (mode === 'done' || (mode === 'bet' && stack < MIN)) return '';
       const stake = mode === 'bet' ? betNow() : bet, back = Math.round(stake * PAY);
       return tr('Potential win: +{0} tokens', back - stake);
     };
-    function money() { K.shown(stack); K.result(Math.min(CAP, Math.max(0, stack - START))); }
+    const jackpot = () => five && handsDone >= FIVE_HANDS && wins === FIVE_HANDS;
+    const take = () => Math.round(TAKE_MIN * handsDone / FIVE_HANDS + TAKE_WIN * wins + TAKE_TIE * ties + (jackpot() ? TAKE_JACKPOT : 0));
+    function money() { if (five) { K.shown(take()); K.result(take()); return; } K.shown(stack); K.result(Math.min(CAP, Math.max(0, stack - START))); }
     function deal(b) {
-      if (mode !== 'bet' || stack < MIN || b < 1) return;
-      bet = b; stack -= b; money();
+      if (five) { if (mode !== 'bet' || handNo >= FIVE_HANDS) return; bet = 0; handNo++; }
+      else {
+        if (mode !== 'bet' || stack < MIN || b < 1) return;
+        bet = b; stack -= b; money();
+      }
       shuffle(); you = [draw(), draw()]; house = [draw(), draw()]; hide = true; msg = '';
       shownYou = shownHouse = dealt = 0; fresh.clear();
       mode = 'dealing'; wait = 0.25;   // the cards go down one at a time (see update): you, the dealer, you, the dealer, whose second card stays face down
@@ -1360,6 +1375,18 @@
     }
     function settle() {
       const p = total(you), d = total(house);
+      if (five) {
+        handsDone++;
+        if (p > 21) { msg = tr('Over 21. No bonus this hand.'); A.play('thud'); actor.gesture('no', true); }
+        else if (d > 21 || p > d) { wins++; msg = tr(d > 21 ? 'Dealer goes over. You win! +{0}' : 'You win! +{0}', TAKE_WIN); A.play('award'); actor.gesture('happy', true); }
+        else if (p === d) { ties++; msg = tr('A tie. +{0}', TAKE_TIE); A.play('tap'); }
+        else { msg = tr('Dealer wins. No bonus this hand.'); A.play('nope'); actor.gesture('shake', true); }
+        if (jackpot()) msg = tr('FIVE WINS! Jackpot +{0}!', TAKE_JACKPOT);
+        money();
+        if (handsDone >= FIVE_HANDS) { mode = 'done'; wait = 1.8; } else { mode = 'bet'; lock = 0.35; }
+        paint(); K.beat('settled');
+        return;
+      }
       if (p > 21) { msg = tr('Over 21. You lose {0}.', bet); A.play('thud'); actor.gesture('no', true); }
       else if (d > 21 || p > d) { const back = Math.round(bet * PAY); stack += back; msg = tr(d > 21 ? 'Dealer goes over. You win {0}!' : 'You win {0}!', back - bet); A.play('award'); actor.gesture('happy', true); }
       else if (p === d) { stack += bet; msg = tr('A tie. You get your bet back.'); A.play('tap'); }
@@ -1446,14 +1473,16 @@
         if (!view) build();
         cast(view, 0.62, true);
         face(0);
+        five = !!(PN.isDev && PN.isDev()); handNo = handsDone = wins = ties = 0;
         stack = START; bet = 0; frac = 0; you = []; house = []; mode = 'bet'; hide = true; lock = 0; wait = 0;
         shownYou = shownHouse = dealt = 0; flipHole = false; fresh.clear();
-        msg = tr('You have {0} tokens. Place a bet.', START);
+        msg = five ? tr('Five hands. Every hand you win adds to your take home, and a finished table pays at least {0} tokens.', TAKE_MIN) : tr('You have {0} tokens. Place a bet.', START);
         el.hidden = false;
         paint();
       },
       stop() { el.hidden = true; el.innerHTML = ''; },
       go() { K.score(0, true); money(); },
+      peek: () => ({ five, mode, handNo, handsDone, wins, ties, take: five ? take() : 0, you: total(you), house: total(house) }),   // for tools/clinic/bj5_check.js
       pointer() {},
       key(k) { if (k === 'h') act('hit'); else if (k === 's') act('stand'); },
       update(dt, playing) {
@@ -1479,6 +1508,7 @@
           else if (total(you) <= 21 && total(house) < 17) { house.push(draw()); shownHouse++; fresh.add(house[house.length - 1]); A.play('pop'); wait = PAUSE.draw; paint(); }
           else settle();
         } else if (mode === 'done') {
+          if (five) { el.hidden = true; K.over(wins === FIVE_HANDS ? tr('JACKPOT! Five wins!') : tr('Table closed')); return; }
           if (stack < MIN) { el.hidden = true; K.over(tr('All gone!')); return; }
           if (stack - START >= CAP) { el.hidden = true; K.over(tr('You beat the house!')); return; }
         }
