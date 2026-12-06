@@ -64,77 +64,155 @@ function eventsAt(t){
 }
 PN.FishNetSim={round,tick,move,matchingGap,eventsAt,eventList,LENGTH,ROCKS};
 if(typeof THREE==='undefined'||!PN.Games)return;
-const T=THREE,G=PN.Games,K=G.kit,W=PN.World,tr=PN.L||((x)=>x);
-const LINE_Z=3.2, TOP_Z=-5.25;
+const T=THREE,G=PN.Games,K=G.kit,W=PN.World,U=PN.U,A=PN.Audio,tr=PN.L||((x)=>x);
+const LINE_Z=3.2, TOP_Z=-5.25, WATER=0x2f93b4, SKY=0xbfe3f0;
 const help='Spread for fish. Both seals through the same gap.';
-let view,g,seals,netLine,segments,meshes,mat,shapes,bands,net,alone,going,life,gl,keys,drags,wait,sendTimer,lastHint,displayT,didEnd;
-const box=(x,y,z,sx,sy,sz,material,parent)=>{
- const m=new T.Mesh(shapes.box,material);m.position.set(x,y,z);m.scale.set(sx,sy,sz);parent.add(m);return m;
+let view,g,seals,holders,netLine,segments,floats,netSheet,netGeo,meshes,mat,shapes,bands,net,alone,going,life,gl,keys,drags,wait,sendTimer,lastHint,displayT,didEnd;
+let foam,rings,fishTpl,lastFish,lastClears,lastCrash,clock,guestLook,preFrac,topZ;
+const rand=(seed)=>{let a=seed>>>0;return()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296;};};
+const mesh=(geo,material,x,y,z,sx,sy,sz,parent)=>{
+ const m=new T.Mesh(geo,material);m.position.set(x,y,z);m.scale.set(sx,sy,sz);if(parent)parent.add(m);return m;
 };
-function oval(parent,material,x,y,z,sx,sy,sz){
- const m=new T.Mesh(shapes.sphere,material);m.position.set(x,y,z);m.scale.set(sx,sy,sz);parent.add(m);return m;
+/* A snowy rock: a grey lump with a white cap. Walls are built from rows of these. */
+function rock(parent,x,z,r,seed){
+ const grp=new T.Group(),o=rand(seed);
+ mesh(shapes.sphere,mat.rock,0,r*.42,0,r*(.95+o()*.2),r*.78,r*(1+o()*.2),grp);
+ mesh(shapes.sphere,mat.snow,0,r*.72,0,r*.85,r*.38,r*.82,grp);
+ grp.position.set(x,0,z);grp.rotation.y=o()*6.28;parent.add(grp);return grp;
+}
+function sealFor(who){
+ const st=G.state||PN.Game.state;
+ let look,stage,wear=null,grow=1;
+ if(who==='me'){look=st.appearance;stage=st.stage;wear=st.wearing;grow=PN.Game.seal?PN.Game.seal.grow:1;}
+ else if(who&&who.appearance){look=who.appearance;stage=clamp(who.stage|0,0,2);wear=who.wearing;}
+ else{look={coat:st.appearance&&st.appearance.coat==='silver'?'brown':'silver',belly:'pearl',marking:'charcoal'};stage=2;}
+ const s=new PN.Seal({stage,appearance:look});
+ s.freeY=true;if(s.shadow)s.shadow.visible=false;s.grow=grow;s.applyScale();
+ if(wear)['head','neck','face','back'].forEach(slot=>{const id=wear[slot];if(id&&PN.items[id])try{s.setWear(slot,id);}catch(e){}});
+ return s;
+}
+function seat(i,who){
+ if(seals[i]){holders[i].remove(seals[i].g);seals[i].dispose();}
+ const s=seals[i]=sealFor(who);
+ holders[i].add(s.g);holders[i].scale.setScalar(1.0/s.size);
+ s.place(0,0,0,Math.PI);
 }
 function build(){
- const scene=new T.Scene();scene.background=new T.Color(0x0a2739);
- const camera=new T.OrthographicCamera(-6,6,5,-5,.1,65);
- camera.position.set(0,14,8);camera.lookAt(0,0,-.4);
- scene.add(new T.HemisphereLight(0xd8f7ff,0x376183,1.1));
- const light=new T.DirectionalLight(0xffffff,1.05);light.position.set(-3,8,5);scene.add(light);
- view={scene,camera};shapes={box:new T.BoxGeometry(1,1,1),sphere:new T.SphereGeometry(1,12,8)};
- const m=color=>new T.MeshStandardMaterial({color,roughness:.85});
- mat={water:m(0x237d9d),line:m(0x76cce0),rock:m(0x547185),edge:m(0x9dd9ed),fish:m(0xffc668),eye:m(0x0c2637),seal:[m(0xc1e5e8),m(0x9db9dd)]};
- box(0,-.4,-.15,12,.65,13,mat.water,scene);box(0,-.058,LINE_Z,12,.05,.045,mat.line,scene);
+ const scene=new T.Scene();scene.background=new T.Color(SKY);scene.fog=new T.Fog(SKY,42,95);
+ const camera=new T.OrthographicCamera(-6,6,5,-5,.1,140);
+ camera.position.set(0,13,9.5);camera.lookAt(0,0,-.6);
+ scene.add(new T.HemisphereLight(0xeef8ff,0x4d86a0,1.15));
+ const light=new T.DirectionalLight(0xffffff,1.0);light.position.set(-4,10,6);scene.add(light);
+ view={scene,camera};
+ shapes={box:new T.BoxGeometry(1,1,1),sphere:new T.SphereGeometry(1,12,9),ring:new T.RingGeometry(.5,.62,28)};
+ const m=(color,o)=>new T.MeshStandardMaterial(Object.assign({color,roughness:.85},o||{}));
+ mat={water:m(WATER,{roughness:.35}),rock:m(0x8696a2,{roughness:1}),snow:m(0xf6fafc,{roughness:1}),ice:m(0xdcecf3,{roughness:.5}),shore:m(0xeef4f7,{roughness:1}),
+  ledge:m(0xbfdce8,{roughness:.6}),foam:new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.35}),rope:m(0xf2dcae),float:m(0xff7a3d,{roughness:.5}),
+  ring:new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.5,side:T.DoubleSide,depthWrite:false})};
+ const water=new T.Mesh(new T.PlaneGeometry(220,220),mat.water);water.rotation.x=-Math.PI/2;scene.add(water);
+ /* the shores: banks left and right, an ice shelf below the seals and a far shore above, with spruces and rocks */
+ const o=rand(7);
+ const shore=(x0,x1,z0,z1,h)=>{const w=x1-x0,d=z1-z0;mesh(shapes.box,mat.shore,(x0+x1)/2,h/2-.3,(z0+z1)/2,w,h+.6,d,scene);};
+ shore(6.9,60,-90,60,.5);shore(-60,-6.9,-90,60,.5);                     // left and right banks
+ shore(-60,60,7.2,60,.5);shore(-60,60,-90,-24,.7);                       // the near shelf (portrait shows it below the seals) and the far shore
+ mesh(shapes.box,mat.ledge,7.0,.14,-8,.3,.5,160,scene);mesh(shapes.box,mat.ledge,-7.0,.14,-8,.3,.5,160,scene);
+ mesh(shapes.box,mat.ledge,0,.14,7.3,130,.5,.3,scene);mesh(shapes.box,mat.ledge,0,.2,-23.8,130,.6,.3,scene);
+ const tree=(x,z)=>{const h=1.7+o()*1.3,t=PN.Props.spruce(h,.5+o()*.2,true);t.position.set(x,.2,z);t.rotation.y=o()*6;scene.add(t);};
+ const tuck=(x,z)=>rock(scene,x,z,.4+o()*.5,(x*31+z*17)|0);
+ for(let z=-22;z<14;z+=2.1+o()){tree(7.7+o()*4,z);tree(-7.7-o()*4,z);if(o()<.6)tuck(7.5+o()*2,z+1);if(o()<.6)tuck(-7.5-o()*2,z+1);}
+ for(let x=-16;x<16;x+=2.6+o()){tree(x+o(),8.2+o()*3);tree(x+o(),-25.5-o()*3);if(o()<.5)tuck(x,8+o()*2);}
+ for(let i=0;i<7;i++){const hill=mesh(shapes.sphere,mat.snow,-24+i*8+o()*3,-1,-34-o()*6,7+o()*4,3+o()*2,5,scene);hill.rotation.y=o();}
+ /* floating ice here and there, and foam streaks that slide down the screen so the water looks like it is moving */
+ for(let i=0;i<9;i++){const c=mesh(shapes.sphere,mat.ice,(o()-.5)*11,.02,-14+o()*28,.5+o()*.5,.06,.4+o()*.35,scene);c.rotation.y=o()*3;c.userData.drift=true;}
+ foam=[];for(let i=0;i<22;i++){const f=mesh(shapes.box,mat.foam,(o()-.5)*24,.015,0,.7+o()*.8,.01,.07,scene);f.userData={z0:o()*40,sp:2.2+o()*1.6};foam.push(f);}
  bands=new T.Group();scene.add(bands);meshes=new Map();
- seals=mat.seal.map((color)=>{
-  const seal=new T.Group();
-  oval(seal,color,0,.20,0,.29,.23,.50);oval(seal,color,0,.33,-.36,.255,.235,.26);
-  oval(seal,mat.eye,-.098,.445,-.52,.035,.038,.033);oval(seal,mat.eye,.098,.445,-.52,.035,.038,.033);
-  oval(seal,color,-.263,.10,.03,.15,.075,.24);oval(seal,color,.263,.10,.03,.15,.075,.24);
-  scene.add(seal);return seal;
- });
- netLine=new T.MeshStandardMaterial({color:0xb7ffdf,emissive:0x1c574b,roughness:.8});
- segments=Array.from({length:10},()=>box(0,.15,0,1,.043,.043,netLine,scene));
+ /* the seals are the real seals; the net is a rope with floats and a sheet of netting behind it */
+ seals=[];holders=[0,1].map(()=>{const h=new T.Group();scene.add(h);return h;});
+ netLine=new T.MeshStandardMaterial({color:0xf2dcae,emissive:0x2a2012,roughness:.8});
+ segments=Array.from({length:10},()=>mesh(shapes.box,netLine,0,.2,0,1,.06,.06,scene));
+ floats=Array.from({length:11},()=>mesh(shapes.sphere,mat.float,0,.2,0,.1,.1,.1,scene));
+ const cv=document.createElement('canvas');cv.width=cv.height=64;const cx=cv.getContext('2d');cx.strokeStyle='rgba(255,255,255,.9)';cx.lineWidth=3;
+ cx.beginPath();for(let i=0;i<=64;i+=16){cx.moveTo(i,0);cx.lineTo(i,64);cx.moveTo(0,i);cx.lineTo(64,i);}cx.stroke();
+ const tex=new T.CanvasTexture(cv);tex.wrapS=tex.wrapT=T.RepeatWrapping;
+ netGeo=new T.BufferGeometry();netGeo.setAttribute('position',new T.BufferAttribute(new Float32Array(22*3),3));
+ const uv=new Float32Array(22*2),idx=[];
+ for(let i=0;i<11;i++){uv.set([i*.5,0,i*.5,1],i*4);if(i<10){const a=i*2;idx.push(a,a+1,a+2,a+1,a+3,a+2);}}
+ netGeo.setAttribute('uv',new T.BufferAttribute(uv,2));netGeo.setIndex(idx);
+ netSheet=new T.Mesh(netGeo,new T.MeshBasicMaterial({map:tex,transparent:true,opacity:.75,side:T.DoubleSide,depthWrite:false}));netSheet.frustumCulled=false;scene.add(netSheet);
+ rings=Array.from({length:6},()=>{const r=new T.Mesh(shapes.ring,mat.ring.clone());r.rotation.x=-Math.PI/2;r.visible=false;r.userData={age:9};scene.add(r);return r;});
+ fishTpl=['ahven','kuha','hauki'].map(id=>{const it=PN.items[id]||PN.items.ahven;const f=PN.Props.fish(it.look,true);f.scale.setScalar(.8);f.rotation.x=1.05;const w=U.group(f);w.rotation.y=-Math.PI/2;return U.group(w);});
 }
+const splash=(x,z,col)=>{
+ const r=rings.find(q=>q.userData.age>=1)||rings[0];r.position.set(x,.06,z);r.userData.age=0;r.userData.col=col||0xffffff;r.material.color.setHex(r.userData.col);r.visible=true;
+};
 function eventMesh(e){
  const root=new T.Group();
  if(e.type==='fish'){
-  for(const dx of FISH_OFFSETS){const fish=oval(root,mat.fish,dx*e.half*12,.13,0,.15,.09,.10);fish.rotation.y=-.35;}
+  const base=fishTpl[e.i%fishTpl.length],o=rand(e.i*977+3);
+  FISH_OFFSETS.forEach((dx,k)=>{const f=base.clone(true);f.position.set(dx*e.half*12,.16,(o()-.5)*.8);f.userData={ph:o()*6.28};root.add(f);});
  }else{
-  let previous=0;
-  const rock=(lo,hi)=>{
-   if(hi<=lo)return;
-   box(atX((lo+hi)/2),.17,0,(hi-lo)*12,.49,.55,mat.rock,root);
-   box(atX((lo+hi)/2),.44,-.03,(hi-lo)*12,.08,.48,mat.edge,root);
+  let previous=0;const o=rand(e.i*131+11);
+  const row=(lo,hi,z,r0)=>{
+   const w=(hi-lo)*12;if(w<=.05)return;
+   const n=Math.max(1,Math.round(w/(r0*1.45)));
+   for(let k=0;k<n;k++){rock(root,atX(lo)+(k+.5)*w/n,z+(o()-.5)*.3,Math.min(r0*(.95+o()*.3),Math.max(.3,w/n*.62)),(e.i*97+k)|0);}
   };
-  e.gaps.forEach(([x,half])=>{rock(previous,x-half);previous=x+half;});
-  rock(previous,1);
+  e.gaps.forEach(([x,half])=>{const lo=x-half;row(previous,lo,0,.72);row(previous,lo,-.55,.58);previous=x+half;});
+  row(previous,1,0,.72);row(previous,1,-.55,.58);
  }
  bands.add(root);meshes.set(e.i,root);return root;
 }
+/* World z of the water at the top of the screen, so objects slide in from the edge instead of appearing in mid-water. */
+const _v=new T.Vector3(),_d=new T.Vector3();
+function groundZ(ny){
+ const c=view.camera;c.updateMatrixWorld(true);_v.set(0,ny,-1).unproject(c);c.getWorldDirection(_d);
+ return _v.z+_d.z*(-_v.y/_d.y);
+}
+const visEvents=(t)=>eventList.flatMap(([at,type,x,dur,half,gaps],i)=>t>=at-dur*preFrac&&t<at+dur+.75?[{at,type,x,dur,half,gaps,i,scored:t>=at+dur}]:[]);
 const visible=()=>!document.hidden;
 function viewFrame(t,ends){
  const a=gl.clientWidth/Math.max(1,gl.clientHeight);
  const hw=Math.max(6.35,4.65*a),hh=hw/Math.max(.3,a);
  const c=view.camera;c.left=-hw;c.right=hw;c.bottom=-hh;c.top=hh;c.updateProjectionMatrix();
- seals.forEach((o,i)=>o.position.set(atX(ends[i]),0,LINE_Z));
+ const sh=a>1.2?1.3:0;c.position.set(0,13,9.5+sh);c.lookAt(0,0,-.6+sh);
+ topZ=groundZ(1);preFrac=Math.max(0,(TOP_Z-(topZ-1.8))/(LINE_Z-TOP_Z));
  const l=atX(ends[0]),r=atX(ends[1]);
+ seals.forEach((o,i)=>{
+  const h=holders[i];h.position.set(atX(ends[i]),.02+Math.sin(clock*3.2+i*2)*.025,LINE_Z);
+  h.rotation.z=Math.sin(clock*2.1+i)*.03;
+ });
  for(let i=0;i<segments.length;i++){
   const a=i/segments.length,b=(i+1)/segments.length;
   const za=LINE_Z+.30*4*a*(1-a),zb=LINE_Z+.30*4*b*(1-b),dx=(r-l)*(b-a);
-  const part=segments[i];part.position.set(l+(r-l)*(a+b)/2,.15,(za+zb)/2);
+  const part=segments[i];part.position.set(l+(r-l)*(a+b)/2,.2,(za+zb)/2);
   part.scale.x=Math.hypot(dx,zb-za)+.015;part.rotation.y=-Math.atan2(zb-za,dx);
  }
- netLine.color.setHex(g.crash?0xff889c:0xb7ffdf);
+ const pos=netGeo.attributes.position;
+ for(let i=0;i<=10;i++){
+  const a=i/10,z=LINE_Z+.30*4*a*(1-a),x=l+(r-l)*a;
+  floats[i].position.set(x,.2,z);
+  pos.setXYZ(i*2,x,.07,z);pos.setXYZ(i*2+1,x,.07,z-.95);
+ }
+ pos.needsUpdate=true;
+ const uv=netGeo.attributes.uv,rep=Math.max(1,Math.abs(r-l)/.6);for(let i=0;i<=10;i++){uv.setXY(i*2,i/10*rep,0);uv.setXY(i*2+1,i/10*rep,1.6);}uv.needsUpdate=true;
+ netLine.color.setHex(g.crash?0xff889c:0xf2dcae);
  const live=new Set();
- for(const e of eventsAt(t)){
+ for(const e of visEvents(t)){
   if(e.scored&&e.type==='fish')continue;
   const node=meshes.get(e.i)||eventMesh(e);live.add(e.i);
-  const p=(t-e.at)/e.dur,dx=e.type==='fish'?(e.x+Math.max(0,1-p)*(e.x<.5?.115:-.115)):0;
-  node.position.set(e.type==='fish'?atX(dx):0,0,TOP_Z+(LINE_Z-TOP_Z)*p);
+  const p=(t-e.at)/e.dur;
+  if(e.type==='fish'){
+   const dx=e.x+Math.max(0,1-p)*(e.x<.5?.115:-.115);
+   node.position.set(atX(dx),0,TOP_Z+(LINE_Z-TOP_Z)*p);
+   node.children.forEach((f,k)=>{f.rotation.y=Math.sin(clock*7+f.userData.ph)*.22;f.position.y=.16+Math.sin(clock*4+f.userData.ph)*.03;});
+  }else node.position.set(0,0,TOP_Z+(LINE_Z-TOP_Z)*p);
  }
  for(const [i,node] of meshes){if(!live.has(i)){bands.remove(node);meshes.delete(i);}}
+ for(const f of foam){f.position.z=((f.userData.z0+t*f.userData.sp)%44)-30;}
+ for(const q of rings){if(q.userData.age<1){q.userData.age+=.04;const k=q.userData.age;q.scale.setScalar(.6+k*3.2);q.material.opacity=.55*(1-k);if(k>=1)q.visible=false;}}
 }
-const text=(s)=>{if(lastHint!==s){lastHint=s;K.hint(tr(s));}};
+const say=(s)=>{const m=/^\+(\d+) fish$/.exec(s);return m?tr('+{0} fish',m[1]):tr(s);};
+const text=(s)=>{if(lastHint!==s){lastHint=s;K.hint(say(s));}};
 const clear=()=>{keys.clear();drags.clear();};
 function xAt(event){
  const r=gl.getBoundingClientRect(),f=(event.clientX-r.left)/Math.max(1,r.width);
@@ -209,9 +287,13 @@ G.ext.fishnet={
   net=vs?.coop?{side:vs.me?1:0,ready:true,x:.71}:null;
   alone=!!G.fishnetSolo;G.fishnetSolo=false;G.lastCo=null;going=false;didEnd=false;
   gl=document.getElementById('gl');life=new AbortController();keys=new Set();drags=new Map();sendTimer=0;displayT=0;lastHint='';wait=null;
+  clock=0;lastFish=0;lastClears=0;lastCrash='';preFrac=0;topZ=-9;
+  const me=net?net.side:0,friend=vs&&vs.friend?vs.friend:null;
+  seat(me,'me');seat(1-me,friend);
   install();K.time(LENGTH);viewFrame(0,g.endpoints);
  },
- go(){going=true;},
+ go(){going=true;if(!net)K.beat('start');},
+ peek:()=>!g?null:({t:g.t,ends:g.endpoints.slice(),fish:g.fish,clears:g.clears,crash:g.crash,going,didEnd}),   // for the test bots
  pointer(){}, // main canvas keeps its usual pointer capture; this game needs the original pointer IDs
  remote:receive,
  update(dt,playing){
@@ -229,7 +311,7 @@ G.ext.fishnet={
    sendTimer-=dt;
    if(net&&(sendTimer<=0||wait!==ready||(playing&&g.t>=LENGTH))){snapshot(ready);sendTimer=.065;wait=ready;}
    K.score(g.fish,true);K.time(Math.ceil(LENGTH-g.t));
-   if(playing&&(g.crash||g.t>=LENGTH)){didEnd=true;clear();displayT=g.t;K.over(g.crash?tr(g.feedback):tr('{0} of {1} walls cleared',g.clears,ROCKS));}
+   if(playing&&(g.crash||g.t>=LENGTH)){didEnd=true;clear();displayT=g.t;K.over(g.crash?say(g.feedback):tr('{0} of {1} walls cleared',g.clears,ROCKS));}
    if(net&&!net.ready)text('Waiting for your friend to return.');
    else if(g.flash>.55)text(g.feedback);
    else{
@@ -237,8 +319,21 @@ G.ext.fishnet={
     text(e?.type==='rock'?'Pick the same gap!':e?.type==='fish'?(e.x<.5?'Shoal on the left':'Shoal on the right'):help);
    }
   }
+  clock+=Math.min(dt,.05);
+  seals.forEach(o=>{try{o.update(Math.min(dt,.05),clock,null);}catch(e){}});
+  if(going&&!didEnd){
+   const mid=atX((g.endpoints[0]+g.endpoints[1])/2);
+   if(g.fish>lastFish){splash(mid,LINE_Z+.1,0xfff2b0);A.play('pop');if(lastFish===0)K.beat('fish');}
+   if(g.clears>lastClears){splash(mid,LINE_Z+.1,0xb7ffdf);A.play('chirp');if(lastClears===0)K.beat('gap');}
+   if(g.crash&&!lastCrash){splash(mid,LINE_Z,0xff889c);A.play('nope');}
+   if(!g.crash&&playing&&canPlay){const e=eventsAt(g.t).find(x=>!x.scored&&x.type==='rock');if(e&&e.at+.3<=g.t)K.beat('wall');}
+  }
+  lastFish=g.fish;lastClears=g.clears;lastCrash=g.crash;
   viewFrame(net?.side===1?displayT:g.t,g.endpoints);
  },
- stop(){if(life)life.abort();clear();going=false;net=null;for(const node of meshes.values())bands.remove(node);meshes.clear();}
+ stop(){
+  if(life)life.abort();clear();going=false;net=null;for(const node of meshes.values())bands.remove(node);meshes.clear();
+  seals.forEach((o,i)=>{if(o){holders[i].remove(o.g);o.dispose();}});seals=[];
+ }
 };
 })(typeof window!=='undefined'?(window.PN=window.PN||{}):module.exports);
