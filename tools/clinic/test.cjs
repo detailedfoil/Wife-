@@ -10,7 +10,7 @@ const ctx = vm.createContext({console, Date, Math, localStorage:{getItem:k=>data
 ctx.window=ctx;
 const load = p => vm.runInContext(fs.readFileSync(path.join(root,p),'utf8'),ctx,{filename:p});
 ['js/data.js','js/appearance.js','js/sim.js'].forEach(load);
-const {Appearance:A,Sim:S}=ctx.PN;
+const {Appearance:A,Sim:S}=ctx.PN; const PN=ctx.PN;
 const clone=v=>JSON.parse(JSON.stringify(v));
 const now=1794900000000;
 const state=S.newState(now); state.maxLevel=30; state.coins=50000; state.name='Pulla';
@@ -302,4 +302,44 @@ try{
   st.dev=true; assert.ok(S.feed(st,id).ok,'developer mode: coffee in her sleep'); assert.equal(st.stats.food,100); assert.ok(st.asleep,'and she keeps sleeping');
   console.log('PASS: developer mode lets her be fed coffee in her sleep.');
  }
+}
+
+/* Daily goals (developer mode, Dec 2026): goals fit what the player can do, rewards are a slower-falling bar boost, once each. */
+{
+ const day=864e5, T0=new Date(2026,11,6,12).getTime();
+ const mk=()=>{ const st=S.newState(T0); st.dev=true; st.createdAt=T0-30*day; st.stage=2; Object.keys(PN.GAMES).forEach(id=>{ if(PN.GAMES[id].price>0) st.owned['game_'+id]=true; }); return st; };
+ // a new player (nothing scored yet): play, feed, pet, all small
+ let st=mk(); let d=S.dailyEnsure(st,T0);
+ assert.equal(d.goals.length,3); assert.equal(d.goals.map(g=>g.t).sort().join(),'feed,pet,plays'); assert.ok(d.goals.find(g=>g.t==='plays').n<=2);
+ // a player who cannot get far in Ice Cream Stack is never asked for 100
+ st=mk(); st.hist={stack:[8,12,14,15,16], catch:[30,35,40]}; st.counters.bestCatch=44; st.lb={stack:18};
+ for(let i=0;i<20;i++){ const x=S.dailyEnsure(Object.assign(S.newState(T0),{dev:true,createdAt:T0-i*day,counters:st.counters,hist:st.hist,lb:st.lb,owned:st.owned,stage:2}),T0+i*day);
+   x.goals.filter(g=>g.t==='score').forEach(g=>{ const ab=S.dailyAbility(st,g.game); assert.ok(g.n>ab.base-1e-9||g.n>=1); assert.ok(g.n<=Math.ceil(ab.best*1.1)+1,g.game+' target '+g.n+' vs best '+ab.best); if(g.game==='stack') assert.ok(g.n<=21&&g.n>=14,'stack target '+g.n); }); }
+ // only games the player owns, never dev games, low-is-better games or blackjack
+ st=mk(); st.owned={}; Object.keys(PN.GAMES).forEach(id=>{ if(PN.GAMES[id].price===0) st.owned['game_'+id]=true; }); st.hist={stack:[10],bj:[100],puff:[50],stackco:[9]};
+ d=S.dailyEnsure(st,T0); assert.ok(!d.goals.some(g=>g.t==='score'),'nothing owned or scored: no score goal (stack not owned, others skipped)');
+ // progress, claim once, boost, all three and the streak
+ st=mk(); st.hist={ball:[20],catch:[30]}; st.counters.bestBall=24; st.counters.bestCatch=36;
+ d=S.dailyEnsure(st,T0); const sc=d.goals.filter(g=>g.t==='score'); assert.equal(sc.length,2); assert.notEqual(sc[0].game,sc[1].game);
+ assert.equal(S.dailyClaim(st,0,T0).why,'notyet','a goal not done cannot be claimed');
+ sc.forEach(g=>{ g.p=g.n; });
+ const care=d.goals.find(g=>g.t!=='score'); if(care.t==='feed') st.counters.feeds+=2; else st.counters.pets+=5;
+ const r0=S.dailyClaim(st,0,T0); assert.ok(r0.ok&&!r0.all&&r0.got===0,'one goal alone pays nothing'); assert.equal(S.dailyClaim(st,0,T0).why,'claimed','no second claim');
+ S.dailyClaim(st,1,T0); const r2=S.dailyClaim(st,2,T0); assert.ok(r2.all&&r2.streak===1&&r2.got===1,'all three: one salmiakki'); assert.equal(st.pantry.salmiakki,1);
+ assert.equal(S.dailyEnsure(st,T0+3600e3).goals[0].claimed,true,'the same goals all day, still claimed');
+ const d2=S.dailyEnsure(st,T0+day); assert.equal(d2.goals.length,3); assert.ok(!d2.goals.some(g=>g.claimed),'new day, new goals'); assert.equal(S.dailyStreak(st,T0+day),1);
+ assert.equal(S.dailyStreak(st,T0+3*day),0,'a missed day breaks the streak');
+ // seventh day in a row: two; and the pantry stops at salmiMax
+ const y=S.newState(T0); y.dev=true; y.stage=2; y.counters.bestStack=10;
+ const finish=(now)=>{ const dd=S.dailyEnsure(y,now); dd.goals.forEach((g)=>{ if(g.t==='score')g.p=g.n; else if(g.t==='plays')y.counters.games+=g.n; else if(g.t==='feed')y.counters.feeds+=g.n; else y.counters.pets+=g.n; }); let r; dd.goals.forEach((g,i)=>{ r=S.dailyClaim(y,i,now); }); return r; };
+ let last; for(let i=0;i<7;i++) last=finish(T0+i*day); assert.ok(last.streak===7&&last.got===2,'a seventh day in a row pays two'); assert.equal(y.pantry.salmiakki,8);
+ y.pantry.salmiakki=S.T.salmiMax; assert.equal(finish(T0+7*day).got,0,'the pantry is full');
+ // eating one holds tummy, happiness and cleanliness at 100 for 8 hours, only in developer mode, one at a time
+ const eat=(dev)=>{ const x=S.newState(T0); x.dev=dev; x.stage=2; x.pantry.salmiakki=2; x.lastSeen=Date.now(); x.stats.food=40;x.stats.joy=40;x.stats.clean=40;x.stats.energy=90; return x; };
+ const w=eat(true), rw=S.feed(w,'salmiakki'); assert.ok(rw.ok&&rw.super); assert.equal(w.stats.food,100); assert.equal(S.feed(w,'salmiakki').why,'active','a second one is kept for later'); assert.equal(w.pantry.salmiakki,1);
+ const t1=w.salmiUntil-8*3600e3; w.lastSeen=t1; w.poops=[]; S.advance(w,t1+7*3600e3,{away:true});
+ assert.ok(w.stats.food>99.9&&w.stats.joy>99.9&&w.stats.clean>99.9,'full after 7 hours'); assert.ok(w.stats.energy<90,'energy still falls');
+ S.advance(w,t1+9*3600e3,{away:true}); assert.ok(w.stats.food<100&&w.stats.food>70,'it wears off after 8 hours, then bars fall again');
+ const nd=eat(false); assert.equal(S.feed(nd,'salmiakki').ok,false,'nothing outside developer mode');
+ console.log('PASS: daily goals fit the player, pay a super salmiakki (kept, one at a time, 8 hours), keep a streak, and do nothing outside developer mode.');
 }

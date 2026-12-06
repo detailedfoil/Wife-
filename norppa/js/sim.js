@@ -15,6 +15,7 @@
     earnRate: PN.ECON.earn,
     food: 12.6,                          // the same asleep, awake or with the game closed: a quarter left after about 6 hours
     joyAwake: 27, joyAsleep: 6.1,
+    salmiHours: 8, salmiMax: 10,         // super salmiakki (daily goals reward, developer mode for now): tummy, happiness and cleanliness stay full this long; at most this many in the pantry
     nightFood: 0.25, nightClean: 0.4, nightJoy: 1.5,   // a night's sleep: food and dirt build up at these fractions of the usual pace and happiness slips only nightJoy an hour, so a healthy 10 hour sleep leaves her fed and in a good mood (naps keep the daytime pace)
     energyAwake: 8.25, energyAsleep: 25,
     clean: 13.5, cleanPerPoop: 3.4,   // about 20% slower everyday dirt buildup
@@ -293,6 +294,9 @@
     // Pups feed from their mother, as long as she has enough herself.
     const nursing = state.pups.length > 0 && s.food > T.nurseMin && !state.sick;
 
+    const held = state.dev && state.salmiUntil > t ? clamp((state.salmiUntil - t) / (dt || 1), 0, 1) : 0;   // super salmiakki: the share of this step it still works
+    if (held > 0) { s.food = s.joy = s.clean = 100; }
+    const slow = 1 - held;   // tummy, happiness and cleanliness do not fall while it lasts
     let foodRate = T.food;
     if (nursing) foodRate += T.nurseCost * state.pups.length;
     const nightSleep = asleep && state.sleepKind === 'night' && state.dev;   // developer mode only for now
@@ -304,10 +308,10 @@
     if (away) joyRate *= 1 - careSlow(state) / 100;   // grown pups with Care look in on her while you are away
 
     const wasFed = s.food > 20;
-    s.food = pct(s.food - foodRate * h);
-    s.joy = pct(s.joy - joyRate * h);
+    s.food = pct(s.food - foodRate * slow * h);
+    s.joy = pct(s.joy - joyRate * slow * h);
     s.energy = pct(s.energy + (asleep ? T.energyAsleep * (state.sick ? 0.6 : 1) * h : -T.energyAwake * h));
-    s.clean = pct(s.clean - (T.clean + T.cleanPerPoop * state.poops.length) * (nightSleep ? 0.5 * T.nightClean : asleep ? 0.5 : 1) * h);
+    s.clean = pct(s.clean - (T.clean + T.cleanPerPoop * state.poops.length) * (nightSleep ? 0.5 * T.nightClean : asleep ? 0.5 : 1) * slow * h);
     if (wasFed && s.food <= 20) sum.hungry = true;
     if (state.griefUntil > t) s.joy = Math.min(s.joy, 50);
     if (state.sick) s.joy = Math.min(s.joy, 60);
@@ -466,6 +470,17 @@
       });
       addXp(state, 3); check(state);
       return ok({ med: true });
+    }
+    if (it.super) {                        // super salmiakki: keeps tummy, happiness and cleanliness full for T.salmiHours. One at a time, so a second is not wasted
+      const now = Date.now();
+      if (!state.dev) return no('none');
+      if (state.salmiUntil > now) return no('active');
+      state.pantry[id]--;
+      state.salmiUntil = now + T.salmiHours * H;
+      s.food = s.joy = s.clean = 100;
+      state.counters.feeds++;
+      addXp(state, 4); check(state);
+      return ok({ super: true });
     }
     if (it.full) {                         // coffee: tummy, happiness and energy all full at once. Not cleanliness, and it cures nothing (angry, anxiety, poorly)
       if (state.asleep && !state.dev) return no('asleep');   // developer mode (Dec 2026): she can be fed anything in her sleep
@@ -813,7 +828,7 @@
     s.joy = pct(joy < 0 ? Math.max(s.joy + joy, Math.min(s.joy, calm)) : s.joy + joy);
     const dirt = gm && gm.muck ? Math.max(1, Math.round(clamp(Math.round((secs > 0 ? secs : 45) / 60 * gm.muck), 1, T.muckMost) * 0.75)) : 0;
     s.clean = pct(Math.max(s.clean - dirt, Math.min(s.clean, calm)));
-    if (part >= 0.5) { tastePlayed(state, game); c.games++; }
+    if (part >= 0.5) { tastePlayed(state, game); c.games++; dailyNote(state, game, score); }
     addXp(state, secs > 0 ? Math.min(8, Math.floor(secs / 3)) : 8);
     learn(state, 'leikki');
     check(state);
@@ -956,6 +971,92 @@
     learn(state, 'kiitos');
     check(state);
     return { coins, streak: state.gift.streak, fish: id, n: 2, isNew };
+  }
+
+  /* ---------- Daily goals (developer mode for now) ----------
+     Three small goals a day, picked from what this player can do: a score goal asks for a modest stretch above what they usually reach in that
+     game (their recent scores and their best), only in games they own; the third is some care. Finishing all three and claiming them earns a
+     super salmiakki (goes into the pantry, can be kept; eaten, it holds tummy, happiness and cleanliness at 100% for T.salmiHours). A seventh
+     day in a row earns a second one. No coins, nothing to buy it with and only one at a time works, so there is nothing to farm: at most one a day.
+     state.hist keeps the last scores per game; state.daily keeps today's goals. */
+  const DAILY_SKIP = { bj: 1, coffee: 1, sauna: 1, loyly: 1, puff: 1 };
+  const DAILY_STREAK_BONUS = 7;   // every seventh day in a row pays a second salmiakki
+  const dailyScored = (id) => { const g = PN.GAMES[id]; return !!g && !g.dev && !g.low && !g.coop && !DAILY_SKIP[id]; };
+  const dailyGames = (state) => PN.GAME_ORDER.filter((id) => dailyScored(id) && gameOwned(state, id));
+  const median = (a) => { const b = a.slice().sort((x, y) => x - y), m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; };
+  const hashStr = (str) => { let x = 2166136261; for (let i = 0; i < str.length; i++) { x ^= str.charCodeAt(i); x = Math.imul(x, 16777619); } return x >>> 0; };
+  /* The best this player has reached in a game, and what they usually reach (null when nothing is known yet). */
+  function dailyAbility(state, id) {
+    const h = (state.hist && state.hist[id]) || [], gm = PN.GAMES[id];
+    const best = Math.max(0, state.lb && state.lb[id] || 0, gm && gm.best ? state.counters[gm.best] || 0 : 0, ...h);
+    if (!(best > 0)) return null;
+    const usual = h.length ? median(h) : 0;
+    return { best, base: Math.max(usual, 0.75 * best) };
+  }
+  /* A modest stretch above the usual: 10% more, at least one more, and never more than a little above their best. */
+  function dailyTarget(ab) {
+    let t = Math.ceil(ab.base * 1.1 - 1e-9);
+    if (t <= ab.base) t = Math.floor(ab.base) + 1;
+    return Math.max(1, Math.min(t, Math.max(Math.floor(ab.best) + 1, Math.ceil(ab.best * 1.1))));
+  }
+  function dailyNote(state, game, score) {
+    if (!dailyScored(game) || !(score > 0)) return;
+    state.hist = state.hist || {};
+    const h = state.hist[game] = (state.hist[game] || []).concat(score).slice(-6);
+    const d = state.daily;
+    if (!d || d.day !== dayKey(Date.now())) return;
+    d.goals.forEach((g) => { if (g.t === 'score' && g.game === game) g.p = Math.max(g.p || 0, score); });
+    return h;
+  }
+  function dailyEnsure(state, now) {
+    const today = dayKey(now), old = state.daily;
+    if (old && old.day === today) return old;
+    const pick = hashStr(today + '|' + (state.createdAt || 0)), c = state.counters;
+    const avoid = (old && old.lastGames) || [];
+    let pool = dailyGames(state).filter((id) => dailyAbility(state, id));
+    const fresh = pool.filter((id) => avoid.indexOf(id) < 0);
+    if (fresh.length >= 2) pool = fresh;
+    const goals = [], games = [];
+    const score = (id) => { const t = dailyTarget(dailyAbility(state, id)); games.push(id); goals.push({ t: 'score', game: id, n: t, p: 0, claimed: false }); };
+    if (pool.length) { const i = pick % pool.length; score(pool[i]); pool = pool.filter((id) => id !== pool[i]); }
+    if (pool.length) score(pool[(pick >> 5) % pool.length]);
+    const plays = () => goals.push({ t: 'plays', n: c.games < 15 ? 2 : 3, base: c.games, claimed: false });
+    const feed = () => goals.push({ t: 'feed', n: 2, base: c.feeds, claimed: false }), pet = () => goals.push({ t: 'pet', n: 5, base: c.pets, claimed: false });
+    if (goals.length === 0) { plays(); feed(); pet(); }          // nothing played yet that can be scored: play, feed and pet
+    else {
+      if (goals.length === 1) plays();
+      if (pick & 1) pet(); else feed();
+    }
+    state.daily = { day: today, goals, streak: old ? old.streak || 0 : 0, last: old ? old.last || '' : '', lastGames: games };
+    return state.daily;
+  }
+  function dailyProgress(state, g) {
+    const c = state.counters;
+    const v = g.t === 'score' ? g.p || 0 : g.t === 'plays' ? c.games - g.base : g.t === 'feed' ? c.feeds - g.base : c.pets - g.base;
+    return Math.max(0, Math.min(g.n, Math.floor(v)));
+  }
+  const dailyDone = (state, g) => dailyProgress(state, g) >= g.n;
+  const salmiLeft = (state, now) => (state.dev && state.salmiUntil > now ? state.salmiUntil - now : 0);   // how long a salmiakki still works
+  /* The streak as the player should see it: broken once a day has been missed. */
+  const dailyStreak = (state, now) => { const d = state.daily; return d && (d.last === dayKey(now) || d.last === dayKey(now - DAY)) ? d.streak || 0 : 0; };
+  function dailyClaim(state, i, now) {
+    const d = dailyEnsure(state, now), g = d.goals[i];
+    if (!g) return no('none');
+    if (g.claimed) return no('claimed');
+    if (!dailyDone(state, g)) return no('notyet');
+    g.claimed = true;
+    let all = false, got = 0, full = false;
+    if (d.goals.every((x) => x.claimed)) {
+      all = true;
+      d.streak = d.last === dayKey(now - DAY) ? (d.streak || 0) + 1 : 1;
+      d.last = dayKey(now);
+      got = d.streak % DAILY_STREAK_BONUS === 0 ? 2 : 1;
+      const room = T.salmiMax - (state.pantry.salmiakki || 0);
+      if (got > room) { got = Math.max(0, room); full = true; }
+      if (got) state.pantry.salmiakki = (state.pantry.salmiakki || 0) + got;
+    }
+    addXp(state, 3);
+    return ok({ all, streak: d.streak, got, full });
   }
 
   /* ---------- Growing up and family ---------- */
@@ -1272,7 +1373,7 @@
 
   PN.Sim = { T, H, DAY, care, growth, newState, migrate, advance, level, xpFor, mood, check, learn, addXp, drain, emit,
     feed, pet, tuck, wake, sleepLeft, energyCans, cleanPoop, playBall, canPlay, gameOwned, unlockGame, canDive, diveResult, gameReward, gamePay, gameMult, happyBonus, gameJoy, joyScale, gameMoods, setSkip, tasteSync,
-    buy, wear, place, saunaNeed, canSauna, saunaDone, dailyGift, canEvolve, evolve, pupDue, pupNews, pupBirthDue, noPups, addPup, pupLook, visitStatus, callWait, callPup, visitTick, sendHome, presentsLeft, visiting, cuddlePup, graduatePup,
+    buy, wear, place, saunaNeed, canSauna, saunaDone, dailyGift, canEvolve, evolve, pupDue, pupNews, pupBirthDue, noPups, dailyEnsure, dailyProgress, dailyDone, dailyClaim, salmiLeft, dailyStreak, dailyAbility, dailyTarget, dailyGames, addPup, pupLook, visitStatus, callWait, callPup, visitTick, sendHome, presentsLeft, visiting, cuddlePup, graduatePup,
     pupLevel, pupSpent, pupFree, spendPoint, specOf, pupSpec, topSkills, pupXp, familyBonus, helpers, diveHelp, muckCost, careSlow,
     sulkNeeds, medInfo, medSync, setMedicine, takeMed, price, devOn, devOff, sealDevOff, devRestore, devHasBackup, giveFish, canBorrow, spare, borrow, save, load, wipe, exportCode, importCode, isNight, isBedtime, syncSleep, tryBuy, canRelock, relockGame, dayKey, localHour };
 })(window.PN = window.PN || {});

@@ -76,6 +76,9 @@
     /* full: fills tummy, happiness and energy at once (not cleanliness). Dear on purpose: it is for a visit with no time to play. */
     { id: 'kahvi', fi: 'Kahvi', en: 'Coffee', full: true, food: 0, price: 160,
       note: 'A big mug of strong coffee. Fills the tummy, happiness and energy in one go. {seal} still needs a sauna.' },
+    /* Reward of the daily goals (developer mode for now): not sold. Eaten, it holds tummy, happiness and cleanliness at 100 for eight hours. */
+    { id: 'salmiakki', fi: 'Super salmiakki', en: 'Super salmiakki', super: true, reward: true, food: 0,
+      note: 'Black, salty and a little bit magic. Keeps tummy, happiness and cleanliness full for 8 hours.' },
     { id: 'lakkamehu', fi: 'Lakkamehu', en: 'Cloudberry juice', med: true, price: 25,
       note: 'Golden and full of vitamins. Makes a poorly seal better.' },
   ];

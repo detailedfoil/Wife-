@@ -185,6 +185,7 @@
     }
     await pupNews();
     await dailyGift();
+    await askDaily();
     await askFeedback();
     G.ready = true;
     if (PN.Online) PN.Online.joinPending();       // back into a room after a reload
@@ -329,6 +330,21 @@
       actions: [{ label: tr('How exciting!'), value: 1 }] });
   }
 
+  /* Daily goals (developer mode for now): the first time, a card says what they are. A tap anywhere closes it. */
+  async function askDaily() {
+    if (!state.dev || state.dailyAsked || (PN.Theme && PN.Theme.geezer)) return;
+    state.dailyAsked = 1; S.save(state);
+    await UI.modal({ title: tr('New: daily goals'), html: '<p>' + tr('Every day there are three small goals, picked to fit how you play. Do all three and claim them for a super salmiakki. Eat one and tummy, happiness and cleanliness stay full for 8 hours. They are kept in the pantry, so you can save them up.') + '</p><p>' + tr('Find them at the top of the Play tab.') + '</p><p class="note">' + tr('Tap anywhere to go on.') + '</p>',
+      actions: [{ label: tr('Got it'), value: 1 }], tapAway: 1 });
+  }
+  G.dailyClaim = function (i) {
+    const r = S.dailyClaim(state, i, Date.now());
+    if (!r.ok) { A.play('nope'); return; }
+    A.play(r.all ? 'award' : 'coin');
+    seal.gesture('happy'); FX.hearts(head(), r.all ? 5 : 2);
+    UI.toast(r.all ? (r.got ? tr('All three done! A super salmiakki is in the pantry.') : tr('All three done! The pantry is full of super salmiakki.')) : tr('Well done!'), 'star', '', 4200);
+    UI.renderSheet(); UI.refresh(); save();
+  };
   async function dailyGift() {
     const gift = S.dailyGift(state, Date.now());
     if (!gift) return;
@@ -1138,12 +1154,14 @@
       A.play('nope');
       if (r.why === 'asleep' && it && it.full) UI.toast(tr('{0} is fast asleep. Coffee is for when {0} is awake.', nm()), 'zzz');
       else if (r.why === 'asleep') UI.toast(whyText('asleep') + tr(' Wake first, or wait for morning.'), 'zzz');
+      else if (r.why === 'active') UI.toast(tr('Super salmiakki is still working. Keep it for later.'), 'star');
       else if (r.why === 'notsick') UI.toast(tr('Nobody is poorly. Save the juice for a rainy day.'), 'med');
       return;
     }
     A.play('pop');
     seal.sulk = state.grudge > 0 && !state.medLate; seal.scared = !!state.medLate;
     toss(id, () => {
+      if (r.super) { if (!seal.asleep) seal.gesture('chomp', true); A.play('munch'); A.play('chirp'); FX.sparkle(head(), 16, 0xdfe6ee); FX.hearts(head(), 4); if (!seal.asleep) seal.gesture('happy'); return; }
       if (r.med) {
         seal.gesture('gulp', true); A.play('gulp'); FX.sparkle(head(), 10, 0xffc04a);
         return;
@@ -1720,6 +1738,7 @@
       if (v !== 1) return;
       if (!S.devOn(state)) { A.play('nope'); UI.toast(tr('Could not keep a copy of the save, so developer mode stays off.'), 'bolt', 'bad', 4500); return; }
       A.play('award');
+      setTimeout(() => { if (state.dev) askDaily(); }, 500);
     } else if (PN.Theme.geezer) {   // the British DLC needs developer mode: turning it off takes the game back to the seal
       const v = await UI.modal({ title: tr('Turn off developer mode?'), html: '<p>' + tr('The British DLC goes with it: Dave is saved, and the game starts again with your seal.') + '</p>',
         actions: [{ label: tr('Turn off'), value: 1 }, { label: tr('Keep it on'), value: 0 }] });
