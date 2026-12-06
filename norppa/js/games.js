@@ -428,16 +428,16 @@
 
   /* versus: an online race ({ seed, name }); no tutorial, no Mum Mode, and a seeded random so both players get the same game. */
   Games.start = function (id, versus) {
-    if (Games.active) return;
+    if (Games.active || (id === 'fishnet' && !PN.isDev?.())) return;
     bind();
     Games.active = id;
     UI.closeSheet();
     UI.setBubble(null);
     const seal = PN.Game.seal, ext = Games.ext[id];
-    const mumMode = !versus && PN.Game.state.settings.mumMode === true && id !== 'coffee' && id !== 'shuffle' && id !== 'stack' && id !== 'stackco' && id !== 'canoe';
+    const mumMode = !versus && PN.Game.state.settings.mumMode === true && id !== 'coffee' && id !== 'shuffle' && id !== 'stack' && id !== 'stackco' && id !== 'canoe' && id !== 'fishnet';
     UI.showHud(false);
     $('gamehud').hidden = false;
-    if (id === 'catch' || id === 'sled' || id === 'canoe' || ((id === 'stack' || id === 'stackco') && !PN.Theme?.geezer) || (id === 'ball' && !ext) || (id === 'swim' && !PN.Theme?.geezer)) {
+    if (id === 'catch' || id === 'sled' || id === 'canoe' || id === 'fishnet' || ((id === 'stack' || id === 'stackco') && !PN.Theme?.geezer) || (id === 'ball' && !ext) || (id === 'swim' && !PN.Theme?.geezer)) {
       const surface = $('gl');
       surface.tabIndex = -1;
       surface.focus({ preventScroll: true });   // the Play button can otherwise keep focus through the sheet's closing animation

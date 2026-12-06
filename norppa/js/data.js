@@ -356,6 +356,7 @@
     puff: { len: 45, price: 650, muck: 5, title: 'Puffer Sweeper', icon: 'flag', tint: 'warm', text: 'Minesweeper-style game. Find and flag the pufferfish.', best: 'best_puff', pay: [60.5, -0.3], low: true, quick: 10, unit: 'to clear the ice' },
     piano: { len: 75, price: 775, muck: 3, title: 'Kantele Tiles', icon: 'piano', tint: 'sky', text: 'Tap the musical tiles as they slide down the screen.', best: 'best_piano', pay: [0.15, 1], unit: 'tiles played' },
     toss: { len: 60, price: 700, muck: 10, title: 'Snowball Toss', icon: 'ball', tint: 'rose', text: 'Flick the snowball into the bucket, look out for the wind!', best: 'best_toss', pay: [3.2, 1], unit: 'baskets' },
+    fishnet: { len: 45, price: 0, dev: true, coop: true, ext: true, muck: 0, title: "Fish Net Frenzy", icon: "fish", tint: "sea", text: "Work one net together. Pick the same gap through each wall.", best: "best_fishnet", pay: [0, 1], unit: "fish banked" },
     canoe: { len: 120, price: 0, dev: true, coop: true, ext: true, muck: 5, title: 'Seal Canoe', icon: 'canoe', tint: 'sea', text: 'Two seals paddle one canoe down the river. Paddle together to go fastest.', best: 'best_canoe', pay: [0.037, 1], unit: 'points' },   // developer mode (Dec 2026): canoe.js. Solo (you hold both paddles) or one paddle each online. Score = metres + 10 a fish + sync bonus, the river speeds up with distance (6 Dec), so points a minute grow the further you get; 0.037 gives about 25 to 35 coins a minute for simulated players (tools/clinic/canoe_sim_check.cjs); one crash ends the trip
     sauna: { price: 0, muck: 0, title: 'Sauna', icon: 'steam', tint: 'warm', text: 'Pull {0} out of the sauna when the heat is just right.', unit: 'rounds' },   // not a game to play for coins: it is how she gets clean (see Sim.saunaDone), so it is not in GAME_ORDER
     loyly: { price: 0, muck: 0, title: 'Löyly', icon: 'steam', tint: 'warm', text: 'Hold to throw water on the stones. Keep the heat just right.', unit: 'rounds' },   // the first sauna game, back as a choice on the Sauna button (developer mode, 29 Nov); like the sauna it is how she gets clean, not in GAME_ORDER
@@ -420,7 +421,7 @@
   PN.TYPE = { lives: 3, mumLives: 5, show: 1.5, base: 0.56, perStart: 0.52, perDecay: 0.965, perFloor: 0.19, mumTime: 1.8 };   // about 30% more forgiving than before (27 Nov, by request)
   PN.typeWindow = (n, len, mum) => (PN.TYPE.base + len * Math.max(PN.TYPE.perFloor, PN.TYPE.perStart * Math.pow(PN.TYPE.perDecay, n))) * (mum ? PN.TYPE.mumTime : 1);
   PN.mmss = (s) => Math.floor(s / 60) + ':' + ('0' + Math.floor(s % 60)).slice(-2);
-  PN.GAME_ORDER = ['ball', 'shuffle', 'catch', 'swim', 'stack', 'stackco', 'canoe', 'puff', 'toss', 'piano', 'coffee', 'curl', 'type', 'sled', 'bj'];
+  PN.GAME_ORDER = ['ball', 'shuffle', 'catch', 'swim', 'stack', 'stackco', 'canoe', 'fishnet', 'puff', 'toss', 'piano', 'coffee', 'curl', 'type', 'sled', 'bj'];
   PN.GAMES = GAMES;
   /* Left- or right-handed (4 Dec, for everyone): main.js sets the class from Settings. Games keep their bars and gauges on the side away from
      the playing hand, so the part you touch sits under your thumb. Right-handed is the default: bars on the left, the touch area on the right. */

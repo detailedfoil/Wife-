@@ -1377,18 +1377,20 @@
   async function coopPick(id) {
     if (PN.GAMES[id].dev && !state.dev) return;
     UI.closeSheet();
-    const boat = id === 'canoe';                  // the canoe can also be paddled alone; Stack Co-op is online only (owner, 6 Dec 2026: no two seals on one phone)
-    const html = boat ? '<p>' + tr('Two seals paddle one canoe down the river. Paddle together to go fastest.') + '</p><p class="note">' + tr('Online: each of you holds one paddle on your own phone. On your own: you hold both paddles.') + '</p>'
+    const fishnet = id === 'fishnet', boat = id === 'canoe';                  // the canoe can also be paddled alone; Stack Co-op is online only (owner, 6 Dec 2026: no two seals on one phone)
+    const html = fishnet ? '<p>' + tr('Work one net together. Pick the same gap through each wall.') + '</p><p class="note">' + tr('Landscape only. Drag your seal, or use A / D and the arrow keys.') + '</p>' : boat ? '<p>' + tr('Two seals paddle one canoe down the river. Paddle together to go fastest.') + '</p><p class="note">' + tr('Online: each of you holds one paddle on your own phone. On your own: you hold both paddles.') + '</p>'
       : '<p>' + tr('Two seals take turns building one ice cream together.') + '</p><p class="note">' + tr('Each of you plays on your own phone. Make a room, or join your friend\u2019s.') + '</p>';
     const acts = [{ label: tr('Play with a friend online'), value: 'online' }];
     if (boat) acts.push({ label: tr('Paddle on my own'), value: 'one', cls: 'ghost' });
+    if (fishnet) acts.push({ label: tr('Two players on this device'), value: 'one', cls: 'ghost' }, { label: tr('Solo practice'), value: 'solo', cls: 'ghost' });
     acts.push({ label: tr('Not now'), value: 0 });
     const v = await UI.modal({ title: tr(PN.GAMES[id].title), html, actions: acts });
     if (v === 'online') {
       if (PN.Online) { await PN.Online.open(); if (PN.Online.room && !PN.Online.friend) UI.toast(tr('When your friend is in the room, tap {0} again to start.', tr(PN.GAMES[id].title)), 'globe', '', 5200); }
       return;
     }
-    if (v !== 'one' || !boat || blocked() || bedBusy || PN.Games.active) return;
+    if (!(v === 'one' && (boat || fishnet) || v === 'solo' && fishnet) || blocked() || bedBusy || PN.Games.active || (fishnet && !state.dev)) return;
+    if (fishnet) PN.Games.fishnetSolo = v === 'solo';
     const c = S.canPlay(state);
     if (!c.ok) { refuse(c.why); return; }
     seal.halt();
