@@ -260,6 +260,7 @@
       }
       if (s.over) continue;
       for (const o of sg.obs) for (const [ox, oy, rad] of o.circles) {
+        if (o.sunk) continue;                        // knocked under after a hit, so the canoe can't get stuck on it
         const [qx, qy] = near(ox, oy), dx = qx - ox, dy = qy - oy, d = Math.hypot(dx, dy) || 0.001, lim = rad + C.BEAM;
         if (d >= lim) continue;
         const nx = dx / d, ny = dy / d;
@@ -268,9 +269,11 @@
         if (vn < 0) { s.vx -= 1.3 * vn * nx; s.vy -= 1.3 * vn * ny; }
         const ox2 = qx - s.x, oy2 = qy - s.y;
         s.w -= (ox2 * ny - oy2 * nx) * 0.6;          // a knock at one end swings the canoe round
-        if (s.imm > 0 || s.ghost) continue;
+        if (s.ghost) { if (s.imm <= 0) o.sunk = true; continue; }   // the friend's copy: the host will count this hit, so sink it here at once too
+        if (s.imm > 0) continue;
         s.lives--; s.imm = IMM; s.vx *= 0.55; s.vy *= 0.55; s.streak = 0;
-        s.events.push({ type: 'hit', kind: o.kind, x: ox, y: oy, lives: s.lives });
+        o.sunk = true;
+        s.events.push({ type: 'hit', kind: o.kind, id: o.id, x: ox, y: oy, lives: s.lives });
         if (s.lives <= 0) { s.over = true; s.strokes.length = 0; s.events.push({ type: 'over' }); }
       }
     }
@@ -430,18 +433,27 @@
         deck.rotation.x = end * -0.18; g.add(deck);
         const stem = U.box(0.05, 0.16, 0.06, dark, 0, top(end) - 0.02, end * (LEN / 2 - 0.01)); stem.rotation.x = end * -0.3; g.add(stem);
       }
-      // The river must not show inside the canoe: an invisible lid at the waterline is drawn after the canoe and before the river,
-      // so the river is hidden wherever the canoe is. Water that comes in (one more each life lost) is a surface of its own inside.
-      // It follows the river's level when the canoe sits lower in the water (draw() moves it and reshapes it).
-      lid = new T.Mesh(outline(-0.012, 1.0), new T.MeshBasicMaterial({ colorWrite: false }));
-      lid.position.y = -0.012; lid.renderOrder = 1; lid.userData.built = -0.012; g.add(lid);
+      // The river must not show inside the canoe, even when she rocks or sits low. An invisible cover over the opening, along the
+      // gunwales, marks the screen's stencil wherever you look into the canoe, and the river (and its ripples and the boat's shadow)
+      // is not drawn there. Any look through the opening lands on the inside of the hull, so this is exact at every angle and tilt.
+      // Water that comes in (one more each life lost) is a surface of its own inside.
+      const rim = [], rimIdx = [];
+      for (let i = 0; i <= 40; i++) {
+        const u = -0.99 + 1.98 * i / 40, x = bw(u) + 0.02, y = top(u) + 0.02, z = u * LEN / 2;
+        rim.push(x, y, z, -x, y, z);
+        if (i < 40) { const a = i * 2; rimIdx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+      }
+      const rimGeo = new T.BufferGeometry(); rimGeo.setAttribute('position', new T.Float32BufferAttribute(rim, 3)); rimGeo.setIndex(rimIdx);
+      lid = new T.Mesh(rimGeo, new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: T.DoubleSide,
+        stencilWrite: true, stencilRef: 1, stencilFunc: T.AlwaysStencilFunc, stencilZPass: T.ReplaceStencilOp }));
+      lid.renderOrder = 1; g.add(lid);
       // murkier and lighter than the river, with a ring of froth along its edge, so it reads as water slopping about in the canoe
       bilge = new T.Mesh(outline(-0.2, 0.93), new T.MeshStandardMaterial({ color: 0xa6e2d6, emissive: 0x1d3c38, map: waterTex(), roughness: 0.2, metalness: 0.05 }));
       bilge.material.map.repeat.set(0.45, 0.45); bilge.renderOrder = 0.5; bilge.visible = false; bilge.userData.y = -0.3; bilge.userData.built = -0.2;
       bilgeFoam = new T.Mesh(outline(-0.2, 0.93, 0.8), new T.MeshBasicMaterial({ color: 0xe6f6f3, toneMapped: false }));
       bilgeFoam.position.y = 0.004; bilgeFoam.renderOrder = 0.5; bilge.add(bilgeFoam);
       g.add(bilge);
-      shadow = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: blob(), transparent: true, depthWrite: false, toneMapped: false }));
+      shadow = new T.Mesh(new T.PlaneGeometry(1, 1), notInBoat(new T.MeshBasicMaterial({ map: blob(), transparent: true, depthWrite: false, toneMapped: false })));
       shadow.rotation.x = -PI / 2; shadow.scale.set(1.3, 3.6, 1); shadow.position.y = -0.024;
       view.scene.add(shadow);
       // the paddles, one each side, held by the seal on that seat: the bow seal holds the left paddle, the stern seal the right
@@ -591,6 +603,7 @@
         m.rotation.set(0, Math.atan2(t.y2 - t.y1, t.x2 - t.x1), 0);
       } else if (kind === 'fish') { m.position.set(t.x, 0.2, -t.y); m.userData.phase = t.id * 1.7; }
       else { m.scale.setScalar(t.r); m.position.set(t.x, kind === 'ice' ? -0.02 : -0.05, -t.y); m.rotation.y = t.id * 2.1; }
+      m.userData.y0 = m.position.y; m.userData.sunkAt = null;
       view.scene.add(m);
       shownThings.set(t.id, m);
     }
@@ -602,7 +615,15 @@
       keep.clear();
       for (let i = i0; i <= i1; i++) {
         const sg = R.seg(i);
-        sg.obs.forEach((o) => { keep.add(o.id); if (!shownThings.has(o.id)) showThing(o, o.kind); });
+        sg.obs.forEach((o) => {
+          if (o.sunk && !shownThings.has(o.id)) return;
+          keep.add(o.id); if (!shownThings.has(o.id)) showThing(o, o.kind);
+          if (!o.sunk) return;
+          const m = shownThings.get(o.id), u = m.userData;   // a thing the canoe crashed into tips over and sinks out of the way
+          if (u.sunkAt == null) u.sunkAt = clock;
+          const k = Math.min(1, (clock - u.sunkAt) / 1.3);
+          m.position.y = u.y0 - k * k * 0.9; m.rotation.z = k * 0.5; m.visible = k < 1;
+        });
         sg.fish.forEach((f) => { if (f.got) return; keep.add(f.id); if (!shownThings.has(f.id)) showThing(f, 'fish'); });
       }
       for (const id of Array.from(shownThings.keys())) if (!keep.has(id)) hideThing(id);
@@ -614,11 +635,13 @@
       });
     }
 
+    /* things on the river's surface that must not show inside the canoe (see the cover over its opening in buildBoat) */
+    const notInBoat = (m) => { m.stencilWrite = true; m.stencilRef = 1; m.stencilFunc = T.NotEqualStencilFunc; m.stencilFail = m.stencilZFail = m.stencilZPass = T.KeepStencilOp; return m; };
     /* ---------- ripples on the water: the wake, paddle splashes and the gold ring of a stroke in sync ---------- */
     function buildRings() {
       const geo = new T.RingGeometry(0.86, 1, 40);
       for (let i = 0; i < 48; i++) {
-        const m = new T.Mesh(geo, new T.MeshBasicMaterial({ color: 0xe9f7f8, transparent: true, opacity: 0, depthWrite: false, toneMapped: false }));
+        const m = new T.Mesh(geo, notInBoat(new T.MeshBasicMaterial({ color: 0xe9f7f8, transparent: true, opacity: 0, depthWrite: false, toneMapped: false })));
         m.rotation.x = -PI / 2; m.visible = false; view.scene.add(m);
         rings.push({ m, life: 0, max: 1, r0: 0.1, r1: 1, op: 0.4 });
       }
@@ -645,7 +668,7 @@
       const sc = view.scene;
       sc.fog = new T.Fog(0xe6eff4, 30, 95);
       const map = waterTex(); map.repeat.set(140 / 7, 140 / 7);
-      water = U.mesh(new T.PlaneGeometry(140, 140), new T.MeshStandardMaterial({ map, roughness: 0.32, metalness: 0.05 }), 0, -0.03, 0);
+      water = U.mesh(new T.PlaneGeometry(140, 140), notInBoat(new T.MeshStandardMaterial({ map, roughness: 0.32, metalness: 0.05 })), 0, -0.03, 0);
       water.rotation.x = -PI / 2; water.renderOrder = 2; sc.add(water);
       bankMat = U.mat(0xffffff, { vertexColors: true, roughness: 1 });
       boat = buildBoat(); sc.add(boat);
@@ -717,9 +740,9 @@
     function netSend(m) { if (G.net) G.net.send('cn', m); }
     const r3 = (n) => Math.round(n * 1000) / 1000;
     function sendSnap() {
-      const fishGot = net.fishOut.splice(0);
+      const fishGot = net.fishOut.splice(0), sunk = net.sunkOut.splice(0);
       netSend({ a: 'sn', t: r3(sim.t), x: r3(sim.x), y: r3(sim.y), vx: r3(sim.vx), vy: r3(sim.vy), h: r3(sim.h), w: r3(sim.w), L: sim.lives, im: r3(sim.imm),
-        f: sim.fish, o: sim.over ? 1 : 0, sk: sim.streak, b: sim.best, pr: sim.pairs, c: sim.count, sp: syncPts, d: Math.floor(sim.dist), g: fishGot });
+        f: sim.fish, o: sim.over ? 1 : 0, sk: sim.streak, b: sim.best, pr: sim.pairs, c: sim.count, sp: syncPts, d: Math.floor(sim.dist), g: fishGot, sx: sunk });   // (not k: the room uses k for the game key)
     }
     function netIn(m) {
       if (!net || !sim || m.kind !== 'cn') return;
@@ -750,6 +773,7 @@
         sim.vx += (m.vx - sim.vx) * 0.5; sim.vy += (m.vy - sim.vy) * 0.5; sim.w += (m.w - sim.w) * 0.5;
         if (k === 1) { sim.prev.x = sim.x; sim.prev.y = sim.y; sim.prev.h = sim.h; }
         (m.g || []).forEach((g) => { const f = findFish(g); if (f && !f.got) { f.got = true; sim.events.push({ type: 'fish', id: f.id, x: f.x, y: f.y }); } });
+        (m.sx || []).forEach((id) => { const o = findFish(id, 'obs'); if (o) o.sunk = true; });
         if (m.L < sim.lives) sim.events.push({ type: 'hit', kind: '', x: sim.x, y: sim.y, lives: m.L });
         sim.lives = m.L; sim.imm = m.im; sim.fish = m.f; sim.best = m.b; sim.pairs = m.pr; sim.count = Math.max(sim.count, m.c);
         if (m.sk < sim.streak && m.sk === 0) sim.events.push({ type: 'break' });
@@ -758,9 +782,9 @@
         net.heard = clock;
       }
     }
-    function findFish(id) {
+    function findFish(id, list) {                    // a fish (or with list 'obs', an obstacle) near the canoe by its id
       const R = sim.river, i0 = Math.floor((sim.y - 30) / R.SEG), i1 = Math.floor((sim.y + 30) / R.SEG);
-      for (let i = i0; i <= i1; i++) { const f = R.seg(i).fish.find((x) => x.id === id); if (f) return f; }
+      for (let i = i0; i <= i1; i++) { const f = R.seg(i)[list || 'fish'].find((x) => x.id === id); if (f) return f; }
       return null;
     }
     function catchUp() {
@@ -812,6 +836,7 @@
           K.beat('fish');
         } else if (e.type === 'hit') {
           A.play('thud', 0.8); A.play('splash', 0.6);
+          if (net && net.host && !net.solo && e.id != null) net.sunkOut.push(e.id);   // the friend's phone sinks it too
           seals.forEach((s) => s && s.gesture(e.lives > 0 ? 'surprise' : 'sad', true));
           rollV += (Math.random() < 0.5 ? -1 : 1) * 2.2; pitch += 0.08; shake = 0.35;
           puffs.emit(e.x, 0.3, -e.y, 16, 2.6, 0.08, 0.6, 7);
@@ -830,6 +855,9 @@
         }
       });
       sim.events.length = 0;
+      // the run is over: keep telling the game until it listens (it ignores this while a card has it paused, which can happen on the
+      // friend's phone when the end arrives in a snapshot; once it has ended, this does nothing)
+      if (sim.over) K.over(tr(sim.dist > 600 ? 'What a trip!' : 'Out of lives!'));
     }
     function score() {
       const s = points() + '|' + Math.floor(sim.dist);
@@ -884,9 +912,6 @@
       }
       sink = U.damp(sink, sim.over ? 0.12 : lost * 0.035, 2, dt);
       boat.position.set(x, 0.015 * Math.sin(clock * 2.1) - sink, -y);
-      const ly = Math.min(0.08, -0.026 - boat.position.y);   // the river's surface (-0.03) in the canoe's own space, just above it
-      lid.position.y = ly;
-      if (Math.abs(ly - lid.userData.built) > 0.006) { lid.geometry.dispose(); lid.geometry = outline(ly, 1.0); lid.userData.built = ly; }
       boat.rotation.set(pitch + 0.012 * Math.sin(clock * 1.7), PI - h, roll + 0.018 * Math.sin(clock * 1.3));
       shadow.position.x = x; shadow.position.z = -y; shadow.rotation.z = h;
       for (let p = 0; p < 2; p++) { anim[p].t += dt; posePaddle(paddles[p], anim[p], dt); }
@@ -936,8 +961,8 @@
     const dampYaw = (a, b, k, dt) => { let d = b - a; d = Math.atan2(Math.sin(d), Math.cos(d)); return a + d * (1 - Math.exp(-k * dt)); };
     function aim(dt, x, y) {
       const hh = G.kit3d.lens(view), port = W.aspect < 0.85;
-      const elev = camTest ? camTest.elev : port ? 0.92 : 0.6;
-      const D = camTest ? camTest.D : port ? clamp(3.3 / Math.tan(hh), 7.5, 16) : clamp(4.6 / Math.tan(hh), 7.5, 11);
+      const elev = camTest ? camTest.elev : 0.6;            // the owner liked landscape's lower look ahead, so portrait uses it too (6 Dec)
+      const D = camTest ? camTest.D : port ? clamp(2.6 / Math.tan(hh), 7.5, 12.5) : clamp(4.6 / Math.tan(hh), 7.5, 11);
       const d = sim.river.dir(y + 6), yaw = Math.atan2(d[0], d[1]);
       if (!cam.ready) { cam.ready = true; cam.yaw = yaw; cam.x = x; cam.z = -y; }
       cam.yaw = dampYaw(cam.yaw, yaw, 1.4, dt);
@@ -956,7 +981,7 @@
         if (!view) build();
         const vs = G.versusInfo && G.versusInfo();
         seed = vs && vs.seed ? vs.seed >>> 0 : (Math.random() * 4294967296) >>> 0;
-        net = vs && vs.coop ? { host: !vs.me, pad: vs.me ? 1 : 0, name: vs.name || '', friend: vs.friend || null, solo: false, fishOut: [], offs: [], snapT: 0, heard: 0, jump: 0, mateEl: null } : null;
+        net = vs && vs.coop ? { host: !vs.me, pad: vs.me ? 1 : 0, name: vs.name || '', friend: vs.friend || null, solo: false, fishOut: [], sunkOut: [], offs: [], snapT: 0, heard: 0, jump: 0, mateEl: null } : null;
         sim = Sim.make(seed, net ? { win: SYNC_WIN_ONLINE, ghost: !net.host } : null);
         acc = 0; going = false; clock = 0; roll = rollV = pitch = 0; idle = 0; syncPts = 0; shown = ''; wakeT = 0;
         band = 0; flow = 0; cam.ready = false; tut = { left: 0, right: 0, both: false };
