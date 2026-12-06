@@ -74,7 +74,7 @@
   const localHour = (t) => { const d = new Date(t); return d.getHours() + d.getMinutes() / 60; };
   // Her night follows the player's own bedtime and wake-up time from Settings (21:30 and 07:00 to begin with).
   let bedH = 21.5, wakeH = 7;
-  const syncSleep = (state) => { const st = (state && state.dev && state.settings) || {};   /* developer mode only for now */ bedH = st.bed >= 0 ? st.bed : 21.5; wakeH = st.wake >= 0 ? st.wake : 7; };
+  const syncSleep = (state) => { const st = (state && state.settings) || {}; bedH = st.bed >= 0 ? st.bed : 21.5; wakeH = st.wake >= 0 ? st.wake : 7; };
   const within = (h, a, b) => (a <= b ? h >= a && h < b : h >= a || h < b);
   const isNight = (t) => within(localHour(t), bedH, wakeH);
   const isBedtime = (t) => within(localHour(t), (bedH - 2.5 + 24) % 24, wakeH);   // tucked in from 2.5 hours before bedtime, she sleeps the night through
@@ -299,7 +299,7 @@
     const slow = 1 - held;   // tummy, happiness and cleanliness do not fall while it lasts
     let foodRate = T.food;
     if (nursing) foodRate += T.nurseCost * state.pups.length;
-    const nightSleep = asleep && state.sleepKind === 'night' && state.dev;   // developer mode only for now
+    const nightSleep = asleep && state.sleepKind === 'night';
     if (nightSleep) foodRate *= T.nightFood;
     let joyRate = nightSleep ? T.nightJoy : asleep ? T.joyAsleep : T.joyAwake;
     if (s.food < 25) joyRate *= 1.5;
@@ -396,7 +396,7 @@
     syncSleep(state);
     const today = medDayKey(now), m = state.med;
     const taken = m.day === today;
-    return { taken, photo: m.photoDay === today, late: !!state.settings.medicine && !taken && today > m.since && localHour(now) >= (state.dev ? Math.max(T.medHour, wakeH) : T.medHour) };   // due from her wake-up time, never before 5am
+    return { taken, photo: m.photoDay === today, late: !!state.settings.medicine && !taken && today > m.since && localHour(now) >= Math.max(T.medHour, wakeH) };   // due from her wake-up time, never before 5am
   }
   function medSync(state, now) {
     const late = medInfo(state, now).late;
@@ -483,7 +483,6 @@
       return ok({ super: true });
     }
     if (it.full) {                         // coffee: tummy, happiness and energy all full at once. Not cleanliness, and it cures nothing (angry, anxiety, poorly)
-      if (state.asleep && !state.dev) return no('asleep');   // developer mode (Dec 2026): she can be fed anything in her sleep
       state.pantry[id]--;
       s.food = s.joy = s.energy = 100;
       state.coffee = true;                 // so she still goes to bed when the game is closed for the night
@@ -1083,7 +1082,7 @@
   }
 
   /* "Seal birth control" (Settings, developer mode for now): no new pup is met, and one already on the way waits, until it is switched off. */
-  const noPups = (state) => !!(state.dev && state.settings && state.settings.noPups);
+  const noPups = (state) => !!(state.settings && state.settings.noPups);
   function pupDue(state, now) {
     const s = state.stats;
     return !noPups(state) && state.stage === 2 && state.pups.length < T.maxPups && now >= state.nextPupAt

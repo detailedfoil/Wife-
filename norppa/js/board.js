@@ -1,4 +1,4 @@
-/* Pikku Norppa: leaderboards (developer mode only for now).
+/* Pikku Norppa: leaderboards (shown to everyone since 6 Dec 2026).
    Every game with a score has a board: Everyone (all seals) and Friends (the seals met online). A board shows each player's best
    score only, one row per player. The owner's phones are marked once with "This is me" (needs the feedback passcode, checked on the
    server), and from then on all their scores show as one "Developer" row in its own colour.
@@ -95,7 +95,7 @@
   /* ---------- keeping and sending this seal's bests ---------- */
   let getState = null, sending = {}, busy = false;
   /* PUBLIC: players outside developer mode send their bests too (on since 30 Nov 2026; privacy.html says so under Leaderboards).
-     The boards themselves are still only shown in developer mode. */
+     The boards are shown to everyone too (since 6 Dec 2026). */
   let PUBLIC = true;
   const eligible = (st) => !!st && !dlc() && (!st.dev || isOwner()) && !(st.settings && st.settings.mumMode);
   const may = (st) => eligible(st) && (mock || !local) && (PUBLIC || st.dev) && !(st.settings && st.settings.stats === false);   // play stats switched off in Settings: nothing is sent here either
@@ -143,7 +143,7 @@
       st.lb = st.lb || {};
       if (!better(id, score, st.lb[id])) return false;
       st.lb[id] = score;
-      if (!st.dev) sync();            // boards are only shown in developer mode for now; others just send
+      if (!st.dev) sync();            // outside developer mode: send bests now
       return true;
     },
     sync,

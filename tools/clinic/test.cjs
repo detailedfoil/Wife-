@@ -255,18 +255,18 @@ try{
  console.log('PASS: a night\'s sleep slows hunger, dirt and lost happiness; naps do not.');
 }
 
-// Bedtime and wake-up from Settings (developer mode only for now).
+// Bedtime and wake-up from Settings (for everyone since 6 Dec 2026).
 {
  const at=(h)=>new Date(2026,10,29,h).getTime();
- const off=S.newState(at(12)); off.settings.bed=23; off.settings.wake=9; S.syncSleep(off);
- assert.ok(S.isNight(at(22))&&!S.isNight(at(8)),'without developer mode the night stays 21:30 to 7:00');
- const st=S.newState(at(12)); st.dev=true; st.settings.bed=23; st.settings.wake=9; S.syncSleep(st);
+ const off=S.newState(at(12)); S.syncSleep(off);
+ assert.ok(S.isNight(at(22))&&!S.isNight(at(8)),'unless changed, the night is 21:30 to 7:00');
+ const st=S.newState(at(12)); st.settings.bed=23; st.settings.wake=9; S.syncSleep(st);
  assert.ok(!S.isNight(at(22))&&S.isNight(at(23.5))&&S.isNight(at(8))&&!S.isNight(at(9.5)),'her night follows the chosen times');
  st.settings.bed=1; S.syncSleep(st); assert.ok(!S.isNight(at(0))&&S.isNight(at(2)),'a bedtime after midnight works');
  st.settings.bed=21.5; st.settings.wake=7; S.syncSleep(st);
  const plain=S.newState(now); plain.lastSeen=now; Object.assign(plain.stats,{food:75,joy:75,clean:75,energy:40}); plain.asleep=true; plain.sleepKind='night'; plain.wakeAt=100;
- S.advance(plain,now+3*3600e3,{away:true}); assert.ok(plain.stats.food<45,'without developer mode a night sleep keeps the old hunger pace');
- console.log('PASS: bedtime and wake-up times move her night, only in developer mode.');
+ S.advance(plain,now+3*3600e3,{away:true}); assert.ok(plain.stats.food>45,'a night sleep slows hunger for everyone');
+ console.log('PASS: bedtime and wake-up times move her night, for everyone.');
 }
 
 // Try before you buy (developer mode UI): a game can be locked again for every coin back, within a day, once.
@@ -281,26 +281,24 @@ try{
  console.log('PASS: a game can be locked again for a refund within a day, once.');
 }
 
-/* Seal birth control (Dec 2026): developer mode only; blocks new pups and holds a birth, until switched off. */
+/* Seal birth control (Dec 2026, for everyone since 6 Dec): blocks new pups and holds a birth, until switched off. */
 {
  const st=S.newState(now); st.stage=2; st.pupProg=S.xpFor(S.T.pupLevel); st.stats.food=90; st.stats.joy=90; st.nextPupAt=0; st.griefUntil=0;
  assert.ok(S.pupDue(st,now),'a pup is due as usual');
- st.settings.noPups=true; assert.ok(S.pupDue(st,now),'the toggle does nothing outside developer mode');
- st.dev=true; assert.ok(!S.pupDue(st,now),'birth control stops a new pup');
+ st.settings.noPups=true; assert.ok(!S.pupDue(st,now),'birth control stops a new pup');
  st.pupMet='ready'; assert.equal(S.pupNews(st,now),null,'and a pup does not start');
  st.pupMet='waiting'; st.pupBirthAt=now-1; assert.ok(!S.pupBirthDue(st,now),'and a pup on the way waits');
  st.settings.noPups=false; assert.ok(S.pupBirthDue(st,now),'switched off, it comes');
- console.log('PASS: seal birth control blocks pups only in developer mode and only while on.');
+ console.log('PASS: seal birth control blocks pups while it is on.');
 }
 
-/* Developer mode: coffee can be given in her sleep (it was the one thing she refused asleep). */
+/* Coffee can be given in her sleep (for everyone since 6 Dec 2026; it was the one thing she refused asleep). */
 {
  const st=S.newState(now); const id='kahvi';
  {
   st.pantry[id]=2; st.asleep=true; st.sleepKind='night'; st.stats.food=20; st.stats.energy=10; st.stats.joy=30;
-  assert.equal(S.feed(st,id).why,'asleep','normal play: no coffee in her sleep');
-  st.dev=true; assert.ok(S.feed(st,id).ok,'developer mode: coffee in her sleep'); assert.equal(st.stats.food,100); assert.ok(st.asleep,'and she keeps sleeping');
-  console.log('PASS: developer mode lets her be fed coffee in her sleep.');
+  assert.ok(S.feed(st,id).ok,'coffee in her sleep'); assert.equal(st.stats.food,100); assert.ok(st.asleep,'and she keeps sleeping');
+  console.log('PASS: she can be fed coffee in her sleep.');
  }
 }
 
