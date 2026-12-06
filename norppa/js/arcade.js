@@ -2669,7 +2669,7 @@
     let kb = null, keys = {}, keyList = [], space = null, fins = [], finAlt = 0;
     /* Keep the old IME text across fresh events: Android keyboards can send it again after
        the new attempt is already under way. It isn't part of the word the player is typing. */
-    let ghost = '', lastRaw = '', composing = false;
+    let ghost = '', lastRaw = '', composing = false, pendingAccent = null, retryRaceWord = false;
     let paintRoom, pixelsPerUnit = 107;
     const mp = new T.Vector3(), kp = new T.Vector3();
     let mode = 'idle', t = 0, word = '', typed = 0, n = 0, lives = 3, maxLives = 3, streak = 0, typo = false, win = 1, lang = 'en', recent = [], said = -1, wait = 0, mum = false, shown = '';
@@ -2759,13 +2759,15 @@
     /* Empty the box for the next try, and remember what the keyboard still thinks is in it (see ghost). After a typo, a keyboard that is mid-word is told to
        let go of it by taking focus away and giving it back straight away. */
     function forgetText(typo) {
+      pendingAccent = null;
       if (lastRaw) ghost = lastRaw;
       lastRaw = '';
       showTypedInput();
       if (typo && composing) { composing = false; try { inEl.blur(); inEl.focus({ preventScroll: true }); } catch (e) { /* a tap will do it */ } }
     }
     function nextWord(again) {   // again: a typo, so the same word starts over
-      if (!again) word = pick();
+      if (!again && !retryRaceWord) word = pick();
+      retryRaceWord = false;
       const first = n === 0 || again;   // the first word of a run and a restart after a typo get the 3, 2, 1; other words start as they appear
       typed = 0; typo = false; mode = first ? 'show' : 'type'; t = 0; said = -1;
       win = PN.typeWindow(n, word.length, mum) * (PN.isDev && PN.isDev() ? 1.35 : 1);   // player feedback (29 Nov): words went too fast; developer mode tries a third more time
@@ -2804,6 +2806,8 @@
       for (let i = typed; i < word.length; i++) wordEl.children[i].style.color = '#d8334f';
       cardEl.classList.remove('late'); void cardEl.offsetWidth; cardEl.classList.add('late');
       countEl.className = 'ty-count pop'; countEl.textContent = tr('Too slow!');
+      // A timed-out racer must finish the same prompt before advancing the shared word list.
+      retryRaceWord = !!(G.versusInfo && G.versusInfo());
       mode = 'gap'; wait = 1.0; barEl.style.width = '0%'; boxEl.classList.add('wait'); boxEl.classList.remove('live');
       hit();
       if (mode === 'gap' && n >= 3) K.beat('shrink');
@@ -2856,7 +2860,27 @@
     function fitsWord(letters) {
       return !!letters && word.slice(typed).replace(/ /g, '').startsWith(letters.replace(/ /g, ''));
     }
+    function waitingForAccent(letters) {
+      const current = letters.replace(/ /g, ''), expected = word.slice(typed).replace(/ /g, '');
+      const i = current.length - 1;
+      if (i < 0 || current.slice(0, i) !== expected.slice(0, i)) return false;
+      const accent = expected[i];
+      return /[äöå]/.test(accent || '') && current[i] !== accent &&
+        current[i] === accent.normalize('NFD')[0];
+    }
+    function finishTypingComposition() {
+      composing = false;
+      const pending = pendingAccent;
+      if (!pending) return;
+      // The commit input may arrive after compositionend, or not arrive at all.
+      setTimeout(() => {
+        if (pendingAccent === pending && !composing && mode === 'type') {
+          typingInput({ inputType: 'insertFromComposition', isComposing: false });
+        }
+      }, 0);
+    }
     function typingInput(e) {
+      pendingAccent = null;
       const raw = inEl.value.normalize('NFC').toLowerCase();
       const type = e.inputType || '';
       if (mode !== 'type') {
@@ -2876,6 +2900,10 @@
         letters = null;
       } else if (replay && (direct === null || (!explicit && (!matchesNext(direct) || (fitsWord(replay) && !fitsWord(direct)))))) {
         letters = replay;
+      }
+      if (letters && (e.isComposing || composing) && waitingForAccent(letters)) {
+        pendingAccent = {};  // Leave the editable composition alone until the accent arrives or is committed.
+        return;
       }
       if (letters) {
         lastRaw = raw;
@@ -2964,7 +2992,7 @@
       streakEl = document.getElementById('tyStreak'); cardEl = document.getElementById('tyCard');
       inEl.setAttribute('aria-label', tr('Type the word'));
       inEl.addEventListener('compositionstart', () => { composing = true; });
-      inEl.addEventListener('compositionend', () => { composing = false; });
+      inEl.addEventListener('compositionend', finishTypingComposition);
       inEl.addEventListener('input', typingInput);
       inEl.addEventListener('keydown', (e) => { if (e.key === 'Enter') e.preventDefault(); });
       // A tap anywhere (but the top bar) keeps the keyboard up and the box focused; in the pause before the first word it also starts the game.
@@ -3015,13 +3043,13 @@
         K.hint(coarse() ? 'Tap the box and type the word.' : 'Press any key and type the word.');
         wordEl.innerHTML = ''; wordEl.style.fontSize = ''; wordEl.textContent = tr('Ready?');
         countEl.className = 'ty-count'; countEl.textContent = ''; cardEl.className = 'ty-card'; barEl.style.width = '100%'; barEl.className = '';
-        inEl.value = ''; ghost = ''; lastRaw = ''; composing = false; boxEl.className = 'ty-box';
+        inEl.value = ''; ghost = ''; lastRaw = ''; composing = false; pendingAccent = null; retryRaceWord = false; boxEl.className = 'ty-box';
         lifeRow(-1); streakText(); setPh();
         el.hidden = false;
         sizeBoard();
         if (!coarse()) focus();
       },
-      stop() { if (el) { el.hidden = true; inEl.blur(); inEl.value = ''; ghost = ''; lastRaw = ''; } mode = 'idle'; if (kb && kb.parent) kb.parent.remove(kb); if (actor && actor.g) { actor.flipL.position.set(0.66, 0.2, 0.36); actor.flipR.position.set(-0.66, 0.2, 0.36); } },
+      stop() { if (el) { el.hidden = true; inEl.blur(); inEl.value = ''; ghost = ''; lastRaw = ''; pendingAccent = null; composing = false; retryRaceWord = false; } mode = 'idle'; if (kb && kb.parent) kb.parent.remove(kb); if (actor && actor.g) { actor.flipL.position.set(0.66, 0.2, 0.36); actor.flipR.position.set(-0.66, 0.2, 0.36); } },
       go() { K.score(0, true); },
       pointer() {},
       key(k) {
