@@ -13,7 +13,7 @@ require('fs').mkdirSync(require('path').dirname(OUT), { recursive: true });
   await page.evaluate(() => { PN.UI.closeSheet && PN.UI.closeSheet(); PN.Game.startGame('fishnet'); });
   await page.waitForTimeout(800); await page.click('#modalCard button:has-text("Solo"), #modalCard button:has-text("Harjoit")');
   // a perfect-play bot: drag the first seal so the net catches the next shoal or goes through the next gap (the partner seal follows on its own in solo practice)
-  const hw = Math.max(6.35, 4.65 * W / H), px = (x) => W / 2 + (x - 0.5) * 12 / hw * (W / 2), py = Math.round(H * 0.6);
+  const hw = Math.max(6.35, 2.3 * W / H), px = (x) => W / 2 + (x - 0.5) * 12 / hw * (W / 2), py = Math.round(H * 0.6);
   const aim = () => page.evaluate(() => {
     const F = PN.FishNetSim, pk = PN.Games.ext.fishnet.peek(); if (!pk) return null;
     const ev = F.eventList.map((e, i) => ({ at: e[0], dur: e[3], type: e[1], x: e[2], gaps: e[5] })).filter((e) => e.at + e.dur > pk.t).sort((a, b) => a.at + a.dur - (b.at + b.dur))[0];

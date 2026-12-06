@@ -65,6 +65,7 @@ function eventsAt(t){
 PN.FishNetSim={round,tick,move,matchingGap,eventsAt,eventList,LENGTH,ROCKS};
 if(typeof THREE==='undefined'||!PN.Games)return;
 const T=THREE,G=PN.Games,K=G.kit,W=PN.World,U=PN.U,A=PN.Audio,tr=PN.L||((x)=>x);
+const CAM_H=9, CAM_D=10.7, SIN=CAM_H/Math.hypot(CAM_H,CAM_D);   // the camera looks down at 40 degrees
 const LINE_Z=3.2, TOP_Z=-5.25, WATER=0x2f93b4, SKY=0xbfe3f0;
 const help='Spread for fish. Both seals through the same gap.';
 let view,g,seals,holders,netLine,segments,floats,netSheet,netGeo,meshes,mat,shapes,bands,net,alone,going,life,gl,keys,drags,wait,sendTimer,lastHint,displayT,didEnd;
@@ -94,13 +95,13 @@ function sealFor(who){
 function seat(i,who){
  if(seals[i]){holders[i].remove(seals[i].g);seals[i].dispose();}
  const s=seals[i]=sealFor(who);
- holders[i].add(s.g);holders[i].scale.setScalar(1.0/s.size);
+ holders[i].add(s.g);holders[i].scale.setScalar(.62/s.size);
  s.place(0,0,0,Math.PI);
 }
 function build(){
  const scene=new T.Scene();scene.background=new T.Color(SKY);scene.fog=new T.Fog(SKY,42,95);
  const camera=new T.OrthographicCamera(-6,6,5,-5,.1,140);
- camera.position.set(0,13,9.5);camera.lookAt(0,0,-.6);
+ camera.position.set(0,CAM_H,CAM_D);camera.lookAt(0,0,0);
  scene.add(new T.HemisphereLight(0xeef8ff,0x4d86a0,1.15));
  const light=new T.DirectionalLight(0xffffff,1.0);light.position.set(-4,10,6);scene.add(light);
  view={scene,camera};
@@ -113,17 +114,16 @@ function build(){
  /* the shores: banks left and right, an ice shelf below the seals and a far shore above, with spruces and rocks */
  const o=rand(7);
  const shore=(x0,x1,z0,z1,h)=>{const w=x1-x0,d=z1-z0;mesh(shapes.box,mat.shore,(x0+x1)/2,h/2-.3,(z0+z1)/2,w,h+.6,d,scene);};
- shore(6.9,60,-90,60,.5);shore(-60,-6.9,-90,60,.5);                     // left and right banks
- shore(-60,60,7.2,60,.5);shore(-60,60,-90,-24,.7);                       // the near shelf (portrait shows it below the seals) and the far shore
- mesh(shapes.box,mat.ledge,7.0,.14,-8,.3,.5,160,scene);mesh(shapes.box,mat.ledge,-7.0,.14,-8,.3,.5,160,scene);
- mesh(shapes.box,mat.ledge,0,.14,7.3,130,.5,.3,scene);mesh(shapes.box,mat.ledge,0,.2,-23.8,130,.6,.3,scene);
+ shore(6.1,60,-90,60,.5);shore(-60,-6.1,-90,60,.5);                     // left and right banks
+ shore(-60,60,5.6,60,.5);shore(-60,60,-90,-24,.7);                       // the near shelf (portrait shows it below the seals) and the far shore
+ mesh(shapes.box,mat.ledge,6.15,.14,-8,.3,.5,160,scene);mesh(shapes.box,mat.ledge,-6.15,.14,-8,.3,.5,160,scene);
+ mesh(shapes.box,mat.ledge,0,.14,5.65,130,.5,.3,scene);mesh(shapes.box,mat.ledge,0,.2,-23.8,130,.6,.3,scene);
  const tree=(x,z)=>{const h=1.7+o()*1.3,t=PN.Props.spruce(h,.5+o()*.2,true);t.position.set(x,.2,z);t.rotation.y=o()*6;scene.add(t);};
  const tuck=(x,z)=>rock(scene,x,z,.4+o()*.5,(x*31+z*17)|0);
- for(let z=-22;z<14;z+=2.1+o()){tree(7.7+o()*4,z);tree(-7.7-o()*4,z);if(o()<.6)tuck(7.5+o()*2,z+1);if(o()<.6)tuck(-7.5-o()*2,z+1);}
- for(let x=-16;x<16;x+=2.6+o()){tree(x+o(),8.2+o()*3);tree(x+o(),-25.5-o()*3);if(o()<.5)tuck(x,8+o()*2);}
+ for(let z=-22;z<14;z+=2.1+o()){tree(6.9+o()*3.5,z);tree(-6.9-o()*3.5,z);if(o()<.6)tuck(6.7+o()*1.6,z+1);if(o()<.6)tuck(-6.7-o()*1.6,z+1);}
+ for(let x=-16;x<16;x+=2.6+o()){tree(x+o(),6.4+o()*3);tree(x+o(),-25.5-o()*3);if(o()<.5)tuck(x,6.2+o()*2);}
  for(let i=0;i<7;i++){const hill=mesh(shapes.sphere,mat.snow,-24+i*8+o()*3,-1,-34-o()*6,7+o()*4,3+o()*2,5,scene);hill.rotation.y=o();}
- /* floating ice here and there, and foam streaks that slide down the screen so the water looks like it is moving */
- for(let i=0;i<9;i++){const c=mesh(shapes.sphere,mat.ice,(o()-.5)*11,.02,-14+o()*28,.5+o()*.5,.06,.4+o()*.35,scene);c.rotation.y=o()*3;c.userData.drift=true;}
+ /* foam streaks that slide down the screen so the water looks like it is moving */
  foam=[];for(let i=0;i<22;i++){const f=mesh(shapes.box,mat.foam,(o()-.5)*24,.015,0,.7+o()*.8,.01,.07,scene);f.userData={z0:o()*40,sp:2.2+o()*1.6};foam.push(f);}
  bands=new T.Group();scene.add(bands);meshes=new Map();
  /* the seals are the real seals; the net is a rope with floats and a sheet of netting behind it */
@@ -140,7 +140,7 @@ function build(){
  netGeo.setAttribute('uv',new T.BufferAttribute(uv,2));netGeo.setIndex(idx);
  netSheet=new T.Mesh(netGeo,new T.MeshBasicMaterial({map:tex,transparent:true,opacity:.75,side:T.DoubleSide,depthWrite:false}));netSheet.frustumCulled=false;scene.add(netSheet);
  rings=Array.from({length:6},()=>{const r=new T.Mesh(shapes.ring,mat.ring.clone());r.rotation.x=-Math.PI/2;r.visible=false;r.userData={age:9};scene.add(r);return r;});
- fishTpl=['ahven','kuha','hauki'].map(id=>{const it=PN.items[id]||PN.items.ahven;const f=PN.Props.fish(it.look,true);f.scale.setScalar(.8);f.rotation.x=1.05;const w=U.group(f);w.rotation.y=-Math.PI/2;return U.group(w);});
+ fishTpl=['ahven','kuha','hauki'].map(id=>{const it=PN.items[id]||PN.items.ahven;const f=PN.Props.fish(it.look,true);f.scale.setScalar(.4);f.rotation.x=1.05;const w=U.group(f);w.rotation.y=-Math.PI/2;return U.group(w);});
 }
 const splash=(x,z,col)=>{
  const r=rings.find(q=>q.userData.age>=1)||rings[0];r.position.set(x,.06,z);r.userData.age=0;r.userData.col=col||0xffffff;r.material.color.setHex(r.userData.col);r.visible=true;
@@ -169,12 +169,13 @@ function groundZ(ny){
  return _v.z+_d.z*(-_v.y/_d.y);
 }
 const visEvents=(t)=>eventList.flatMap(([at,type,x,dur,half,gaps],i)=>t>=at-dur*preFrac&&t<at+dur+.75?[{at,type,x,dur,half,gaps,i,scored:t>=at+dur}]:[]);
-const visible=()=>!document.hidden;
+const landscape=()=>window.innerWidth>=window.innerHeight;
+const visible=()=>!document.hidden&&landscape();   // the game is landscape only: held upright it pauses and asks for the phone to be turned
 function viewFrame(t,ends){
  const a=gl.clientWidth/Math.max(1,gl.clientHeight);
- const hw=Math.max(6.35,4.65*a),hh=hw/Math.max(.3,a);
+ const hw=Math.max(6.35,2.3*a),hh=hw/Math.max(.3,a);   // the whole 12-wide field fills the screen width; the height follows
  const c=view.camera;c.left=-hw;c.right=hw;c.bottom=-hh;c.top=hh;c.updateProjectionMatrix();
- const sh=a>1.2?1.3:0;c.position.set(0,13,9.5+sh);c.lookAt(0,0,-.6+sh);
+ const zc=LINE_Z-.55*hh/SIN;c.position.set(0,CAM_H,zc+CAM_D);c.lookAt(0,0,zc);   // the seals sit about three quarters of the way down
  topZ=groundZ(1);preFrac=Math.max(0,(TOP_Z-(topZ-1.8))/(LINE_Z-TOP_Z));
  const l=atX(ends[0]),r=atX(ends[1]);
  seals.forEach((o,i)=>{
@@ -210,6 +211,17 @@ function viewFrame(t,ends){
  for(const [i,node] of meshes){if(!live.has(i)){bands.remove(node);meshes.delete(i);}}
  for(const f of foam){f.position.z=((f.userData.z0+t*f.userData.sp)%44)-30;}
  for(const q of rings){if(q.userData.age<1){q.userData.age+=.04;const k=q.userData.age;q.scale.setScalar(.6+k*3.2);q.material.opacity=.55*(1-k);if(k>=1)q.visible=false;}}
+}
+let turnCard;
+function turnPrompt(show){
+ if(!turnCard){
+  turnCard=document.createElement('div');
+  turnCard.style.cssText='position:fixed;inset:0;z-index:30;pointer-events:none;display:none;align-items:center;justify-content:center;background:rgba(10,39,57,.9);color:#fff;text-align:center;padding:24px;font:700 22px/1.3 "DynaPuff",system-ui,sans-serif';
+  turnCard.innerHTML='<div><div style="font-size:64px;line-height:1;margin-bottom:12px">\u21BB</div><div></div></div>';
+  document.body.appendChild(turnCard);
+ }
+ turnCard.lastChild.lastChild.textContent=tr('Turn your phone sideways to play Fish Net Frenzy.');
+ turnCard.style.display=show?'flex':'none';
 }
 const say=(s)=>{const m=/^\+(\d+) fish$/.exec(s);return m?tr('+{0} fish',m[1]):tr(s);};
 const text=(s)=>{if(lastHint!==s){lastHint=s;K.hint(say(s));}};
@@ -287,6 +299,7 @@ G.ext.fishnet={
   net=vs?.coop?{side:vs.me?1:0,ready:true,x:.71}:null;
   alone=!!G.fishnetSolo;G.fishnetSolo=false;G.lastCo=null;going=false;didEnd=false;
   gl=document.getElementById('gl');life=new AbortController();keys=new Set();drags=new Map();sendTimer=0;displayT=0;lastHint='';wait=null;
+  try{if(screen.orientation&&screen.orientation.lock)screen.orientation.lock('landscape').catch(()=>{});}catch(e){}   // works in an installed app; elsewhere the turn prompt does the job
   clock=0;lastFish=0;lastClears=0;lastCrash='';preFrac=0;topZ=-9;
   const me=net?net.side:0,friend=vs&&vs.friend?vs.friend:null;
   seat(me,'me');seat(1-me,friend);
@@ -298,6 +311,7 @@ G.ext.fishnet={
  remote:receive,
  update(dt,playing){
   const ready=visible();
+  turnPrompt(!landscape()&&!didEnd);
   if(!ready)clear();
   const canPlay=ready&&(!net||net.ready);
   if(going&&(playing||didEnd)){
@@ -332,7 +346,7 @@ G.ext.fishnet={
   viewFrame(net?.side===1?displayT:g.t,g.endpoints);
  },
  stop(){
-  if(life)life.abort();clear();going=false;net=null;for(const node of meshes.values())bands.remove(node);meshes.clear();
+  if(life)life.abort();clear();going=false;net=null;turnPrompt(false);try{if(screen.orientation&&screen.orientation.unlock)screen.orientation.unlock();}catch(e){}for(const node of meshes.values())bands.remove(node);meshes.clear();
   seals.forEach((o,i)=>{if(o){holders[i].remove(o.g);o.dispose();}});seals=[];
  }
 };

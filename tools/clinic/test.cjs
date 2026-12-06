@@ -357,7 +357,7 @@ try{
  const eat=(dev)=>{ const x=S.newState(T0); x.dev=dev; x.stage=2; x.pantry.salmiakki=2; x.lastSeen=Date.now(); x.stats.food=40;x.stats.joy=40;x.stats.clean=40;x.stats.energy=90; return x; };
  const w=eat(true), rw=S.feed(w,'salmiakki'); assert.ok(rw.ok&&rw.super); assert.equal(w.stats.food,100); assert.equal(S.feed(w,'salmiakki').why,'active','a second one is kept for later'); assert.equal(w.pantry.salmiakki,1);
  const t1=w.salmiUntil-8*3600e3; w.lastSeen=t1; w.poops=[]; S.advance(w,t1+7*3600e3,{away:true});
- assert.ok(w.stats.food>99.9&&w.stats.joy>99.9&&w.stats.clean>99.9,'full after 7 hours'); assert.ok(w.stats.energy<90,'energy still falls');
+ assert.ok(w.stats.food>99.9&&w.stats.joy>99.9&&w.stats.clean>99.9,'full after 7 hours'); assert.notEqual(w.stats.energy,90,'energy is not held (it falls by day and rises in the night sleep, which now runs for everyone)');
  S.advance(w,t1+9*3600e3,{away:true}); assert.ok(w.stats.food<100&&w.stats.food>70,'it wears off after 8 hours, then bars fall again');
  const nd=eat(false); assert.equal(S.feed(nd,'salmiakki').ok,false,'nothing outside developer mode');
  console.log('PASS: daily goals fit the player, pay a super salmiakki (kept, one at a time, 8 hours), keep a streak, and do nothing outside developer mode.');
