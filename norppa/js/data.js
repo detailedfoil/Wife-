@@ -356,7 +356,7 @@
     puff: { len: 45, price: 650, muck: 5, title: 'Puffer Sweeper', icon: 'flag', tint: 'warm', text: 'Minesweeper-style game. Find and flag the pufferfish.', best: 'best_puff', pay: [60.5, -0.3], low: true, quick: 10, unit: 'to clear the ice' },
     piano: { len: 75, price: 775, muck: 3, title: 'Kantele Tiles', icon: 'piano', tint: 'sky', text: 'Tap the musical tiles as they slide down the screen.', best: 'best_piano', pay: [0.15, 1], unit: 'tiles played' },
     toss: { len: 60, price: 700, muck: 10, title: 'Snowball Toss', icon: 'ball', tint: 'rose', text: 'Flick the snowball into the bucket, look out for the wind!', best: 'best_toss', pay: [3.2, 1], unit: 'baskets' },
-    fishnet: { len: 45, price: 0, dev: true, coop: true, ext: true, muck: 0, title: "Fish Net Frenzy", icon: "fish", tint: "sea", text: "Work one net together. Pick the same gap through each wall.", best: "best_fishnet", pay: [0, 1], unit: "fish banked" },
+    fishnet: { len: 45, price: 0, dev: true, coop: true, ext: true, muck: 0, title: "Fish Net Frenzy", icon: "fish", tint: "sea", text: "Work one net together. Pick the same gap through each wall.", best: "best_fishnet", pay: [0.34, 1], unit: "fish banked" },
     canoe: { len: 120, price: 0, dev: true, coop: true, ext: true, muck: 5, title: 'Seal Canoe', icon: 'canoe', tint: 'sea', text: 'Two seals paddle one canoe down the river. Paddle together to go fastest.', best: 'best_canoe', pay: [0.037, 1], unit: 'points' },   // developer mode (Dec 2026): canoe.js. Solo (you hold both paddles) or one paddle each online. Score = metres + 10 a fish + sync bonus, the river speeds up with distance (6 Dec), so points a minute grow the further you get; 0.037 gives about 25 to 35 coins a minute for simulated players (tools/clinic/canoe_sim_check.cjs); one crash ends the trip
     sauna: { price: 0, muck: 0, title: 'Sauna', icon: 'steam', tint: 'warm', text: 'Pull {0} out of the sauna when the heat is just right.', unit: 'rounds' },   // not a game to play for coins: it is how she gets clean (see Sim.saunaDone), so it is not in GAME_ORDER
     loyly: { price: 0, muck: 0, title: 'Löyly', icon: 'steam', tint: 'warm', text: 'Hold to throw water on the stones. Keep the heat just right.', unit: 'rounds' },   // the first sauna game, back as a choice on the Sauna button (developer mode, 29 Nov); like the sauna it is how she gets clean, not in GAME_ORDER
@@ -453,7 +453,7 @@
      an all-rounder when her two best are close. Every pup raised adds to the family bonus on all game coins, and a grown pup who is
      visiting helps in the games of their own skill. The numbers are in Sim.T (famBonusEach and below). */
   PN.SKILLS = {
-    water: { icon: 'drop', tint: 'sea', name: 'Swimming', spec: 'Swimmer', games: ['catch', 'swim', 'canoe'] },
+    water: { icon: 'drop', tint: 'sea', name: 'Swimming', spec: 'Swimmer', games: ['catch', 'swim', 'canoe', 'fishnet'] },
     sport: { icon: 'ball', tint: 'warm', name: 'Sports', spec: 'Sporty', games: ['ball', 'stack', 'stackco', 'toss', 'curl', 'sled'] },
     brain: { icon: 'star', tint: 'sky', name: 'Brains', spec: 'Clever', games: ['shuffle', 'puff', 'piano', 'type', 'coffee', 'bj'] },
     care: { icon: 'heart', tint: 'rose', name: 'Care', spec: 'Cuddler', games: [] },   // cuddles and saunas
