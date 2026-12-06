@@ -984,19 +984,32 @@
   const dailyGames = (state) => PN.GAME_ORDER.filter((id) => dailyScored(id) && gameOwned(state, id));
   const median = (a) => { const b = a.slice().sort((x, y) => x - y), m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; };
   const hashStr = (str) => { let x = 2166136261; for (let i = 0; i < str.length; i++) { x ^= str.charCodeAt(i); x = Math.imul(x, 16777619); } return x >>> 0; };
-  /* The best this player has reached in a game, and what they usually reach (null when nothing is known yet). */
+  /* The best this player has reached in a game, and what they usually reach (null when nothing is known yet). Only the scores they still have count:
+     the counters (zeroed by "Reset high scores") and the last few results. state.lb is the best sent to the leaderboard and survives a reset, so it is left out. */
   function dailyAbility(state, id) {
     const h = (state.hist && state.hist[id]) || [], gm = PN.GAMES[id];
-    const best = Math.max(0, state.lb && state.lb[id] || 0, gm && gm.best ? state.counters[gm.best] || 0 : 0, ...h);
+    const best = Math.max(0, gm && gm.best ? state.counters[gm.best] || 0 : 0, ...h);
     if (!(best > 0)) return null;
-    const usual = h.length ? median(h) : 0;
-    return { best, base: Math.max(usual, 0.75 * best) };
+    return { best, base: h.length ? median(h) : 0.7 * best };   // no recent results yet: a little under their best
   }
-  /* A modest stretch above the usual: 10% more, at least one more, and never more than a little above their best. */
+  /* A small stretch above what they usually reach: 8% more, at least one more, and never more than a little above their best. */
   function dailyTarget(ab) {
-    let t = Math.ceil(ab.base * 1.1 - 1e-9);
+    let t = Math.ceil(ab.base * 1.08 - 1e-9);
     if (t <= ab.base) t = Math.floor(ab.base) + 1;
     return Math.max(1, Math.min(t, Math.max(Math.floor(ab.best) + 1, Math.ceil(ab.best * 1.1))));
+  }
+  /* "Reset high scores": forget the recent results too, and swap today's unfinished score goals for plain care goals (finished ones stay as they are). */
+  function dailyReset(state) {
+    state.hist = {};
+    const d = state.daily, c = state.counters;
+    if (!d) return;
+    const mk = { plays: () => ({ t: 'plays', n: c.games < 15 ? 2 : 3, base: c.games, claimed: false }), feed: () => ({ t: 'feed', n: 2, base: c.feeds, claimed: false }), pet: () => ({ t: 'pet', n: 5, base: c.pets, claimed: false }) };
+    d.goals = d.goals.map((g) => {
+      if (g.t !== 'score' || g.claimed) return g;
+      const kind = ['plays', 'feed', 'pet'].find((k) => !d.goals.some((x) => x.t === k)) || 'plays';
+      return mk[kind]();
+    });
+    d.lastGames = [];
   }
   function dailyNote(state, game, score) {
     if (!dailyScored(game) || !(score > 0)) return;
@@ -1378,7 +1391,7 @@
 
   PN.Sim = { T, H, DAY, care, growth, newState, migrate, advance, level, xpFor, mood, check, learn, addXp, drain, emit,
     feed, pet, tuck, wake, sleepLeft, energyCans, cleanPoop, playBall, canPlay, gameOwned, unlockGame, canDive, diveResult, gameReward, gamePay, gameMult, happyBonus, gameJoy, joyScale, gameMoods, setSkip, tasteSync,
-    buy, wear, place, saunaNeed, canSauna, saunaDone, dailyGift, canEvolve, evolve, pupDue, pupNews, pupBirthDue, noPups, dailyEnsure, dailyProgress, dailyDone, dailyClaim, salmiLeft, dailyStreak, dailyAbility, dailyTarget, dailyGames, addPup, pupLook, visitStatus, callWait, callPup, visitTick, sendHome, presentsLeft, visiting, cuddlePup, graduatePup,
+    buy, wear, place, saunaNeed, canSauna, saunaDone, dailyGift, canEvolve, evolve, pupDue, pupNews, pupBirthDue, noPups, dailyEnsure, dailyProgress, dailyReset, dailyDone, dailyClaim, salmiLeft, dailyStreak, dailyAbility, dailyTarget, dailyGames, addPup, pupLook, visitStatus, callWait, callPup, visitTick, sendHome, presentsLeft, visiting, cuddlePup, graduatePup,
     pupLevel, pupSpent, pupFree, spendPoint, specOf, pupSpec, topSkills, pupXp, familyBonus, helpers, diveHelp, muckCost, careSlow,
     sulkNeeds, medInfo, medSync, setMedicine, takeMed, price, devOn, devOff, sealDevOff, devRestore, devHasBackup, giveFish, canBorrow, spare, borrow, save, load, wipe, exportCode, importCode, isNight, isBedtime, syncSleep, tryBuy, canRelock, relockGame, dayKey, localHour };
 })(window.PN = window.PN || {});
