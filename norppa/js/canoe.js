@@ -27,6 +27,9 @@
     { from: 500, name: 'rapids', hw: 4.5, wob: 2.0, cur: 3.0, wind: 0 },
     { from: 750, name: 'winding', hw: 4.9, wob: 1.2, cur: 2.0, wind: 6 },
   ];
+  /* The river runs ever faster the further you go (owner, 6 Dec): the start is as before, it builds from 200 m, is really quick by
+     1000 m and keeps getting a little quicker after that. Metres a second added to the band's current. */
+  const RUSH = (y) => 7 * smooth(200, 1000, y) + Math.min(4, Math.max(0, y - 1000) * 0.004);
   const bandAt = (y) => { let i = 0; while (i + 1 < BANDS.length && y >= BANDS[i + 1].from) i++; return i; };
   function blend(y, key) {                   // changes smoothly over the first 30 m of each band
     const i = bandAt(y), b = BANDS[i], p = BANDS[Math.max(0, i - 1)];
@@ -110,7 +113,8 @@
     }
     return {
       cx, hw, safe, seg, SEG,
-      cur: (y) => blend(Math.max(0, y), 'cur'),
+      cur: (y) => blend(Math.max(0, y), 'cur') + RUSH(y),
+      curBand: (y) => blend(Math.max(0, y), 'cur'),  // the band's own current, without the build-up (for the look of the water)
       band: (y) => bandAt(Math.max(0, y)),
       dir(y) { const d = at(xs, y + 1) - at(xs, y - 1), n = Math.hypot(d, 2); return [d / n, 2 / n]; },   // downstream, as [x, y]
     };
@@ -132,7 +136,7 @@
       C, river: River((seed >>> 0) || 1), t: 0, x: 0, y: 4, vx: 0, vy: 0, h: 0, w: 0, startY: 4,
       last: [-9, -9], strokes: [], win: opts.win || C.WIN,
       streak: 0, best: 0, pairs: 0, count: 0, dist: 0, boost: 0, bankT: 0, events: [],
-      lives: opts.lives || 3, imm: 0, fish: 0, over: false, careful: -1, ghost: !!opts.ghost,
+      lives: opts.lives || 1, imm: 0, fish: 0, over: false, careful: -1, ghost: !!opts.ghost,
     };
     s.prev = { x: s.x, y: s.y, h: s.h };
     return s;
@@ -234,7 +238,8 @@
     if (hit > 0.6 && s.bankT <= 0) { s.bankT = 0.4; s.events.push({ type: 'bank', side, hard: hit }); }
   }
   /* Obstacles, fish and waves near the canoe. The canoe is a line from stern to bow, BEAM wide. Hitting something costs a life
-     (then a moment of safety, IMM seconds, when bumps only bounce); the last life ends the run. Fish are caught by sailing over them. */
+     (then a moment of safety, IMM seconds, when bumps only bounce); the last life ends the run. A run has one life (owner, 6 Dec:
+     one crash and the trip is over), so any crash ends it; opts.lives can still give more. Fish are caught by sailing over them. */
   const IMM = 2;
   function things(s, fx, fy) {
     const R = s.river, ax = s.x - fx * C.HALF, ay = s.y - fy * C.HALF, bx = s.x + fx * C.HALF, by = s.y + fy * C.HALF;
@@ -690,9 +695,9 @@
         net.mateEl = hud.querySelector('.cn-mate');
       } else hud.innerHTML = [0, 1].map((p) => '<div class="cn-pad ' + (p ? 'r' : 'l') + '">' + PADDLE_SVG + '<b>' + tr(p ? 'Right paddle' : 'Left paddle') + '</b>' + (desk ? '<small>' + (p ? 'D / →' : 'A / ←') + '</small>' : '') + '</div>').join('');
       streakEl = document.createElement('div'); streakEl.className = 'cn-streak'; streakEl.setAttribute('role', 'status');
-      livesEl = document.createElement('div'); livesEl.className = 'cn-lives'; livesEl.setAttribute('aria-label', tr('Lives'));
+      livesEl = null;                              // one crash ends the trip, so there are no hearts to show
       const gh = document.getElementById('gamehud');
-      gh.appendChild(hud); gh.appendChild(streakEl); gh.appendChild(livesEl); gh.classList.add('cn-on');
+      gh.appendChild(hud); gh.appendChild(streakEl); gh.classList.add('cn-on');
       padEls = Array.from(hud.querySelectorAll('.cn-pad'));
     }
     function flash(pad, sync) {
@@ -842,9 +847,8 @@
           puffs.emit(e.x, 0.3, -e.y, 16, 2.6, 0.08, 0.6, 7);
           puffs.emit(sim.x, 0.45, -sim.y, 14, 1.4, 0.07, 0.6, 6);   // and some of the river splashes in
           paintLives(true);
-          if (e.lives > 0) { K.big(tr(e.lives === 1 ? 'Last life!' : 'Ouch!'), 1); K.beat('hit'); }
         } else if (e.type === 'over') {
-          K.over(tr(sim.dist > 600 ? 'What a trip!' : 'Out of lives!'));
+          K.over(tr(sim.dist > 600 ? 'What a trip!' : 'Crash!'));
         } else if (e.type === 'careful') {
           K.big(tr('Steer carefully!'), 1.4); A.play('word');
         } else if (e.type === 'wave') {
@@ -857,7 +861,7 @@
       sim.events.length = 0;
       // the run is over: keep telling the game until it listens (it ignores this while a card has it paused, which can happen on the
       // friend's phone when the end arrives in a snapshot; once it has ended, this does nothing)
-      if (sim.over) K.over(tr(sim.dist > 600 ? 'What a trip!' : 'Out of lives!'));
+      if (sim.over) K.over(tr(sim.dist > 600 ? 'What a trip!' : 'Crash!'));
     }
     function score() {
       const s = points() + '|' + Math.floor(sim.dist);
@@ -891,8 +895,8 @@
       const x = lerp(P.x, sim.x, a), y = lerp(P.y, sim.y, a), h = P.h + dh * a;
       rollV += (-28 * roll - 4.5 * rollV) * dt; roll += rollV * dt;
       pitch = U.damp(pitch, 0, 3, dt);
-      // water in the boat: none at first, more for each life lost, nearly full when the last one goes (and she settles lower)
-      const lost = 3 - sim.lives, want = [-0.3, -0.12, -0.06, -0.02][clamp(lost, 0, 3)];
+      // water in the boat: dry while she sails, and it floods in when she crashes (and she settles lower)
+      const lost = sim.over ? 3 : 0, want = [-0.3, -0.12, -0.06, -0.02][lost];
       const B = bilge.userData;
       B.y = U.damp(B.y, want, 2.5, dt);
       bilge.visible = B.y > -0.255;
@@ -932,7 +936,7 @@
         if (rel > 2.5) puffs.emit(x + fx * 1.45, 0.03, -(y + fy * 1.45), 1, 0.6, 0.04, 0.3, 4);
       }
       // the rapids run white: lighter water and foam breaking here and there
-      const rapid = smooth(1.2, 2.6, cur);
+      const rapid = smooth(1.2, 2.6, R.curBand(y));
       water.material.color.setRGB(1 + 0.12 * rapid, 1 + 0.18 * rapid, 1 + 0.16 * rapid);
       foamT -= dt;
       if (foamT <= 0 && rapid > 0.1) {
@@ -1031,7 +1035,7 @@
           if (tut.left && !tut.right && sim.t - sim.last[0] > 0.9) K.beat('right');
           if (tut.left && tut.right && !tut.both && sim.t - Math.max(sim.last[0], sim.last[1]) > 0.8) { tut.both = true; K.beat('both'); }
           const b = sim.river.band(sim.y);
-          if (b !== band) { band = b; if (BAND_SAY[b]) { K.big(tr(BAND_SAY[b]), 1.6); A.play('word'); } }
+          if (b !== band) { band = b; if (BAND_SAY[b]) { K.big(tr(BAND_SAY[b]), 1.6); A.play('word'); } if (b === 2) K.beat('rocks'); }
           score();
         } else acc = 0;
         draw(dt);
