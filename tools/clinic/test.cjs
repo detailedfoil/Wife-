@@ -337,6 +337,15 @@ try{
  // the goals can be built on any day for any save (a negative hash index once picked no game and threw)
  for(let c=0;c<40;c++){ const z=S.newState(T0+c*7919); z.dev=true; z.stage=2; z.createdAt=T0+c*123457; z.lb={stack:15,swim:12,piano:300,toss:8,shuffle:900}; Object.keys(PN.GAMES).forEach(id=>{ if(PN.GAMES[id].price>0) z.owned['game_'+id]=true; });
    for(let d=0;d<60;d++){ const dd=S.dailyEnsure(z,T0+d*day); assert.equal(dd.goals.length,3); dd.goals.forEach(g=>assert.ok(g.n>0&&isFinite(g.n),'every goal has a real target')); } }
+ // some days one goal is "unlock a new game", only while there is one to open and they can pay for it
+ { const shop=()=>{ const q=S.newState(T0); q.stage=2; q.createdAt=T0-5*day; q.dev=false; q.lb={stack:15}; q.owned={game_stack:true}; return q; };
+   const has=(q)=>{ let n=0; for(let d=0;d<40;d++){ q.daily=null; if(S.dailyEnsure(q,T0+d*day).goals.some(g=>g.t==='unlock')) n++; } return n; };
+   const rich=shop(); rich.coins=100000; const broke=shop(); broke.coins=0; const all=shop(); all.coins=100000; Object.keys(PN.GAMES).forEach(id=>{ if(PN.GAMES[id].price>0) all.owned['game_'+id]=true; });
+   const nr=has(rich); assert.ok(nr>5&&nr<35,'about half the days offer an unlock: '+nr); assert.equal(has(broke),0,'nothing they cannot afford'); assert.equal(has(all),0,'nothing when every game is open');
+   rich.daily=null; let dd=S.dailyEnsure(rich,T0); for(let d=1;!dd.goals.some(g=>g.t==='unlock');d++){ rich.daily=null; dd=S.dailyEnsure(rich,T0+d*day); }
+   const ug=dd.goals.find(g=>g.t==='unlock'); assert.equal(S.dailyProgress(rich,ug),0);
+   const lock=Object.keys(PN.GAMES).find(id=>PN.GAMES[id].price>0&&!PN.GAMES[id].dev&&!PN.GAMES[id].coop&&!rich.owned['game_'+id]); rich.owned['game_'+lock]=true;
+   assert.equal(S.dailyProgress(rich,ug),1,'opening a game completes it'); }
  // eating one holds tummy, happiness and cleanliness at 100 for 8 hours, only in developer mode, one at a time
  const eat=(dev)=>{ const x=S.newState(T0); x.dev=dev; x.stage=2; x.pantry.salmiakki=2; x.lastSeen=Date.now(); x.stats.food=40;x.stats.joy=40;x.stats.clean=40;x.stats.energy=90; return x; };
  const w=eat(true), rw=S.feed(w,'salmiakki'); assert.ok(rw.ok&&rw.super); assert.equal(w.stats.food,100); assert.equal(S.feed(w,'salmiakki').why,'active','a second one is kept for later'); assert.equal(w.pantry.salmiakki,1);
