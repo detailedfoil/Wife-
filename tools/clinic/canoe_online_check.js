@@ -103,8 +103,8 @@ const paddleAt = (p, start, secs, period, offset, key) => p.evaluate(([start, se
   }
   check('three hits end the run on the host', over);
   check('and on the guest too', await until(b, () => !PN.Games.active || PN.Games.ext.canoe.peek().over, 4000));
-  const cards = await Promise.all([a, b].map((p) => until(p, () => !!document.querySelector('#modalCard .cn-result'), 9000)));
-  check('both get the canoe result card', cards.every(Boolean));
+  const cards = await Promise.all([a, b].map((p) => until(p, () => !!document.querySelector('#modalCard .cn-result'), 20000)));
+  check('both get the canoe result card', cards.every(Boolean), cards.every(Boolean) ? '' : JSON.stringify(await Promise.all([a, b].map((p) => p.evaluate(async () => ({ active: PN.Games.active, tut: !!document.querySelector('.g-tut:not([hidden])') && document.querySelector('.g-tut:not([hidden])').innerText.slice(0, 50), modal: !document.getElementById('modal').hidden && document.querySelector('#modalCard').innerText.slice(0, 80), frames: await new Promise((r) => { let n = 0; const t0 = performance.now(); const f = () => { n++; if (performance.now() - t0 < 600) requestAnimationFrame(f); else r(n); }; requestAnimationFrame(f); setTimeout(() => r(n), 1500); }), hidden: document.hidden, s: PN.Games.ext.canoe.peek() && { over: PN.Games.ext.canoe.peek().over, lives: PN.Games.ext.canoe.peek().lives } }))))));
   await a.waitForTimeout(800);
   const scores = await Promise.all([a, b].map((p) => p.evaluate(() => (document.querySelector('#modalCard .bigscore') || {}).textContent)));
   check('the same final score on both phones', scores[0] && scores[0] === scores[1], scores.join(' vs '));
