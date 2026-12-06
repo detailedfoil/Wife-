@@ -13,19 +13,23 @@ require('fs').mkdirSync(require('path').dirname(OUT), { recursive: true });
   await page.evaluate(() => { PN.UI.closeSheet && PN.UI.closeSheet(); PN.Game.startGame('fishnet'); });
   await page.waitForTimeout(800); await page.click('#modalCard button:has-text("Solo"), #modalCard button:has-text("Harjoit")');
   // a perfect-play bot: drag the first seal so the net catches the next shoal or goes through the next gap (the partner seal follows on its own in solo practice)
-  const hw = Math.max(6.35, 2.3 * W / H), px = (x) => W / 2 + (x - 0.5) * 12 / hw * (W / 2), py = Math.round(H * 0.6);
+  let xs = 7.5; const px = (x) => W / 2 + (x - 0.5) * 12 / xs * (W / 2), py = Math.round(H * 0.7);
   const aim = () => page.evaluate(() => {
     const F = PN.FishNetSim, pk = PN.Games.ext.fishnet.peek(); if (!pk) return null;
-    const ev = F.eventList.map((e, i) => ({ at: e[0], dur: e[3], type: e[1], x: e[2], gaps: e[5] })).filter((e) => e.at + e.dur > pk.t).sort((a, b) => a.at + a.dur - (b.at + b.dur))[0];
-    if (!ev) return { x: 0.5, pk };
-    if (ev.type === 'fish') return { x: ev.x - 0.13, pk };
-    const gp = ev.gaps.slice().sort((a, b) => b[1] - a[1])[0]; return { x: gp[0] - 0.039, pk };
+    const things = [];
+    F.FISH.forEach((f) => things.push({ at: f.at, type: 'fish', x: f.x }));
+    F.eventList.forEach((e) => things.push({ at: e[0] + e[3], type: 'rock', gaps: e[5] }));
+    const next = things.filter((q) => q.at > pk.t).sort((a, b) => a.at - b.at);
+    if (!next.length) return { x: 0.5, pk };
+    if (next[0].type === 'rock') { const gp = next[0].gaps.slice().sort((a, b) => b[1] - a[1])[0]; return { x: gp[0] - 0.039, pk }; }
+    const fish = next.filter((q) => q.type === 'fish' && q.at < next[0].at + 1.2).slice(0, 5), c = fish.reduce((a, q) => a + q.x, 0) / fish.length;
+    return { x: c - 0.16, pk };
   });
   let last = 0, down = false;
   const shots = secs.slice();
   const t0 = Date.now();
   while (shots.length) {
-    const a = await aim(); if (a && a.pk.going && !a.pk.didEnd) {
+    const a = await aim(); if (a && a.pk.xs) xs = a.pk.xs; if (a && a.pk.going && !a.pk.didEnd) {
       if (!down) { await page.mouse.move(px(a.pk.ends[0]), py); await page.mouse.down(); down = true; }
       await page.mouse.move(px(a.x), py);
     }

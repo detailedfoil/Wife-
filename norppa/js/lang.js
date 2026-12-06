@@ -110,6 +110,7 @@
     'Clean through!': 'Puhtaasti läpi!',
     'Split gaps! Net snagged.': 'Eri aukot! Verkko tarttui.',
     'Hit the wall!': 'Osuit seinään!',
+    'Time is up!': 'Aika loppui!',
     '{0} of {1} walls cleared': '{0}/{1} seinää ohitettu',
     'fish banked': 'kalaa verkossa',
     'Touch the water, or press A or D, then drag to move a seal. Both seals hold one net.': 'Kosketa vettä tai paina A tai D ja vedä siirtääksesi norppaa. Molemmat norpat pitävät samaa verkkoa.',
