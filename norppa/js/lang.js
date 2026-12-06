@@ -108,6 +108,7 @@
     'Feed {seal} {0} times': 'Ruoki {seal} {0} kertaa',
     'Pet {seal} {0} times': 'Rapsuta {seal} {0} kertaa',
     'Claim': 'Ota',
+    'Unlock a new game': 'Avaa uusi peli',
     'Super salmiakki is working: tummy, happiness and cleanliness stay full for {0} more.': 'Supersalmiakki vaikuttaa: maha, ilo ja puhtaus pysyvät täynnä vielä {0}.',
     'Do all three for a super salmiakki: it keeps tummy, happiness and cleanliness full for 8 hours.': 'Tee kaikki kolme, niin saat supersalmiakin: se pitää mahan, ilon ja puhtauden täynnä 8 tuntia.',
     'All done today! New goals tomorrow.': 'Kaikki tehty tältä päivältä! Uudet tavoitteet huomenna.',

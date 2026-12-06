@@ -1008,6 +1008,11 @@
     d.goals.forEach((g) => { if (g.t === 'score' && g.game === game) g.p = Math.max(g.p || 0, score); });
     return h;
   }
+  /* Games a player can buy: not free, not developer-only. The cheapest one they can afford today (null when none, or none affordable). */
+  const buyable = (id) => { const g = PN.GAMES[id]; return !!g && !g.dev && !g.coop && g.price > 0; };
+  const ownedCount = (state) => PN.GAME_ORDER.filter((id) => buyable(id) && state.owned['game_' + id]).length;
+  const lockedGame = (state) => PN.GAME_ORDER.filter((id) => buyable(id) && !state.owned['game_' + id] && price(state, PN.GAMES[id].price) <= state.coins)
+    .sort((a, b) => PN.GAMES[a].price - PN.GAMES[b].price)[0] || null;
   function dailyEnsure(state, now) {
     const today = dayKey(now), old = state.daily;
     if (old && old.day === today) return old;
@@ -1025,14 +1030,15 @@
     if (goals.length === 0) { plays(); feed(); pet(); }          // nothing played yet that can be scored: play, feed and pet
     else {
       if (goals.length === 1) plays();
-      if (pick & 1) pet(); else feed();
+      if (pick & 2 && lockedGame(state)) goals.push({ t: 'unlock', n: 1, base: ownedCount(state), claimed: false });   // some days: open a new game, while there is one to open and they can pay for it
+      else if (pick & 1) pet(); else feed();
     }
     state.daily = { day: today, goals, streak: old ? old.streak || 0 : 0, last: old ? old.last || '' : '', lastGames: games };
     return state.daily;
   }
   function dailyProgress(state, g) {
     const c = state.counters;
-    const v = g.t === 'score' ? g.p || 0 : g.t === 'plays' ? c.games - g.base : g.t === 'feed' ? c.feeds - g.base : c.pets - g.base;
+    const v = g.t === 'score' ? g.p || 0 : g.t === 'plays' ? c.games - g.base : g.t === 'feed' ? c.feeds - g.base : g.t === 'unlock' ? ownedCount(state) - g.base : c.pets - g.base;
     return Math.max(0, Math.min(g.n, Math.floor(v)));
   }
   const dailyDone = (state, g) => dailyProgress(state, g) >= g.n;
