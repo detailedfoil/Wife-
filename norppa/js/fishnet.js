@@ -215,6 +215,7 @@ function groundZ(ny){
  return Math.max(-30,c.position.z+_d.z*(-c.position.y/_d.y));
 }
 const visEvents=(t)=>eventList.flatMap(([at,type,x,dur,half],i)=>t>=at-dur*preFrac&&t<at+dur+tail()?[{at,type,x,dur,half,i,scored:t>=at+dur}]:[]);
+let wentFull=false;
 const landscape=()=>window.innerWidth>=window.innerHeight;
 const visible=()=>!document.hidden&&landscape();   // the game is landscape only: held upright it pauses and asks for the phone to be turned
 function viewFrame(t,ends){
@@ -354,7 +355,10 @@ G.ext.fishnet={
   net=vs?.coop?{side:vs.me?1:0,ready:true,x:.71}:null;
   alone=!!G.fishnetSolo;G.fishnetSolo=false;G.lastCo=null;going=false;didEnd=false;
   gl=document.getElementById('gl');life=new AbortController();keys=new Set();drags=new Map();sendTimer=0;displayT=0;lastHint='';wait=null;
-  try{if(screen.orientation&&screen.orientation.lock)screen.orientation.lock('landscape').catch(()=>{});}catch(e){}   // works in an installed app; elsewhere the turn prompt does the job
+  // turn the phone sideways by itself: Android needs fullscreen before it allows a lock (the tap that started the game counts as the gesture);
+  // iPhone Safari allows neither, so the turn prompt stays as the fallback
+  const lock=()=>{try{if(screen.orientation&&screen.orientation.lock)screen.orientation.lock('landscape').catch(()=>{});}catch(e){}};
+  try{const de=document.documentElement;if(!document.fullscreenElement&&de.requestFullscreen){wentFull=true;de.requestFullscreen({navigationUI:'hide'}).then(lock,()=>{wentFull=false;lock();});}else lock();}catch(e){lock();}   // works in an installed app; elsewhere the turn prompt does the job
   clock=0;lastFish=0;lastClears=0;lastCrash='';preFrac=0;topZ=-9;
   const me=net?net.side:0,friend=vs&&vs.friend?vs.friend:null;
   seat(me,'me');seat(1-me,friend);
@@ -401,7 +405,7 @@ G.ext.fishnet={
   viewFrame(net?.side===1?displayT:g.t,g.endpoints);
  },
  stop(){
-  if(life)life.abort();clear();going=false;net=null;turnPrompt(false);try{if(screen.orientation&&screen.orientation.unlock)screen.orientation.unlock();}catch(e){}for(const node of meshes.values())bands.remove(node);meshes.clear();for(const m of fishMeshes.values())bands.remove(m);fishMeshes.clear();
+  if(life)life.abort();clear();going=false;net=null;turnPrompt(false);try{if(screen.orientation&&screen.orientation.unlock)screen.orientation.unlock();}catch(e){}try{if(wentFull&&document.fullscreenElement&&document.exitFullscreen)document.exitFullscreen().catch(()=>{});}catch(e){}wentFull=false;for(const node of meshes.values())bands.remove(node);meshes.clear();for(const m of fishMeshes.values())bands.remove(m);fishMeshes.clear();
   seals.forEach((o,i)=>{if(o){sealHolders[i].remove(o.g);o.dispose();}});seals=[];
  }
 };
