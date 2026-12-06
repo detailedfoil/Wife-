@@ -1,8 +1,8 @@
 /* Fish Net Frenzy: a dev-only 3D playtest. Rules also run in Node for tests. */
 (function(PN) {
 'use strict';
-const LENGTH=45, LINE=.72, BANK=.04, SEAL_GAP=.065, SNAG_COST=6;
-// [gap centre, half-width]; labels are assigned in left-to-right order.
+const LENGTH=45, LINE=.72, BANK=.04, SEAL_GAP=.065;
+// Each wall lists its openings as [centre, half-width].
 const wallPatterns=[
  [[.20,.074],[.48,.054],[.77,.076]],
  [[.24,.077],[.68,.052]],
@@ -20,7 +20,7 @@ const wallPatterns=[
 const fishCenters=[.25,.73,.64,.27,.76,.25,.71,.73,.27,.64,.23,.70];
 const eventList=fishCenters.flatMap((x,i)=>{
  const at=1+i*3.49;
- return [[at,'fish',x,1.60-i*.058,.077],[at+1.72,'rock',null,1.45-i*.044,null,wallPatterns[i]]];
+ return [[at,'fish',x,1.60-i*.058,.077],[at+1.72,'rock',null,1.45-i*.044,null,wallPatterns[i].map(([x,half])=>[x,Math.min(.105,half*1.32)])]];
 });
 const FISH_OFFSETS=[-1,-.72,-.44,-.16,.13,.41,.69,1];
 const ROCKS=eventList.filter(e=>e[1]==='rock').length;
@@ -29,8 +29,9 @@ const gapFits=(l,r,center,half=.14)=>l>=center-half&&r<=center+half;
 const matchingGap=(l,r,gaps)=>gaps.findIndex(([x,half])=>gapFits(l,r,x,half));
 const gapAt=(x,gaps)=>gaps.findIndex(([center,half])=>gapFits(x,x,center,half));
 const catchCount=(l,r,center,half)=>FISH_OFFSETS.filter(dx=>center+dx*half>=l-.006&&center+dx*half<=r+.006).length;
-function round(){return {t:0,fish:0,lost:0,snags:0,clears:0,next:0,events:[],endpoints:[.29,.71],feedback:'',flash:0};}
+function round(){return {t:0,fish:0,crash:'',clears:0,next:0,events:[],endpoints:[.29,.71],feedback:'',flash:0};}
 function tick(g,dt){
+ if(g.crash)return true;
  g.t=Math.min(LENGTH,g.t+dt);g.flash=Math.max(0,g.flash-dt);
  while(g.next<eventList.length&&eventList[g.next][0]<=g.t){const [at,type,x,dur,half,gaps]=eventList[g.next++];g.events.push({at,type,x,dur,half,gaps,scored:false});}
  for(const e of g.events){
@@ -39,12 +40,12 @@ function tick(g,dt){
    if(e.type==='fish'){const n=catchCount(l,r,e.x,e.half);g.fish+=n;g.feedback=n?('+'+n+' fish') :'Missed that shoal!';}
    else{
     const chosen=matchingGap(l,r,e.gaps);
-    if(chosen!==-1){
-     g.clears++;g.feedback='Gap '+(chosen+1)+' clear!';
-    }else{
-     const split=gapAt(l,e.gaps)>=0&&gapAt(r,e.gaps)>=0;
-     const loss=Math.min(g.fish,SNAG_COST);g.snags++;g.fish-=loss;g.lost+=loss;
-     g.feedback=(split?'Split gaps!':'Net snag!')+(loss?' −'+loss+' fish':'');
+    if(chosen!==-1){g.clears++;g.feedback='Clean through!';}
+    else{
+     const left=gapAt(l,e.gaps),right=gapAt(r,e.gaps);
+     g.crash=left>=0&&right>=0?'split':'hit';
+     g.feedback=g.crash==='split'?'Split gaps! Net snagged.':'Hit the wall!';
+     g.t=e.at+e.dur;g.flash=1.25;return true;
     }
    }
    g.flash=1.25;
@@ -65,8 +66,8 @@ PN.FishNetSim={round,tick,move,matchingGap,eventsAt,eventList,LENGTH,ROCKS};
 if(typeof THREE==='undefined'||!PN.Games)return;
 const T=THREE,G=PN.Games,K=G.kit,W=PN.World,tr=PN.L||((x)=>x);
 const LINE_Z=3.2, TOP_Z=-5.25;
-const help='Drag a seal. Spread for fish; call the same numbered gap for walls.';
-let view,g,seals,netLine,span,meshes,mat,shapes,bands,labels,net,alone,going,life,gl,keys,drags,wait,sendTimer,lastHint,displayT,didEnd;
+const help='Spread for fish. Both seals through the same gap.';
+let view,g,seals,netLine,segments,meshes,mat,shapes,bands,net,alone,going,life,gl,keys,drags,wait,sendTimer,lastHint,displayT,didEnd;
 const box=(x,y,z,sx,sy,sz,material,parent)=>{
  const m=new T.Mesh(shapes.box,material);m.position.set(x,y,z);m.scale.set(sx,sy,sz);parent.add(m);return m;
 };
@@ -91,14 +92,8 @@ function build(){
   oval(seal,color,-.263,.10,.03,.15,.075,.24);oval(seal,color,.263,.10,.03,.15,.075,.24);
   scene.add(seal);return seal;
  });
- span=new Float32Array(3*11);
- const geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(span,3));
- netLine=new T.Line(geo,new T.LineBasicMaterial({color:0xb7ffdf}));netLine.frustumCulled=false;scene.add(netLine);
- labels=[1,2,3].map(n=>{
-  const c=document.createElement('canvas');c.width=c.height=64;const p=c.getContext('2d');
-  p.fillStyle='#e8fbff';p.font='bold 52px sans-serif';p.textAlign='center';p.textBaseline='middle';p.fillText(n,32,34);
-  return new T.SpriteMaterial({map:new T.CanvasTexture(c),transparent:true,depthTest:false,depthWrite:false});
- });
+ netLine=new T.MeshStandardMaterial({color:0xb7ffdf,emissive:0x1c574b,roughness:.8});
+ segments=Array.from({length:10},()=>box(0,.15,0,1,.043,.043,netLine,scene));
 }
 function eventMesh(e){
  const root=new T.Group();
@@ -111,24 +106,25 @@ function eventMesh(e){
    box(atX((lo+hi)/2),.17,0,(hi-lo)*12,.49,.55,mat.rock,root);
    box(atX((lo+hi)/2),.44,-.03,(hi-lo)*12,.08,.48,mat.edge,root);
   };
-  e.gaps.forEach(([x,half],i)=>{
-   rock(previous,x-half);previous=x+half;
-   const label=new T.Sprite(labels[i]);label.position.set(atX(x),.32,0);label.scale.set(.55,.55,1);label.renderOrder=2;root.add(label);
-  });
+  e.gaps.forEach(([x,half])=>{rock(previous,x-half);previous=x+half;});
   rock(previous,1);
  }
  bands.add(root);meshes.set(e.i,root);return root;
 }
-const landscape=()=>window.innerWidth>window.innerHeight;
+const visible=()=>!document.hidden;
 function viewFrame(t,ends){
  const a=gl.clientWidth/Math.max(1,gl.clientHeight);
- const hw=Math.max(6.35,4.5*a),hh=hw/Math.max(.5,a);
+ const hw=Math.max(6.35,4.65*a),hh=hw/Math.max(.3,a);
  const c=view.camera;c.left=-hw;c.right=hw;c.bottom=-hh;c.top=hh;c.updateProjectionMatrix();
  seals.forEach((o,i)=>o.position.set(atX(ends[i]),0,LINE_Z));
  const l=atX(ends[0]),r=atX(ends[1]);
- for(let i=0;i<=10;i++){const f=i/10;span.set([l+(r-l)*f,.15,LINE_Z+.30*4*f*(1-f)],3*i);}
- netLine.geometry.attributes.position.needsUpdate=true;
- netLine.material.color.setHex(/snag|split gaps/i.test(g.feedback)&&g.flash>.48?0xff889c:0xb7ffdf);
+ for(let i=0;i<segments.length;i++){
+  const a=i/segments.length,b=(i+1)/segments.length;
+  const za=LINE_Z+.30*4*a*(1-a),zb=LINE_Z+.30*4*b*(1-b),dx=(r-l)*(b-a);
+  const part=segments[i];part.position.set(l+(r-l)*(a+b)/2,.15,(za+zb)/2);
+  part.scale.x=Math.hypot(dx,zb-za)+.015;part.rotation.y=-Math.atan2(zb-za,dx);
+ }
+ netLine.color.setHex(g.crash?0xff889c:0xb7ffdf);
  const live=new Set();
  for(const e of eventsAt(t)){
   if(e.scored&&e.type==='fish')continue;
@@ -147,21 +143,24 @@ function xAt(event){
 function install(){
  const on=(target,n,fn)=>target.addEventListener(n,fn,{signal:life.signal});
  on(gl,'pointerdown',e=>{
-  if(!going||didEnd||!landscape())return;
+  if(!going||didEnd||!visible())return;
   const want=xAt(e),taken=new Set([...drags.values()].map(d=>d.side));
   const allowed=net?[net.side]:alone?[0]:[0,1];
   const side=allowed.filter(i=>!taken.has(i)).sort((a,b)=>Math.abs(g.endpoints[a]-want)-Math.abs(g.endpoints[b]-want))[0];
   if(side===undefined)return;
   drags.set(e.pointerId,{side,x:want});move(g,side,want);
  });
- on(gl,'pointermove',e=>{const d=drags.get(e.pointerId);if(d&&landscape()){d.x=xAt(e);move(g,d.side,d.x);}});
+ on(gl,'pointermove',e=>{const d=drags.get(e.pointerId);if(d&&going&&!didEnd&&visible()){d.x=xAt(e);move(g,d.side,d.x);}});
  for(const n of ['pointerup','pointercancel','lostpointercapture'])on(gl,n,e=>drags.delete(e.pointerId));
  on(window,'keydown',e=>{
   const k=e.key.length===1?e.key.toLowerCase():e.key;
-  if(going&&!didEnd&&landscape()&&['a','d','ArrowLeft','ArrowRight'].includes(k)){keys.add(k);e.preventDefault();}
+  if(going&&!didEnd&&visible()&&['a','d','ArrowLeft','ArrowRight'].includes(k)){keys.add(k);e.preventDefault();}
  });
  on(window,'keyup',e=>keys.delete(e.key.length===1?e.key.toLowerCase():e.key));
- on(window,'blur',clear);on(document,'visibilitychange',()=>{clear();if(going)snapshot(landscape()&&!document.hidden);});
+ on(window,'blur',clear);on(document,'visibilitychange',()=>{clear();if(going)snapshot(visible());});
+ const resize=()=>{clear();if(W.resize)W.resize();};
+ on(window,'resize',resize);
+ if(window.visualViewport)on(window.visualViewport,'resize',resize);
 }
 const axis=(l,r)=>(keys.has(r)?1:0)-(keys.has(l)?1:0);
 function steer(dt){
@@ -180,7 +179,7 @@ function steer(dt){
 }
 function snapshot(ready){
  if(!G.net||!net)return;
- if(net.side===0)G.net.send('fn',{type:'snap',ready,t:g.t,p:g.endpoints.slice(),s:g.fish,c:g.clears,f:g.feedback,flash:g.flash});
+ if(net.side===0)G.net.send('fn',{type:'snap',ready,t:g.t,p:g.endpoints.slice(),s:g.fish,c:g.clears,f:g.feedback,flash:g.flash,crash:g.crash});
  else G.net.send('fn',{type:'pos',ready,x:g.endpoints[1]});
 }
 function receive(m){
@@ -195,6 +194,7 @@ function receive(m){
  }else if(net.side===1&&m.type==='snap'&&Number.isFinite(m.t)&&m.t>=g.t&&Array.isArray(m.p)&&m.p.length===2&&m.p.every(Number.isFinite)){
   net.ready=m.ready;
   g.t=clamp(m.t,0,LENGTH);g.fish=clamp(m.s|0,0,96);g.clears=clamp(m.c|0,0,ROCKS);
+  g.crash=m.crash==='hit'||m.crash==='split'?m.crash:'';
   g.feedback=typeof m.f==='string'?m.f.slice(0,40):'';g.flash=Number.isFinite(m.flash)?clamp(m.flash,0,1.25):0;
   g.endpoints[0]=clamp(m.p[0],BANK,1-BANK-SEAL_GAP);move(g,1,g.endpoints[1]);
   if(!drags.size&&!axis('a','d')&&!axis('ArrowLeft','ArrowRight'))move(g,1,m.p[1]);
@@ -206,7 +206,7 @@ G.ext.fishnet={
  view:()=>view,
  start(){
   if(!view)build();g=round();const vs=G.versusInfo();
-  net=vs?.coop?{side:vs.me?1:0,ready:false,x:.71}:null;
+  net=vs?.coop?{side:vs.me?1:0,ready:true,x:.71}:null;
   alone=!!G.fishnetSolo;G.fishnetSolo=false;G.lastCo=null;going=false;didEnd=false;
   gl=document.getElementById('gl');life=new AbortController();keys=new Set();drags=new Map();sendTimer=0;displayT=0;lastHint='';wait=null;
   install();K.time(LENGTH);viewFrame(0,g.endpoints);
@@ -215,7 +215,7 @@ G.ext.fishnet={
  pointer(){}, // main canvas keeps its usual pointer capture; this game needs the original pointer IDs
  remote:receive,
  update(dt,playing){
-  const ready=landscape()&&!document.hidden;
+  const ready=visible();
   if(!ready)clear();
   const canPlay=ready&&(!net||net.ready);
   if(going&&(playing||didEnd)){
@@ -229,13 +229,12 @@ G.ext.fishnet={
    sendTimer-=dt;
    if(net&&(sendTimer<=0||wait!==ready||(playing&&g.t>=LENGTH))){snapshot(ready);sendTimer=.065;wait=ready;}
    K.score(g.fish,true);K.time(Math.ceil(LENGTH-g.t));
-   if(playing&&g.t>=LENGTH){didEnd=true;K.over(tr('{0} of {1} walls cleared',g.clears,ROCKS));}
-   if(!ready)text('Turn your phone sideways to play.');
-   else if(net&&!net.ready)text('Waiting for your friend to turn their phone sideways.');
+   if(playing&&(g.crash||g.t>=LENGTH)){didEnd=true;clear();displayT=g.t;K.over(g.crash?tr(g.feedback):tr('{0} of {1} walls cleared',g.clears,ROCKS));}
+   if(net&&!net.ready)text('Waiting for your friend to return.');
    else if(g.flash>.55)text(g.feedback);
    else{
     const e=eventsAt(g.t).find(x=>!x.scored);
-    text(e?.type==='rock'?'Call the same gap!':e?.type==='fish'?(e.x<.5?'Shoal on the left':'Shoal on the right'):help);
+    text(e?.type==='rock'?'Pick the same gap!':e?.type==='fish'?(e.x<.5?'Shoal on the left':'Shoal on the right'):help);
    }
   }
   viewFrame(net?.side===1?displayT:g.t,g.endpoints);
