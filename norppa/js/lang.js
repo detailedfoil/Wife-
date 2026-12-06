@@ -970,7 +970,7 @@
     'Too hot!': 'Liian kuuma!',
     'Too cold!': 'Liian kylmä!',
     'Blackjack': 'Blackjack',
-    'Beat the dealer without going over 21. Cash out when you like.': 'Voita jakaja menemättä yli 21:n. Kotiuta voitot milloin haluat.',
+    'Five hands against the dealer. Every win adds to your take home, and winning all five is a jackpot.': 'Viisi kättä jakajaa vastaan. Jokainen voitto kasvattaa mukaan saamaasi, ja kaikki viisi voittoa on jättipotti.',
     'A third': 'Kolmannes',
     'How much to bet': 'Panoksen suuruus',
     'All in': 'Kaikki peliin',

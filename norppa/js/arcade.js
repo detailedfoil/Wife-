@@ -1278,7 +1278,7 @@
      a minute, like the other games, and bolder betting pays about the same on average but far more often ends with nothing.
      The dealer is quick and the next bet is ready the moment a hand is over, so a hand takes about four seconds. */
   const bj = (() => {
-    /* Five-hand table (developer mode for now, 6 Dec 2026): a visit is five hands. There are no bets. Finishing pays at least TAKE_MIN tokens (less if
+    /* Five-hand table (live for everyone since 6 Dec 2026; the old betting table below is kept but no longer used): a visit is five hands. There are no bets. Finishing pays at least TAKE_MIN tokens (less if
        she cashes out early, in step with the hands played), every hand won adds TAKE_WIN and every tie TAKE_TIE, and winning all five adds TAKE_JACKPOT.
        Hands themselves play exactly as before. Simulated: about 43% of hands are won, 9% tied, so a visit takes home about 43 tokens on average (about 24 coins at
        0.5 a token and the usual +10% from mood and helpers), most between 23 and 62, and one visit in 67 is the jackpot (225 tokens, about 125 coins).
@@ -1473,7 +1473,7 @@
         if (!view) build();
         cast(view, 0.62, true);
         face(0);
-        five = !!(PN.isDev && PN.isDev()); handNo = handsDone = wins = ties = 0;
+        five = true; handNo = handsDone = wins = ties = 0;
         stack = START; bet = 0; frac = 0; you = []; house = []; mode = 'bet'; hide = true; lock = 0; wait = 0;
         shownYou = shownHouse = dealt = 0; flipHole = false; fresh.clear();
         msg = five ? tr('Five hands. Every hand you win adds to your take home, and a finished table pays at least {0} tokens.', TAKE_MIN) : tr('You have {0} tokens. Place a bet.', START);

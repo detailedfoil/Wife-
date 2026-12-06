@@ -25,8 +25,8 @@
      'start' runs when play begins (after the 3-2-1); the rest when the game calls K.beat(name) at that moment.
      demo: the little hand in the card (swipe, tap, drag, flick); at: top or bottom, so the card does not cover the action.
      Seal Seat Shuffle has its own two-bus tutorial in arcade.js. */
-  /* Blackjack's five-hand table (developer mode) has its own tutorial, so players who know the old table are shown the new one once. */
-  const tutId = (id) => (id === 'bj' && PN.isDev && PN.isDev() ? 'bj5' : id);
+  /* Blackjack's five-hand table has its own tutorial, so players who know the old table are shown the new one once. */
+  const tutId = (id) => (id === 'bj' ? 'bj5' : id);
   const TUTORIALS = {
     ball: {
       start: { do: 'swipe', demo: 'swipe', at: 'top', lines: [PN.Theme?.geezer ? 'Slide your finger left or right to move the seal.' : 'Slide left or right, or use the arrow keys or A/D.', 'Get under the ball and keep it bouncing on {seal}\'s nose!'] },
