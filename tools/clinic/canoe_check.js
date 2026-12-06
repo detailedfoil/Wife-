@@ -92,8 +92,8 @@ const paddle = (p, secs, pads, period = 550) => p.evaluate(([secs, pads, period]
   await a.waitForTimeout(3000);
   const d1 = await sim(a);
   check('with no paddling the canoe keeps drifting downstream', d1.y > d0.y + 1, (d1.y - d0.y).toFixed(1) + ' m in 3 s');
-  check('three lives on screen', await a.evaluate(() => document.querySelectorAll('.cn-lives i.on').length === 3));
-  // jump ahead to the stretch with logs, rocks and ice (a test shortcut), then paddle blind until all three lives are gone
+  check('no hearts on screen (one crash ends the trip)', await a.evaluate(() => !document.querySelector('.cn-lives') && PN.Games.ext.canoe.peek().lives === 1));
+  // jump ahead to the stretch with logs, rocks and ice (a test shortcut), then paddle blind until the first crash
   await a.evaluate(() => { const s = PN.Games.ext.canoe.peek(), y = 330; s.y = s.prev.y = y; s.x = s.prev.x = s.river.safe(y); s.h = s.prev.h = 0; s.vx = 0; s.vy = 4; });
   await a.waitForTimeout(1500);
   const things = await a.evaluate(() => { const s = PN.Games.ext.canoe.peek(); let o = 0, f = 0; for (let i = 27; i < 36; i++) { const g = s.river.seg(i); o += g.obs.length; f += g.fish.length; } return { o, f }; });
@@ -103,11 +103,11 @@ const paddle = (p, secs, pads, period = 550) => p.evaluate(([secs, pads, period]
   for (let i = 0; i < 90; i++) {
     await paddle(a, 1, [0, 1]);
     const st = await a.evaluate(() => { const s = PN.Games.ext.canoe.peek(); return { lives: s.lives, over: s.over, imm: s.imm }; });
-    if (!lostShot && st.lives < 3 && st.imm > 1.2) { lostShot = true; await shot(a, 'canoe_hit'); }
+    if (!lostShot && st.over) { lostShot = true; await shot(a, 'canoe_hit'); }
     if (st.over) break;
   }
   const end = await sim(a);
-  check('hitting obstacles costs lives and the third ends the run', await a.evaluate(() => PN.Games.ext.canoe.peek().over), 'at ' + Math.round(end.dist) + ' m');
+  check('the first crash into an obstacle ends the trip', await a.evaluate(() => PN.Games.ext.canoe.peek().over), 'at ' + Math.round(end.dist) + ' m');
   check('the result card shows the canoe lines', await until(a, () => !!document.querySelector('#modalCard .cn-result'), 8000));
   await a.waitForTimeout(700);
   const res = await a.evaluate(() => document.querySelector('#modalCard').innerText);

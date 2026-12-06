@@ -161,33 +161,39 @@ function pilot(s, secs, slack = 0) {
 // 13. a careful player gets far; the river is playable all the way into the winding stretch
 {
   const lost = [], far = [], fish = [];
-  for (let k = 1; k <= 12; k++) { const s = pilot(Sim.make(k * 7777 >>> 0), 200); lost.push(3 - s.lives); far.push(Math.round(s.dist)); fish.push(s.fish); }
+  for (let k = 1; k <= 12; k++) { const s = pilot(Sim.make(k * 7777 >>> 0, { lives: 3 }), 200); lost.push(3 - s.lives); far.push(Math.round(s.dist)); fish.push(s.fish); }
   const deep = far.filter((d) => d > 750).length;
-  ok(deep >= 9, 'a steady pilot reaches the winding stretch on most rivers', far.join(' '));
+  ok(deep >= 9, 'a steady pilot (given spare lives) reaches the winding stretch on most rivers', far.join(' '));
   ok(fish.every((n) => n >= 8), 'and catches fish on the way', fish.join(' '));
   console.log('     lives lost by the pilot: ' + lost.join(' '));
+  // the real game has one life: the same pilot still gets well into the obstacles before its one crash
+  const one = []; for (let k = 1; k <= 12; k++) one.push(Math.round(pilot(Sim.make(k * 7777 >>> 0), 200).dist));
+  ok(one.every((d) => d > 300), 'with one life the steady pilot still gets past the start of the obstacles every time', one.join(' '));
 }
 // 14. hitting things: a life each, a safe moment after, and the end
 {
-  const s = Sim.make(4242); const hits = []; let overAt = null;
+  const s = Sim.make(4242, { lives: 3 }); const hits = []; let overAt = null;
   for (let i = 0; i < 60 * 240 && !s.over; i++) {
     if (i % 33 === 0) { Sim.stroke(s, 0); Sim.stroke(s, 1); }
     Sim.step(s);
     s.events.forEach((e) => { if (e.type === 'hit') hits.push(s.t); if (e.type === 'over') overAt = s.t; }); s.events.length = 0;
   }
-  ok(hits.length === 3 && s.lives === 0 && s.over && overAt, 'paddling straight ahead blind loses all 3 lives and ends the run', hits.map(f2).join(', ') + ' s');
+  ok(hits.length === 3 && s.lives === 0 && s.over && overAt, '(with 3 lives) paddling straight ahead blind loses all 3 and ends the run', hits.map(f2).join(', ') + ' s');
   ok(hits.every((t, i) => !i || t - hits[i - 1] >= Sim.IMM - 0.01), 'after a hit the canoe is safe for ' + Sim.IMM + ' s');
   ok(Sim.stroke(s, 0) === null, 'no paddling after the run is over');
   // the thing it crashed into sinks: a canoe parked on it is not pushed or hurt again
   {
-    const c = Sim.make(99); c.y = c.prev.y = 300; c.x = c.prev.x = c.river.safe(300); c.h = c.prev.h = 0; c.vx = 0; c.vy = 3;
+    const c = Sim.make(99, { lives: 3 }); c.y = c.prev.y = 300; c.x = c.prev.x = c.river.safe(300); c.h = c.prev.h = 0; c.vx = 0; c.vy = 3;
     const sg = c.river.seg(Math.floor(302 / c.river.SEG)), rock = { kind: 'rock', id: 77777, x: c.x, y: 302, r: 0.7, circles: [[c.x, 302, 0.7]] };
     sg.obs.push(rock); let hitIds = [];
     for (let i = 0; i < 60 * 6; i++) { if (i % 20 === 0) { Sim.stroke(c, 0); Sim.stroke(c, 1); } Sim.step(c); c.events.forEach((e) => { if (e.type === 'hit') hitIds.push(e.id); }); c.events.length = 0; }
     ok(rock.sunk && hitIds.length === 1 && hitIds[0] === 77777 && c.lives === 2 && c.y > 306, 'a rock the canoe crashes into sinks, so the canoe paddles on over it', 'hits ' + hitIds.join(',') + ', at ' + c.y.toFixed(1) + ' m');
   }
   const fishBefore = Sim.make(4242);
-  ok(fishBefore.lives === 3 && fishBefore.fish === 0, 'a new run starts with 3 lives and no fish');
+  ok(fishBefore.lives === 1 && fishBefore.fish === 0, 'a new run has one life (one crash ends it) and no fish');
+  const b = Sim.make(4242); let crashes = 0;
+  for (let i = 0; i < 60 * 240 && !b.over; i++) { if (i % 33 === 0) { Sim.stroke(b, 0); Sim.stroke(b, 1); } Sim.step(b); b.events.forEach((e) => { if (e.type === 'hit') crashes++; }); b.events.length = 0; }
+  ok(b.over && crashes === 1, 'paddling straight ahead blind: the first crash ends the trip', Math.round(b.dist) + ' m');
 }
 // 15. pay: simulated players of different skill earn about 30 coins a minute (data.js pay, before the shared game boost)
 {

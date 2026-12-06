@@ -93,7 +93,7 @@ const paddleAt = (p, start, secs, period, offset, key) => p.evaluate(([start, se
   check('both phones show the canoe in about the same place (within what one network trip covers)', sep < 0.25 * speedNow + 0.8, sep.toFixed(2) + ' m apart');
   const jump = (await b.evaluate(() => PN.Games.ext.canoe.netInfo())).jump;
   console.log('     largest correction on the guest so far: ' + jump.toFixed(2) + ' m');
-  // into the obstacles (a test shortcut on the host) and paddle blind until all three lives are gone
+  // into the obstacles (a test shortcut on the host) and paddle blind until the canoe crashes
   await a.evaluate(() => { const s = PN.Games.ext.canoe.peek(), y = 340; s.y = s.prev.y = y; s.x = s.prev.x = s.river.safe(y); s.h = s.prev.h = 0; s.vx = 0; s.vy = 5; });
   const s2 = Date.now() + 300;
   let over = false;
@@ -101,7 +101,7 @@ const paddleAt = (p, start, secs, period, offset, key) => p.evaluate(([start, se
     await Promise.all([paddleAt(a, s2 + i * 1500, 1.5 * (i + 1) + 0.3, 550, 0, ' '), paddleAt(b, s2 + i * 1500, 1.5 * (i + 1) + 0.3, 550, 30, ' ')]).catch(() => {});
     over = await a.evaluate(() => !PN.Games.active || PN.Games.ext.canoe.peek().over);
   }
-  check('three hits end the run on the host', over);
+  check('a crash ends the run on the host', over);
   check('and on the guest too', await until(b, () => !PN.Games.active || PN.Games.ext.canoe.peek().over, 4000));
   const cards = await Promise.all([a, b].map((p) => until(p, () => !!document.querySelector('#modalCard .cn-result'), 20000)));
   check('both get the canoe result card', cards.every(Boolean), cards.every(Boolean) ? '' : JSON.stringify(await Promise.all([a, b].map((p) => p.evaluate(async () => ({ active: PN.Games.active, tut: !!document.querySelector('.g-tut:not([hidden])') && document.querySelector('.g-tut:not([hidden])').innerText.slice(0, 50), modal: !document.getElementById('modal').hidden && document.querySelector('#modalCard').innerText.slice(0, 80), frames: await new Promise((r) => { let n = 0; const t0 = performance.now(); const f = () => { n++; if (performance.now() - t0 < 600) requestAnimationFrame(f); else r(n); }; requestAnimationFrame(f); setTimeout(() => r(n), 1500); }), hidden: document.hidden, s: PN.Games.ext.canoe.peek() && { over: PN.Games.ext.canoe.peek().over, lives: PN.Games.ext.canoe.peek().lives } }))))));
