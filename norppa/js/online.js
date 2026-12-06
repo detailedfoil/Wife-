@@ -744,6 +744,7 @@
     get friend() { return friend ? friend.p : null; },
     get host() { return !!room && amHost(); },
     racing: () => !!(race && (race.state === 'on' || race.state === 'over')),
+    raceOk: (id) => !!RACE_GAMES[id],              // games that can be raced against a friend
     coopOk: (id) => !!COOP_GAMES[id],              // co-op games that can be played online yet
     myEnd, verdict,
     /* A game tapped on the Play tab while a friend is in the room: nobody plays alone in a room. The host's tap starts a race with

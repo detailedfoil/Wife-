@@ -66,7 +66,7 @@ const closeModals = async (p) => { for (let i = 0; i < 6; i++) { await p.evaluat
   await a.evaluate(() => { PN.Game.openSheet ? PN.Game.openSheet('play') : PN.UI.openSheet('play'); });
   await a.waitForTimeout(900);
   const row = await a.evaluate(() => ({ shelf: [...document.querySelectorAll('#sheetBody .shelf')].map((x) => x.textContent).join('|'), row: !!document.querySelector('#sheetBody [data-id="stackco"]') }));
-  check('Play tab (developer mode): a Play together group with the co-op game', row.row && /Play together|Pelaa yhdessä/.test(row.shelf), JSON.stringify(row));
+  check('Play tab (developer mode): the co-op game is in the Play list, not a separate group', row.row && !/Play together|Pelaa yhdessä/.test(row.shelf), JSON.stringify(row));
   await shot(a, 'coop_play_tab');
   await a.evaluate(() => { PN.UI.closeSheet(); PN.Game.startGame('stackco'); });
   await a.waitForTimeout(700);

@@ -94,6 +94,8 @@
     'Longest run of perfect scoops in a row: {0}': 'Pisin täydellisten pallojen putki: {0}',
     'Your friend left part way, so you finished it on your own.': 'Kaverisi lähti kesken, joten teit jäätelön loppuun yksin.',
     'Play together': 'Pelaa yhdessä',
+    'Co-op': 'Yhteispelit',
+    'Competitive': 'Kilpailu',
     'Two seals, one game: take turns with a friend online, or pass one phone.': 'Kaksi norppaa, yksi peli: vuorotelkaa kaverin kanssa verkossa tai antakaa yhtä puhelinta vuorotellen.',
     /* ---------- leaderboards (30 Nov 2026) ---------- */
     'Leaderboard': 'Tulostaulu',
