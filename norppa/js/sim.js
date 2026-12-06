@@ -1019,7 +1019,7 @@
     const goals = [], games = [];
     const score = (id) => { const t = dailyTarget(dailyAbility(state, id)); games.push(id); goals.push({ t: 'score', game: id, n: t, p: 0, claimed: false }); };
     if (pool.length) { const i = pick % pool.length; score(pool[i]); pool = pool.filter((id) => id !== pool[i]); }
-    if (pool.length) score(pool[(pick >> 5) % pool.length]);
+    if (pool.length) score(pool[(pick >>> 5) % pool.length]);
     const plays = () => goals.push({ t: 'plays', n: c.games < 15 ? 2 : 3, base: c.games, claimed: false });
     const feed = () => goals.push({ t: 'feed', n: 2, base: c.feeds, claimed: false }), pet = () => goals.push({ t: 'pet', n: 5, base: c.pets, claimed: false });
     if (goals.length === 0) { plays(); feed(); pet(); }          // nothing played yet that can be scored: play, feed and pet
