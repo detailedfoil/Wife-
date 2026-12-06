@@ -1507,7 +1507,8 @@
        sits on the tower top and watches. Online, the active phone decides each drop at the moment of the tap and sends the turn number and
        the exact slide position; both phones then run the same rules on the same tower. The watching phone starts each slide one round
        trip late, so its scoop is where the active player's was when the drop arrives. */
-    let co = null, mate = null, rig2 = null, riderRig = null, watchRig = null, whopT = 1;
+    let co = null, mate = null, rig2 = null, riderRig = null, watchRig = null, whopT = 1, popT = 1;
+    const rigBase = new Map();                         // each seal's normal size, for the pop when she appears
     const wat = new T.Vector3(), wfrom = new T.Vector3(), wto = new T.Vector3(), oldAt = new T.Vector3();
 
     function floe(w, d, n) {
@@ -1706,14 +1707,16 @@
       if (!co.el) return;
       co.el.classList.remove('nudge'); void co.el.offsetWidth; co.el.classList.add('nudge');
     }
-    /* A new scoop is sliding. If the turn has passed to the other seal, the two swap places with a hop and a soft chime. */
+    /* A new scoop is sliding. If the turn has passed to the other seal, only the seal whose turn it is shows (owner, 6 Dec 2026):
+       the last one vanishes in a puff where she stood and the new one pops up there and hops onto the scoop, with a soft chime. */
     function coTurn() {
       const rider = coRigOf(co.active);
       if (rider !== riderRig) {
         oldAt.copy(at);
         riderRig = rider; watchRig = rider === view.rig ? rig2 : view.rig;
-        from.copy(wat); at.copy(wat); hopT = 0;
-        wfrom.copy(oldAt); wat.copy(oldAt); whopT = 0;
+        puffs.emit(oldAt.x, oldAt.y + 0.3, oldAt.z, 12, 1.4, 0.09, 0.5, 2);
+        from.copy(oldAt); at.copy(oldAt); hopT = 0; popT = 0;
+        wfrom.copy(oldAt); wat.copy(oldAt); whopT = 1;
         A.play('word');
         if (co.el) { co.el.classList.remove('swap'); void co.el.offsetWidth; co.el.classList.add('swap'); }
       }
@@ -1787,7 +1790,7 @@
       coFriend(cfg.friend);
       rig2.visible = true;
       riderRig = coRigOf(0); watchRig = riderRig === view.rig ? rig2 : view.rig;
-      wat.set(-0.5, 0, 0.5); whopT = 1;
+      wat.set(-0.5, 0, 0.5); whopT = 1; popT = 1; rigBase.clear(); rigBase.set(view.rig, view.rig.scale.x); rigBase.set(rig2, rig2.scale.x);
       const el = co.el = document.createElement('div');
       el.setAttribute('role', 'status');
       document.getElementById('gamehud').appendChild(el);
@@ -1839,7 +1842,7 @@
         else if (n === turn + 1) { co.pending = { n, p, t }; co.early = (co.early || 0) + 1; }    // it beat this phone's own (delayed) start of that scoop
       },
       stop() { if (co && co.el) co.el.remove(); if (co) co.el = null; },
-      coInfo: () => (co ? { active: co.active, me: co.me, solo: co.solo, turn, mode, points: co.points, layers: score, pl: co.pl, best: co.best, jump: co.jump, log: co.log, early: co.early || 0, dbg: co.dbg, top: top && [top.x, top.z, top.w, top.d] } : null),   // for the tests
+      coInfo: () => (co ? { active: co.active, me: co.me, solo: co.solo, turn, mode, points: co.points, layers: score, pl: co.pl, best: co.best, jump: co.jump, log: co.log, early: co.early || 0, dbg: co.dbg, seals: (view.rig.visible ? 1 : 0) + (rig2 && rig2.visible ? 1 : 0), top: top && [top.x, top.z, top.w, top.d] } : null),   // for the tests
       pointer(type) { if (type === 'down') drop(); },
       key(k) { if (k === ' ' || k === 'Enter' || k === 'ArrowDown' || k === 'ArrowUp') drop(); },
       update(dt, playing) {
@@ -1924,7 +1927,14 @@
           at.lerpVectors(from, to, e); at.y += Math.sin(PI * hopT) * 0.55;
         } else at.copy(to);
         (co ? riderRig : view.rig).position.copy(at);
-        if (co) {                                     // the watching seal sits at the front corner of the tower top
+        if (co) {                                     // only the seal whose turn it is shows; she pops up when the turn comes to her
+          if (!rigBase.has(riderRig)) rigBase.set(riderRig, riderRig.scale.x);
+          if (popT < 1) popT = Math.min(1, popT + dt / 0.28);
+          const k = popT < 1 ? 1 + 1.7 * Math.pow(popT - 1, 3) + 0.7 * Math.pow(popT - 1, 2) : 1;   // a little overshoot, then settle
+          riderRig.scale.setScalar(rigBase.get(riderRig) * Math.max(0.05, k));
+          riderRig.visible = true; watchRig.visible = false;
+        }
+        if (co) {                                     // (the watching seal still keeps its place, hidden, for the reactions code)
           const d = Math.min(0.5, 0.33 * Math.min(top.w, top.d));
           wto.set(top.x - d * 0.7, top.y, top.z + d * 0.7);
           if (whopT < 1) {

@@ -64,6 +64,7 @@
     'Sync bonus': 'Tahtibonus',
     '{0} points': '{0} pistettä',
     'Lives': 'Elämät',
+    'Each of you plays on your own phone. Make a room, or join your friend\u2019s.': 'Kumpikin pelaa omalla puhelimellaan. Tee huone tai liity kaverisi huoneeseen.',
     'You each hold one paddle of the same canoe. One shared score, no winner.': 'Kumpikin pitää yhtä saman kanootin melaa. Yhteiset pisteet, ei voittajaa.',
     '{0} had to go. You hold both paddles now.': '{0} joutui lähtemään. Nyt pidät molempia meloja.',
     'Space, A, D or arrows': 'Välilyönti, A, D tai nuolet',

@@ -1,5 +1,5 @@
 // Ice Cream Stack Co-op (developer mode): two seals take turns on one tower.
-// 1. Two seals, one phone: turns alternate, both seals' scoops count, a miss ends it with the co-op result card.
+// 1. The Play tab row and the pick card: online only (the owner removed two seals on one phone, 6 Dec 2026).
 // 2. Online, two players on one machine (localhost rooms use a BroadcastChannel; the second player's storage is prefixed so it is
 //    another seal), with a pretend network delay and jitter on every message: both towers stay identical, the watcher's scoop
 //    hardly jumps when the friend's drop arrives, only the active player can drop, a double tap drops once, and when the friend
@@ -71,34 +71,8 @@ const closeModals = async (p) => { for (let i = 0; i < 6; i++) { await p.evaluat
   await a.evaluate(() => { PN.UI.closeSheet(); PN.Game.startGame('stackco'); });
   await a.waitForTimeout(700);
   await shot(a, 'coop_pick');
-  await clickWhen(a, L('Two seals, one phone', 'Kaksi norppaa'));
-  check('one phone: the game starts', await until(a, () => PN.Games.active === 'stackco', 6000));
-  await until(a, () => PN.Games.ext.stackco.peek() != null, 6000);
-  // the first-time tutorial: the first scoop waits over the tower for a tap
-  await until(a, () => !!document.querySelector('.g-tut:not([hidden])'), 6000);
-  await a.waitForTimeout(400);
-  await shot(a, 'coop_tutorial');
-  await a.mouse.click(W / 2, H / 2);
-  const seq = [];
-  for (let i = 0; i < 6; i++) {
-    await until(a, () => PN.Games.ext.stackco.peek() != null, 6000);
-    const before = await info(a); seq.push(before.active);
-    if (i === 3) await shot(a, 'coop_onephone_turn');
-    await dropNear(a, i % 2 ? 0.0 : 0.25);
-    await a.waitForTimeout(450);
-  }
-  const mid = await info(a);
-  // the tutorial's tap dropped the first scoop (the first seal's), so the loop starts on the second seal's turn
-  check('one phone: turns alternate between the seals', seq.join('') === '101010', seq.join(''));
-  check('one phone: both seals\' scoops count', mid.pl[0].placed === 4 && mid.pl[1].placed === 3, JSON.stringify(mid.pl));
-  await a.waitForTimeout(600);
-  // miss on purpose: tap at the far end of the slide
-  await until(a, () => PN.Games.ext.stackco.peek() != null, 6000);
-  await dropNear(a, 2.8);
-  const over = await until(a, () => !document.getElementById('modal').hidden && !!document.querySelector('#modalCard .co-result'), 12000);
-  check('one phone: a miss ends it, and the result card shows both seals', over);
-  await a.waitForTimeout(600);
-  await shot(a, 'coop_onephone_result');
+  const acts = await a.evaluate(() => [...document.querySelectorAll('#modalCard button')].map((b) => b.textContent.trim()));
+  check('the pick card offers online play only (no two seals on one phone)', acts.some((t) => /online|verkossa/i.test(t)) && !acts.some((t) => /one phone|yksi puhelin|Kaksi norppaa/i.test(t)), acts.join(' | '));
   await closeModals(a);
 
   /* ---------- 2. Online ---------- */
@@ -126,7 +100,7 @@ const closeModals = async (p) => { for (let i = 0; i < 6; i++) { await p.evaluat
   await tap(b); await b.waitForTimeout(250);
   const gi2 = await info(b);
   check('online: the guest\'s tap on the host\'s turn does nothing', gi.active === 0 && gi2.layers === gi.layers && gi2.turn === gi.turn, JSON.stringify([gi.active, gi.layers, gi2.layers]));
-  const jumps = [], same = [];
+  const jumps = [], same = [], seen = [];
   for (let i = 0; i < 8; i++) {
     const host = i % 2 === 0, p = host ? a : b, other = host ? b : a;
     await until(p, () => PN.Games.ext.stackco.peek() != null && PN.Games.ext.stackco.coInfo().active === PN.Games.ext.stackco.coInfo().me, 9000);
@@ -134,10 +108,12 @@ const closeModals = async (p) => { for (let i = 0; i < 6; i++) { await p.evaluat
     await dropNear(p, [0.3, -0.2, 0.0, 0.15, 0.0, -0.25, 0.1, 0.0][i], i === 4);   // drop 5 is a double tap
     await until(other, (n) => { const c = PN.Games.ext.stackco.coInfo(); return c && c.layers >= n; }, 4000, i + 1); await other.waitForTimeout(250);
     const [ia, ib] = [await info(a), await info(b)];
+    seen.push(ia.seals, ib.seals);
     same.push(JSON.stringify(ia.top) === JSON.stringify(ib.top) && ia.points === ib.points && ia.layers === ib.layers);
     if (ia.layers !== i + 1 || ib.layers !== i + 1) same.push(false);
     jumps.push(+(host ? ib.jump : ia.jump || 0).toFixed(3)); if (process.env.DEBUG) console.log('   ', i, JSON.stringify(host ? ib.dbg : ia.dbg));
   }
+  check('online: only the seal whose turn it is shows', seen.every((n) => n === 1), seen.join(''));
   check('online: both towers are identical after every drop, a double tap drops once', same.every(Boolean), same.map((x) => (x ? 1 : 0)).join(''));
   const worst = Math.max(...jumps);
   if (process.env.DEBUG) { const la = (await info(a)).log, lb = (await info(b)).log; console.log('A', JSON.stringify(la)); console.log('B', JSON.stringify(lb)); }
