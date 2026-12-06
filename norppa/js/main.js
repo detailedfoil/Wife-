@@ -111,15 +111,13 @@
     A.setMusic(state.settings.music);
     A.setInstrument(state.settings.instrument);
     W.skyMode = Q.get('sky') || state.settings.sky;
-    // Developer mode (player feedback 29 Nov): 'local' is the real sky and weather where the player is; anywhere else it falls back to Inari and Tampere.
-    const here = state.dev && state.settings.sky === 'local' && state.settings.place;
-    if (!state.dev && W.skyMode === 'local') W.skyMode = 'live';
+    // 'local' is the real sky and weather where the player is; anywhere else it falls back to Inari and Tampere.
+    const here = state.settings.sky === 'local' && state.settings.place;
     if (PN.Astro.setPlace) PN.Astro.setPlace(here || null);
     document.documentElement.classList.toggle('lefty', state.settings.hand === 'left');   // games keep their bars away from the playing hand (PN.lefty)
   }
   /* Ask the phone where it is; if that is refused or fails, ask for a town and look it up. The spot is kept rounded to about a kilometre. */
   G.localSky = async function () {
-    if (!state.dev) return;
     A.play('tap');
     const spot = await new Promise((done) => {
       if (!navigator.geolocation) return done(null);
@@ -1219,7 +1217,7 @@
     seal.halt();
     // Developer mode (player feedback 29 Nov): the player picks Löyly or the sauna, side by side with a picture of each. Dave's bath stays as it is.
     let which = 'sauna';
-    if (state.dev && !(PN.Theme && PN.Theme.geezer) && PN.Games.ext.loyly) {
+    if (!(PN.Theme && PN.Theme.geezer) && PN.Games.ext.loyly) {
       which = again && saunaPick ? saunaPick : await pickSauna();
       if (!which || blocked() || bedBusy || PN.Games.active) return;
       saunaPick = which;
@@ -1346,8 +1344,8 @@
     const g = PN.GAMES[id], title = tr(g.title), cost = S.price(state, g.price);
     if (state.coins < cost) { A.play('nope'); UI.toast(tr('Not enough coins yet. Games and dives earn more.'), 'coin', 'bad'); return; }
     // Developer mode (player feedback 29 Nov): a few seconds of the game playing, so you can see it before you buy it.
-    const clip = state.dev ? '<video class="game-peek" src="art/previews/' + id + '.mp4" autoplay muted loop playsinline preload="auto" onerror="this.remove()"></video>' : '';
-    const back = state.dev ? '<p class="note">' + tr('Changed your mind? You can lock it again for every coin back within a day, once.') + '</p>' : '';
+    const clip = '<video class="game-peek" src="art/previews/' + id + '.mp4" autoplay muted loop playsinline preload="auto" onerror="this.remove()"></video>';
+    const back = '<p class="note">' + tr('Changed your mind? You can lock it again for every coin back within a day, once.') + '</p>';
     const v = await UI.modal({ title, html: clip + '<p>' + tr(g.text, UI.esc(state.name)) + '</p><p><b>' + tr('Unlock {0} for {1} coins?', title, g.price) + (state.dev ? ' · ' + tr('Free') : '') + '</b></p>' + back, actions: [{ label: tr('Unlock'), value: 1 }, { label: tr('Not now'), value: 0 }] });
     if (v !== 1) return;
     const r = S.unlockGame(state, id);
@@ -1422,7 +1420,7 @@
     if (!r) return;
     if (id === 'sauna' || id === 'loyly') { await saunaResult(r); return; }
     const gm = PN.GAMES[id], lost = gm.low && !score;      // a timed game: the score is the seconds it took, and none means it was lost
-    const lbNew = !!(PN.Board && PN.Board.played(state, id, score)), boards = state.dev && PN.Board && PN.Board.has(id) && !(PN.Theme && PN.Theme.geezer);   // leaderboards: developer mode only for now
+    const lbNew = !!(PN.Board && PN.Board.played(state, id, score)), boards = PN.Board && PN.Board.has(id) && !(PN.Theme && PN.Theme.geezer);   // leaderboards: developer mode only for now
     seal.gesture(lost ? 'sad' : r.best ? 'happy' : 'clap'); A.play(lost ? 'sad' : r.best ? 'award' : 'coin');
     const title = tr(gm.title);
     const unit = tr((state.settings.mumMode && gm.mumUnit) || gm.unit || (id === 'catch' ? 'fish caught' : (score === 1 ? 'bounce' : 'bounces')));
@@ -1537,7 +1535,7 @@
   }
   G.buy = function (id, target, confirmed) {
     if (PN.items[id] && PN.items[id].kind === 'wear' && target === undefined && (state.pups.length || cosmeticVisitors().length)) return G.cosmetic(id);
-    if (state.dev && !confirmed && PN.items[id] && (PN.items[id].kind === 'decor' || PN.items[id].kind === 'wear') && buyPeek(id, target)) return;
+    if (!confirmed && PN.items[id] && (PN.items[id].kind === 'decor' || PN.items[id].kind === 'wear') && buyPeek(id, target)) return;
     const cost = PN.items[id] && PN.items[id].price != null ? S.price(state, PN.items[id].price) : null, r = S.buy(state, id, target), it = PN.items[id];
     if (r.ok && PN.Track) PN.Track.buy(id, it.kind, cost);
     if (!r.ok) {
