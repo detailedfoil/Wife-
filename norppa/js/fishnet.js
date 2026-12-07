@@ -74,10 +74,17 @@ function move(g,side,x){
  const [left,right]=g.endpoints;
  g.endpoints[side]=side===0?clamp(x,BANK,right-SEAL_GAP):clamp(x,left+SEAL_GAP,1-BANK);
 }
+// Match Fish Rain's roughly two-thirds of a second across the full lane, not its world scale.
+const SWIM_SPEED=(1-2*BANK)*7.5/5;
+function swim(g,side,target,dt){
+ const x=g.endpoints[side],limit=SWIM_SPEED*dt;
+ const step=(target-x)*(1-Math.exp(-12*dt));
+ move(g,side,x+clamp(step,-limit,limit));
+}
 function eventsAt(t){
  return eventList.flatMap(([at,type,x,dur,half,log],i)=>t>=at&&t<at+dur+tail()?[{at,type,x,dur,half,log,i,scored:t>=at+dur}]:[]);
 }
-PN.FishNetSim={round,tick,move,rockHits,SEAL_HALF,eventsAt,eventList,LENGTH,ROCKS,FISH,MAX_FISH};
+PN.FishNetSim={round,tick,move,swim,rockHits,SEAL_HALF,eventsAt,eventList,LENGTH,ROCKS,FISH,MAX_FISH};
 if(typeof THREE==='undefined'||!PN.Games)return;
 const T=THREE,G=PN.Games,K=G.kit,W=PN.World,U=PN.U,A=PN.Audio,tr=PN.L||((x)=>x);
 const LINE_Z=3.2, TOP_Z=-5.25, WATER=0x2f93b4, SKY=0xbfe3f0;
@@ -311,9 +318,9 @@ function install(){
   const allowed=net?[net.side]:alone?[0]:[0,1];
   const side=allowed.filter(i=>!taken.has(i)).sort((a,b)=>Math.abs(g.endpoints[a]-want)-Math.abs(g.endpoints[b]-want))[0];
   if(side===undefined)return;
-  drags.set(e.pointerId,{side,x:want});move(g,side,want);
+  drags.set(e.pointerId,{side,x:want});
  });
- on(gl,'pointermove',e=>{const d=drags.get(e.pointerId);if(d&&going&&!didEnd&&visible()){d.x=xAt(e);move(g,d.side,d.x);}});
+ on(gl,'pointermove',e=>{const d=drags.get(e.pointerId);if(d&&going&&!didEnd&&visible())d.x=xAt(e);});
  for(const n of ['pointerup','pointercancel','lostpointercapture'])on(gl,n,e=>drags.delete(e.pointerId));
  on(window,'keydown',e=>{
   const k=e.key.length===1?e.key.toLowerCase():e.key;
@@ -328,17 +335,22 @@ function install(){
 const axis=(l,r)=>(keys.has(r)?1:0)-(keys.has(l)?1:0);
 function steer(dt){
  const lv=axis('a','d'),rv=axis('ArrowLeft','ArrowRight'),speed=.56*dt;
- if(net){move(g,net.side,g.endpoints[net.side]+speed*(lv||rv));}
+ const targets=[null,null];
+ for(const d of drags.values())targets[d.side]=d.x;
+ const steerSeal=(side,key)=>{
+  const target=targets[side];
+  if(target!==null)swim(g,side,target,dt);
+  else if(key)move(g,side,g.endpoints[side]+speed*key);
+ };
+ if(net)steerSeal(net.side,lv||rv);
  else{
-  move(g,0,g.endpoints[0]+speed*(lv||(alone?rv:0)));
+  steerSeal(0,lv||(alone?rv:0));
   if(alone){
-   const hazard=eventsAt(g.t).find(e=>!e.scored),drag=drags.values().next().value;
-   const lead=drag?.x??(g.endpoints[0]+(lv||rv)*.09);
-   const target=clamp(lead+(hazard?.type==='rock'?.078:.32),BANK,1-BANK);
-   move(g,1,g.endpoints[1]+(target-g.endpoints[1])*Math.min(1,dt*11));
-  }else move(g,1,g.endpoints[1]+speed*rv);
+   const hazard=eventsAt(g.t).find(e=>!e.scored);
+   const lead=g.endpoints[0]+(targets[0]===null?(lv||rv)*.09:0);
+   swim(g,1,clamp(lead+(hazard?.type==='rock'?.078:.32),BANK,1-BANK),dt);
+  }else steerSeal(1,rv);
  }
- for(const d of drags.values())move(g,d.side,d.x);
 }
 function snapshot(ready){
  if(!G.net||!net)return;
