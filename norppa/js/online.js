@@ -35,10 +35,10 @@
   const RACE_GAMES = {}; RACE_IDS.forEach((id) => { RACE_GAMES[id] = id; });
   /* Co-op games (developer mode, 5 Dec 2026): both players build one thing together instead of playing against each other. Started by the
      host like any game, with the 'coop' mode (no stakes, no winner). The game itself talks through PN.Games.net (Ice Cream Stack Co-op sends
-     each drop as 'cs'). Seal Canoe can be joined by a regular guest when invited by a developer host. */
+     each drop as 'cs'). A regular guest can join any supported online co-op game invited by a Dev Mode host. */
   const COOP_GAMES = { stackco: 1, canoe: 1, fishnet: 1 };
   const devOk = (id) => !(PN.GAMES[id] && PN.GAMES[id].dev) || !!(PN.Game.state && PN.Game.state.dev);
-  const canoeGuestOk = (id) => id === 'canoe' && !amHost() && !!(friend && friend.p && friend.p.dev === true);
+  const coopGuestOk = (id) => COOP_GAMES[id] === 1 && !amHost() && !!(friend && friend.p && friend.p.dev === true);
   const local = /^(localhost|127\.\d+\.\d+\.\d+|\[::1\])$/.test(location.hostname) || /[?&]mp=local\b/.test(location.search);
 
   const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
@@ -316,7 +316,7 @@
 
   async function invite(game, mode) {
     if (!friend || race) return;
-    if (game === 'canoe' && (!amHost() || !devOk(game))) return;
+    if (mode === 'coop' && (COOP_GAMES[game] !== 1 || !amHost() || !devOk(game))) return;
     const why = canRace();
     if (why !== true) return;
     const k = uid(), seed = (Math.random() * 4294967296) >>> 0;
@@ -324,17 +324,17 @@
     race = { k, game, seed, lang: PN.isFi() ? 'fi' : 'en', me: { s: 0 }, them: { s: 0 }, state: 'asked', mine: true, mode: mode || 'fun', bet: null };
     // co-op: how far behind the friend's phone each phone shows the other's turn, the same number on both (about a round trip and a bit, in seconds)
     if (race.mode === 'coop') race.lag = Math.min(1.2, Math.max(0.3, 0.15 + 1.2 * (rtt == null ? 300 : rtt) / 1000));
-    if (game === 'canoe' && race.mode === 'coop') send('hello', { p: profile(), ack: true }); // refresh Dev Mode if it changed in this room
+    if (race.mode === 'coop' && PN.GAMES[game].dev) send('hello', { p: profile(), ack: true }); // refresh Dev Mode if it changed in this room
     send('invite', { game, seed, k, lang: race.lang, mode: race.mode, lag: race.lag });
     UI().toast(mode === 'coop' ? tr('Asked <b>{0}</b> to play {1} with you...', fname(), gameTitle(game)) : tr('Asked <b>{0}</b> to play against you at {1}...', fname(), gameTitle(game)), 'globe', '', 4000);
     setTimeout(() => { if (race && race.k === k && race.state === 'asked') { race = null; askedK = null; UI().toast(tr('<b>{0}</b> did not answer.', fname()), 'globe', 'bad', 3600); } }, 30000);
   }
 
   async function gotInvite(m) {
-    const coop = !!COOP_GAMES[m.game] && m.mode === 'coop';
+    const coop = COOP_GAMES[m.game] === 1 && m.mode === 'coop';
     if (!RACE_GAMES[m.game] && !coop) { send('answer', { k: m.k, yes: false, why: 'game' }); return; }
     if (amHost()) { send('answer', { k: m.k, yes: false, why: 'host' }); return; }   // only the host starts races
-    if (!devOk(m.game) && !(coop && canoeGuestOk(m.game))) { send('answer', { k: m.k, yes: false, why: 'cannot' }); return; }
+    if (!devOk(m.game) && !(coop && coopGuestOk(m.game))) { send('answer', { k: m.k, yes: false, why: 'cannot' }); return; }
     if (!coop && !lendable(m.game)) { send('answer', { k: m.k, yes: false, why: 'own' }); return; }
     if (race || PN.Games.active || UI().modalOpen) { send('answer', { k: m.k, yes: false, why: 'busy' }); return; }
     const title = gameTitle(m.game), mode = coop ? 'coop' : m.mode === 'all' || m.mode === 'stake' ? m.mode : 'fun';
@@ -434,7 +434,7 @@
     if (friend) race.name = friend.p.name;     // kept with the race, in case they leave before it is over
     const coop = race.mode === 'coop';
     const ok = PN.Game.raceStart(race.game, { seed: race.seed, lang: race.lang, name: friend ? friend.p.name : '', lent: !coop && !iOwn(race.game) && lendable(race.game),
-      coop, canoeGuest: coop && canoeGuestOk(race.game), me: amHost() ? 0 : 1, friend: coop && friend ? friend.p : null, lag: race.lag });
+      coop, coopGuest: coop && coopGuestOk(race.game), me: amHost() ? 0 : 1, friend: coop && friend ? friend.p : null, lag: race.lag });
     if (!ok) { send('end', { k: race.k, s: 0, quit: true }); race = null; return; }
     PN.Games.hold(true);
     countIn(race.k, lag || 0);
@@ -748,7 +748,7 @@
     get host() { return !!room && amHost(); },
     racing: () => !!(race && (race.state === 'on' || race.state === 'over')),
     raceOk: (id) => !!RACE_GAMES[id],              // games that can be raced against a friend
-    coopOk: (id) => !!COOP_GAMES[id],              // co-op games that can be played online yet
+    coopOk: (id) => COOP_GAMES[id] === 1,              // co-op games that can be played online yet
     myEnd, verdict,
     /* A game tapped on the Play tab while a friend is in the room: nobody plays alone in a room. The host's tap starts a race with
        the friend, the guest is told to wait for the host. Returns true when it has dealt with the tap. */

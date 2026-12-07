@@ -750,10 +750,10 @@
     if (G.raceReady() !== true) return false;
     const game = PN.GAMES[id];
     const onl = PN.Online;
-    const canoeGuest = id === 'canoe' && versus && versus.coop && versus.canoeGuest && versus.me === 1
-      && onl && onl.room && !onl.host && onl.racing() && onl.friend && onl.friend.dev === true;
-    if (!game || (!S.gameOwned(state, id) && !canoeGuest && !(versus && versus.lent && !game.dev)) || (game.ext && !PN.Games.ext[id])) return false;
-    if (game.dev && !state.dev && !canoeGuest) return false;   // only the invited Canoe guest can join a Dev Mode game without enabling it
+    const coopGuest = game && game.coop && versus && versus.coop && versus.coopGuest && versus.me === 1
+      && onl && onl.coopOk(id) && onl.room && !onl.host && onl.racing() && onl.friend && onl.friend.dev === true;
+    if (!game || (!S.gameOwned(state, id) && !coopGuest && !(versus && versus.lent && !game.dev)) || (game.ext && !PN.Games.ext[id])) return false;
+    if (game.dev && !state.dev && !coopGuest) return false;   // only invited co-op guests can join a Dev Mode game without enabling it
     UI.closeSheet();
     seal.halt();
     PN.Games.start(id, versus);
