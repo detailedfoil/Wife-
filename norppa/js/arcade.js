@@ -2553,7 +2553,7 @@
   })();
 
 
-  /* ---------- Löyly: the first sauna game, back as a choice beside the pull-her-out sauna (developer mode, player feedback 29 Nov) ----------
+  /* ---------- Löyly: the first sauna game, back as a choice beside the pull-her-out sauna ----------
      Played like the fishing in Stardew Valley. A needle (how hot she feels) wanders up and down the thermometer.
      Hold to throw water on the stones and the green band rises; let go and it sinks. Keep the needle in the green
      to fill the calm meter. Fill it and the round is won, then the next one is harder. Let it run dry and it is over. */
@@ -2598,9 +2598,45 @@
 
     }
     function newRound() {
-      lvl = round * 2 / 7;                       // a gentle increase across the whole visit
-      size = G.mumMode ? 0.66 : Math.max(0.32, 0.42 - lvl * 0.018);
-      band = 0.2; bandV = 0; pin = 0.3; pinT = 0.4; pinV = 0; hop = 0.9; calm = G.mumMode ? 0.62 : 0.5; rest = 0;
+      if (G.mumMode) {
+        // Keep the original, more forgiving Easy Mode.
+        lvl = round * 2 / 7;
+        size = 0.66; band = 0.2; pin = 0.3; pinT = 0.4; hop = 0.9; calm = 0.62;
+      } else {
+        lvl = round / Math.max(1, goal - 1);
+        size = 0.30 - lvl * 0.05;
+        // Start inside the band with a beat to see the needle before it moves.
+        pin = pinT = 0.48; band = pin - size / 2; hop = 0.65; calm = 0.42 - lvl * 0.09;
+      }
+      bandV = pinV = rest = 0;
+    }
+    function heat(dt, pressing) {
+      // More responsive on normal: brief presses can brake a fall, and releasing early avoids overshooting.
+      bandV += (G.mumMode ? (pressing ? 1.9 : -1.6) : (pressing ? 2.9 : -2.6)) * dt;
+      const bandSpeed = G.mumMode ? 0.46 : 0.80;
+      bandV = U.clamp(bandV, -bandSpeed, bandSpeed);
+      band += bandV * dt;
+      if (band < 0) { band = 0; bandV = Math.abs(bandV) * 0.15; }
+      if (band > 1 - size) { band = 1 - size; bandV = 0; }
+      const k = G.mumMode ? 1 + lvl * 0.12 : 1.16 + lvl * 0.24;
+      hop -= dt;
+      if (hop <= 0) {
+        if (G.mumMode) {
+          hop = (0.55 + rnd() * 1.15) / Math.sqrt(k) * 1.5;
+          pinT = U.clamp(pin + rs(0.19), 0.18, 0.82);
+        } else {
+          hop = 1.12 - lvl * 0.17 + rnd() * 0.40;
+          // Real rises and falls, not a random walk that can linger at one end of the gauge.
+          const move = 0.26 + lvl * 0.055 + rnd() * 0.11;
+          let sign = rnd() < 0.5 ? -1 : 1;
+          if (pin + sign * move < 0.08 || pin + sign * move > 0.92) sign = -sign;
+          pinT = pin + sign * move;
+        }
+      }
+      pinV += ((pinT - pin) * 9 * k - pinV * 4.6) * dt;
+      pin = U.clamp(pin + pinV * dt, 0, 1);
+      const inside = pin >= band && pin <= band + size;
+      calm = U.clamp(calm + (inside ? (G.mumMode ? 0.21 : 0.17) : (G.mumMode ? -0.035 : -0.145 - lvl * 0.03)) * dt, 0, 1);
     }
     function paint() {
       zoneEl.style.height = (size * 100) + '%'; zoneEl.style.bottom = (band * 100) + '%';
@@ -2649,25 +2685,8 @@
         padEl.classList.toggle('on', pressing);
         if (!playing || !live) return;
         if (rest > 0) { rest -= dt; if (rest <= 0) newRound(); paint(); return; }
-        // the green band: water lifts it, and it sinks back on its own, with a small bounce off the bottom
-        bandV += (pressing ? 1.9 : -1.6) * dt;
-        const bandSpeed = G.mumMode ? 0.46 : 0.85;
-        bandV = U.clamp(bandV, -bandSpeed, bandSpeed);
-        band += bandV * dt;
-        if (band < 0) { band = 0; bandV = Math.abs(bandV) * 0.15; }
-        if (band > 1 - size) { band = 1 - size; bandV = 0; }
         if (pressing) { splash -= dt; if (splash <= 0) { splash = 0.16; steam.emit(stoveX * sgn, 0.2, 1.0, 2, 0.5, 0.16, 1.3, -1.6); if (rnd() < 0.25) A.play('bubble', 0.25); } }
-        // the needle: wanders towards a spot, then picks another; the later the round, the jumpier
-        const k = 1 + lvl * 0.12;
-        hop -= dt;
-        if (hop <= 0) {
-          hop = (0.55 + rnd() * 1.15) / Math.sqrt(k) * (G.mumMode ? 1.5 : 1);
-          pinT = G.mumMode ? U.clamp(pin + rs(0.19), 0.18, 0.82) : U.clamp(pin + rs(0.36 + 0.035 * lvl), 0.04, 0.96);
-        }
-        pinV += ((pinT - pin) * 9 * k - pinV * 4.6) * dt;
-        pin = U.clamp(pin + pinV * dt, 0, 1);
-        const inside = pin >= band && pin <= band + size;
-        calm = U.clamp(calm + (inside ? (G.mumMode ? 0.21 : 0.16) : (G.mumMode ? -0.035 : -0.08)) * dt, 0, 1);
+        heat(dt, pressing);
         paint();
         if (calm >= 1) {
           round++; K.score(round, true); document.getElementById('gScore').textContent = round + '/' + goal;
