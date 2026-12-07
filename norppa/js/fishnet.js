@@ -3,6 +3,7 @@
 'use strict';
 const LENGTH=45, LINE=.72, BANK=.04, SEAL_GAP=.065;
 const SEAL_HALF=.035;   // how far a canoe reaches either side of its spot
+const ROOM=.26;          // the solo partner only stays out past a rock when at least this much river is left beyond it (both seals and some net)
 const travel=t=>Math.max(1,1.45-.044*(t-1)/3.49);   // seconds a thing takes to come down the screen; it shortens as the round goes
 /* The rocks: single rocks at random spots and moments, a bit more often as the round goes, never closer than 0.9 s apart so there is always time
    to steer round one. [appears at, 'rock', x, seconds to reach the seals, half-width]. */
@@ -85,7 +86,7 @@ function eventsAt(t){
  return eventList.flatMap(([at,type,x,dur,half,log],i)=>t>=at&&t<at+dur+tail()?[{at,type,x,dur,half,log,i,scored:t>=at+dur}]:[]);
 }
 /* The solo partner: the other seal plays its own end of the net like a person would. It knows nothing the player can't see, stays as wide from the
-   player as it can (as if they weren't there), and for each rock or log that would end up under the net it picks, for itself, the side with more fish:
+   player as it needs to be for the fish it can see coming (never just parked on the bank), and for each rock or log that would end up under the net it picks, for itself, the side with more fish:
    pull in short of it, or stay out past it and leave the player to come across. It does not give in to keep the player safe. Like a person it is a
    bit slow to notice things, misjudges where they are and when they arrive, sometimes changes its mind, and has a mood each round (quick or slow,
    careful or greedy, early or late to move). partner(seed).target(g) says where it wants its seal; swim() moves it at the player's drag speed. */
@@ -98,20 +99,24 @@ function partner(seed){
   slip:.02+.04*r(),     // chance it badly misjudges a rock
   lead:.15+.45*r(),     // how early it starts to move (late movers are harder to read)
   eager:.45+.45*r(),    // chance it pulls in as soon as it has decided, rather than at the last moment
-  sway:.01+.05*r(),     // how far its wide spot wanders in from the bank
-  gut:.4+.7*r(),        // how much a hunch sways a close call
+  width:.2+.14*r(),     // how far from the player it likes to sit when there are no fish to reach for
+  reach:.65+.5*r(),     // how far ahead (seconds) it looks for fish to spread out to
+  gut:.25+.35*r(),      // how much a hunch sways a close call
   fickle:.04+.08*r()    // chance it starts one way and then changes its mind
  };
  const plans=new Map(),log=[];
- let drift=0,driftGoal=0,driftT=0;
+ let goal=null,glanceT=0;
  const right=1-BANK;
  const fishIn=(t,at,lo,hi)=>{let c=0;for(const f of FISH){if(f.at-f.tr>t)break;if(f.at>t&&Math.abs(f.at-at)<.75){const x=f.x+n()*.02;if(x>=lo&&x<=hi)c++;}}return c;};
  function weigh(p,g,t){   // fish it can see near the rock's moment, plus room on that side for ones still to come, plus a hunch
   const l=g.endpoints[0],inn=p.ex-p.eh-SEAL_HALF-p.margin,out=p.ex+p.eh+SEAL_HALF;
-  const canIn=inn>=l+SEAL_GAP+.01,canOut=out+SEAL_GAP+.06<=right;   // past it only if there is a real strip of river left for both seals
+  const canIn=inn>=l+SEAL_GAP+.01,canOut=out+ROOM<=right;   // past it only if both seals and a real stretch of net fit between it and the bank
   if(!canIn)return'out';
   if(!canOut)return'in';
-  const vIn=fishIn(t,p.tA,l,inn)+5*Math.max(0,inn-l),vOut=fishIn(t,p.tA,out,right)+5*Math.max(0,right-out);   // about 5 fish per river-width pass in that time
+  // the fish it can see on each side of the rock decide it (owner, 7 Dec: 3 fish one side and 1 the other, it goes for the 3); room for more only breaks a tie
+  const fIn=fishIn(t,p.tA,Math.max(BANK,l-.12),inn),fOut=fishIn(t,p.tA,out,right);
+  p.fIn=fIn;p.fOut=fOut;
+  const vIn=fIn+1.2*Math.max(0,inn-l),vOut=fOut+1.2*Math.max(0,right-out);
   return vOut+n()*mood.gut>vIn?'out':'in';
  }
  function notice(e,i,g,t){
@@ -125,7 +130,7 @@ function partner(seed){
    p.choice=weigh(p,g,t);
    if(r()<mood.fickle){const other=p.choice==='in'?'out':'in';p.flipTo=p.choice;p.choice=other;p.flipAt=t+.15+.25*r();}
   }
-  log.push({i,x,first:p.choice,t});
+  log.push({i,x,first:p.choice,t,fIn:p.fIn,fOut:p.fOut});
   plans.set(i,p);
  }
  function target(g){
@@ -137,17 +142,21 @@ function partner(seed){
    if(!plans.has(-1-i))plans.set(-1-i,e[0]+mood.react*Math.exp(.3*n())+late);
    if(t>=plans.get(-1-i))notice(e,i,g,t);
   }
-  // its wide spot wanders a little, like a thumb that doesn't sit exactly on the edge
-  if(t>=driftT){driftGoal=mood.sway*r();driftT=t+.6+1.4*r();}
-  drift+=(driftGoal-drift)*.05;
-  let want=right-drift,lo=BANK,hi=right;
+  // where it wants to be: a comfortable net-width from the player, or further out only as far as the furthest fish it can see coming and still reach.
+  // It looks again every so often, like a person glancing up, rather than tracking every fish exactly.
+  if(t>=glanceT||goal===null){
+   let far=0;
+   for(const f of FISH){if(f.at-f.tr>t)break;const tl=f.at-t;if(tl<.12||tl>mood.reach)continue;const x=f.x+n()*.025;if(x>l&&x>far&&Math.abs(x-me)/SWIM_SPEED<tl)far=x;}
+   goal=far?far+.02+.02*r():null;glanceT=t+.18+.25*r();
+  }
+  let want=Math.min(right,Math.max(l+mood.width,goal||0)),lo=BANK,hi=right;
   const live=[...plans.values()].filter(p=>typeof p==='object'&&t<p.tA+p.release).sort((a,b)=>a.tA-b.tA);
   for(const p of live){
    if(p.flipAt&&t>=p.flipAt){p.choice=p.flipTo;p.flipAt=0;log.push({i:p.i,flip:p.choice,t});}
    const inn=p.ex-p.eh-SEAL_HALF-p.margin,out=p.ex+p.eh+SEAL_HALF;
    if(p.choice==='clear'&&out>=l-.005&&p.tA-t>.25){p.choice=weigh(p,g,t);log.push({i:p.i,late:p.choice,t});}   // the player moved back across it
    if(p.choice==='in'&&inn<l+SEAL_GAP){p.choice='out';log.push({i:p.i,pushed:1,t});}                         // the player is in the way: it has to go round the far side
-   else if(p.choice==='out'&&out+SEAL_GAP+.01>right&&inn>=l+SEAL_GAP+.01){p.choice='in';log.push({i:p.i,room:1,t});}   // it was pushed out but there is no room past it, and now there is room inside
+   else if(p.choice==='out'&&out+ROOM>right&&inn>=l+SEAL_GAP+.01){p.choice='in';log.push({i:p.i,room:1,t});}   // it was pushed out but there is no room past it, and now there is room inside
    // the next thing to arrive comes first: a later rock only moves it as far as the earlier ones still allow
    if(p.choice==='in'){
     const need=mood.lead+Math.max(0,me-inn)/SWIM_SPEED+.18;
@@ -158,7 +167,7 @@ function partner(seed){
  }
  return {target,mood,log,plans};
 }
-PN.FishNetSim={round,tick,move,swim,rockHits,SEAL_HALF,SEAL_GAP,BANK,SWIM_SPEED,eventsAt,eventList,LENGTH,ROCKS,FISH,MAX_FISH,partner};
+PN.FishNetSim={round,tick,move,swim,rockHits,SEAL_HALF,SEAL_GAP,BANK,ROOM,SWIM_SPEED,eventsAt,eventList,LENGTH,ROCKS,FISH,MAX_FISH,partner};
 if(typeof THREE==='undefined'||!PN.Games)return;
 const T=THREE,G=PN.Games,K=G.kit,W=PN.World,U=PN.U,A=PN.Audio,tr=PN.L||((x)=>x);
 const LINE_Z=3.2, TOP_Z=-5.25, WATER=0x2f93b4, SKY=0xbfe3f0;
