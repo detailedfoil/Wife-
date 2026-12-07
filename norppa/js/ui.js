@@ -402,7 +402,7 @@
         if (!S.gameOwned(st, id)) return row({ icon: 'lock', tint: gm.tint, title: tr(gm.title), text, act: 'unlock', id, cls: st.coins >= S.price(st, gm.price) ? '' : ' off', side: tr('Unlock {0}', gm.price) + (st.dev ? ' · ' + tr('Free') : '') });
         return row({ icon: gm.icon, tint: gm.tint, title: tr(gm.title), text, act: 'game', id, cls: off(can), side: can.ok ? (moods.games[id] ? mood(id) : '') + (best ? '<small>' + tr('best {0}', gm.low ? PN.mmss(best) : best) + '</small>' : '') : why(can) });
       };
-      const shown = PN.GAME_ORDER.filter((id) => !(PN.GAMES[id].dev && !st.dev));   // developer-mode games are not shown otherwise
+      const shown = PN.GAME_ORDER.filter((id) => !(PN.GAMES[id].dev && !st.dev) && (id !== 'stackco' || inRoom));
       const inLobby = !!(PN.Online && PN.Online.friend);
       if (!inLobby) h += shown.map(gameRow).join('') + '</div>';   // on your own, co-op games sit in the list with the rest
       else {                                                       // in a lobby with a friend the list splits: co-op games, and the games you can race
