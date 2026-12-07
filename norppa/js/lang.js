@@ -102,6 +102,8 @@
     'Hit a log!': 'Osuit tukkiin!',
     'A rock or log ahead! Pull the net in and steer both seals round it.': 'Kivi tai tukki edessä! Vedä verkko kasaan ja ohjaa molemmat norpat sen ohi.',
     'Hit one, or catch the net on it, and the round is over.': 'Jos osut siihen tai verkko tarttuu siihen, kierros päättyy.',
+    'A rock or log ahead! The other seal picks its own side, so watch it.': 'Kivi tai tukki edessä! Toinen norppa valitsee itse puolensa, joten seuraa sitä.',
+    'If it stays past the rock, get across too. If it pulls in, stay on your side. Hit one and the round is over.': 'Jos se jää kiven toiselle puolelle, mene sinäkin yli. Jos se vetäytyy, pysy omalla puolellasi. Osuma päättää kierroksen.',
     'Clear! The rocks come quicker as you go, so spread out for fish in between.': 'Selvisit! Kivet tulevat nopeammin mitä pidemmälle pääset, joten levitä verkko kaloille kivien välissä.',
     'Fish in the net! Every fish you catch is a point.': 'Kalaa verkossa! Jokainen pyydystämäsi kala on piste.',
     'Fish Net Frenzy': 'Kalaverkkohurmos',

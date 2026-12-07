@@ -45,8 +45,17 @@ const perfect = run(0, 0, 1, 1); ok(perfect.score >= F.MAX_FISH * 0.6 && perfect
   ok(Math.min(...gaps)>=.44 && close===0 && ev.length>=55, 'rocks and logs: 0.45 s apart at least, and a way round when under 0.9 s', ev.length+' obstacles ('+F.eventList.filter(e=>e[5]).length+' logs), closest '+Math.min(...gaps).toFixed(2)+' s');
   const left=ev.filter(e=>e.x<.4).length, right=ev.filter(e=>e.x>.6).length;
   ok(left>=5 && right>=5, 'rocks are spread across the river, not in a row', left+' left, '+right+' right'); }
-// 4. pay: simulated players earn about 30 coins a minute (data.js pay, before the shared game boost; ok / good / great spread nets of 0.22 / 0.3 / 0.4 wide)
-{ const pay = JSON.parse(fs.readFileSync(path.join(__dirname, '../../norppa/js/data.js'), 'utf8').match(/fishnet: \{[^}]*pay: (\[[^\]]*\])/)[1]);
-  const rates = [['ok', .08, .6, .22], ['good', .05, .4, .3], ['great', .03, .25, .4]].map(([n, sg, rc, sp]) => { let sc = 0, tt = 0; for (let i = 0; i < 400; i++) { const r = run(sg, rc, i + 1, sp); sc += r.score; tt += r.t; } return pay[0] * Math.pow(sc / 400, pay[1]) * 400 / (tt / 60) ; });
-  ok(rates[1] > 24 && rates[1] < 36 && rates[0] > 12 && rates[2] < 50, 'a typical simulated player earns about 30 coins a minute, weaker and stronger ones less and more', rates.map((x) => x.toFixed(1)).join(' / ') + ' coins a minute (ok / good / great)'); }
+// 4. the solo partner plays its own end like a person: it stays wide, picks its own side of each rock, slips now and then, and is not the same every round
+const S = require('./fishnet_partner_sim.cjs'), sim = S.simulate(300);
+{ const sh = sim.sharp, ca = sim.casual, rd = sim.reader;
+  ok(rd.partnerCrash > .02 && rd.partnerCrash < .2, 'the partner makes the odd mistake of its own, but not often', (100 * rd.partnerCrash).toFixed(0) + '% of rounds end on its slip with a player who always reads it right');
+  ok(sh.crashRate < .5 && ca.crashRate < .6 && sh.secs.m > 30, 'a sharp or casual player who watches the partner usually lasts most of the round', 'crash ' + (100 * sh.crashRate).toFixed(0) + '% / ' + (100 * ca.crashRate).toFixed(0) + '%, ' + sh.secs.m.toFixed(1) + ' s on average');
+  ok(sh.fullFish > 85, 'the partner keeps the net wide: a full round catches lots of fish', sh.fullFish.toFixed(1) + ' fish in a full round');
+  ok(sh.fish.sd > 10 && sim.predict.entropy > .3 && sim.predict.flipRate > .03, 'it is not predictable: rounds vary, and many rocks can go either way', 'fish sd ' + sh.fish.sd.toFixed(1) + ', ' + sim.predict.entropy.toFixed(2) + ' bits a rock, changes its mind on ' + (100 * sim.predict.flipRate).toFixed(1) + '%');
+  const a = F.partner(7), b = F.partner(8), g1 = F.round(), g2 = F.round(); let diff = 0;
+  F.move(g1, 0, .04); F.move(g2, 0, .04);   // the player sits still on the left bank; time runs on without the rocks ending it
+  for (let i = 0; i < 1800; i++) { F.swim(g1, 1, a.target(g1), 1/60); F.swim(g2, 1, b.target(g2), 1/60); g1.t += 1/60; g2.t += 1/60; diff = Math.max(diff, Math.abs(g1.endpoints[1] - g2.endpoints[1])); }
+  ok(diff > .1, 'two partners with different seeds play the same river differently', 'up to ' + diff.toFixed(2) + ' apart'); }
+// 5. pay: about 30 coins a minute for a player with the solo partner (data.js pay, before the shared game boost)
+ok(sim.sharp.coinsPerMin > 24 && sim.sharp.coinsPerMin < 36 && sim.casual.coinsPerMin > 22 && sim.reader.coinsPerMin < 45, 'a typical player earns about 30 coins a minute with the partner', ['reader', 'sharp', 'casual'].map(k => sim[k].coinsPerMin.toFixed(1)).join(' / ') + ' coins a minute (reads it perfectly / sharp / casual)');
 console.log(fails ? fails + ' FAILED' : 'all fine'); process.exit(fails ? 1 : 0);

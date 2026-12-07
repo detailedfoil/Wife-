@@ -84,12 +84,86 @@ function swim(g,side,target,dt){
 function eventsAt(t){
  return eventList.flatMap(([at,type,x,dur,half,log],i)=>t>=at&&t<at+dur+tail()?[{at,type,x,dur,half,log,i,scored:t>=at+dur}]:[]);
 }
-PN.FishNetSim={round,tick,move,swim,rockHits,SEAL_HALF,eventsAt,eventList,LENGTH,ROCKS,FISH,MAX_FISH};
+/* The solo partner: the other seal plays its own end of the net like a person would. It knows nothing the player can't see, stays as wide from the
+   player as it can (as if they weren't there), and for each rock or log that would end up under the net it picks, for itself, the side with more fish:
+   pull in short of it, or stay out past it and leave the player to come across. It does not give in to keep the player safe. Like a person it is a
+   bit slow to notice things, misjudges where they are and when they arrive, sometimes changes its mind, and has a mood each round (quick or slow,
+   careful or greedy, early or late to move). partner(seed).target(g) says where it wants its seal; swim() moves it at the player's drag speed. */
+function rngFrom(seed){let a=seed>>>0;return()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296;};}
+function partner(seed){
+ const r=rngFrom(seed),n=()=>Math.sqrt(-2*Math.log(r()+1e-9))*Math.cos(6.283*r());
+ const mood={
+  react:.17+.15*r(),    // seconds to notice something new coming down
+  margin:.02+.025*r(),  // how much room it leaves round a rock when it pulls in
+  slip:.02+.04*r(),     // chance it badly misjudges a rock
+  lead:.15+.45*r(),     // how early it starts to move (late movers are harder to read)
+  eager:.45+.45*r(),    // chance it pulls in as soon as it has decided, rather than at the last moment
+  sway:.01+.05*r(),     // how far its wide spot wanders in from the bank
+  gut:.4+.7*r(),        // how much a hunch sways a close call
+  fickle:.04+.08*r()    // chance it starts one way and then changes its mind
+ };
+ const plans=new Map(),log=[];
+ let drift=0,driftGoal=0,driftT=0;
+ const right=1-BANK;
+ const fishIn=(t,at,lo,hi)=>{let c=0;for(const f of FISH){if(f.at-f.tr>t)break;if(f.at>t&&Math.abs(f.at-at)<.75){const x=f.x+n()*.02;if(x>=lo&&x<=hi)c++;}}return c;};
+ function weigh(p,g,t){   // fish it can see near the rock's moment, plus room on that side for ones still to come, plus a hunch
+  const l=g.endpoints[0],inn=p.ex-p.eh-SEAL_HALF-p.margin,out=p.ex+p.eh+SEAL_HALF;
+  const canIn=inn>=l+SEAL_GAP+.01,canOut=out+SEAL_GAP+.06<=right;   // past it only if there is a real strip of river left for both seals
+  if(!canIn)return'out';
+  if(!canOut)return'in';
+  const vIn=fishIn(t,p.tA,l,inn)+5*Math.max(0,inn-l),vOut=fishIn(t,p.tA,out,right)+5*Math.max(0,right-out);   // about 5 fish per river-width pass in that time
+  return vOut+n()*mood.gut>vIn?'out':'in';
+ }
+ function notice(e,i,g,t){
+  const [at,,x,dur,half]=e,arrive=at+dur;
+  const slip=r()<mood.slip?4:1;                             // now and then it badly misreads one
+  const p={i,arrive,tA:arrive+n()*.015*slip,ex:x+n()*.005*slip,eh:Math.max(.02,half*(1+.04*n()*slip)),margin:Math.max(.018,mood.margin+.006*n()),
+   release:.08+.12*r(),choice:'',flipAt:0,seenAt:t,slip:slip>1,moveAt:r()<mood.eager?t+.03+.15*r():1e9};
+  const l=g.endpoints[0];
+  if(p.ex+p.eh+SEAL_HALF<l-.01)p.choice='clear';          // already on the far side of the player: nothing to do unless the player moves
+  else{
+   p.choice=weigh(p,g,t);
+   if(r()<mood.fickle){const other=p.choice==='in'?'out':'in';p.flipTo=p.choice;p.choice=other;p.flipAt=t+.15+.25*r();}
+  }
+  log.push({i,x,first:p.choice,t});
+  plans.set(i,p);
+ }
+ function target(g){
+  const t=g.t,l=g.endpoints[0],me=g.endpoints[1];
+  for(let i=0;i<eventList.length;i++){
+   const e=eventList[i];if(e[0]>t)break;
+   if(plans.has(i)||t>e[0]+e[3])continue;
+   const late=r()<.025?.25+.3*r():0;                        // now and then it isn't looking
+   if(!plans.has(-1-i))plans.set(-1-i,e[0]+mood.react*Math.exp(.3*n())+late);
+   if(t>=plans.get(-1-i))notice(e,i,g,t);
+  }
+  // its wide spot wanders a little, like a thumb that doesn't sit exactly on the edge
+  if(t>=driftT){driftGoal=mood.sway*r();driftT=t+.6+1.4*r();}
+  drift+=(driftGoal-drift)*.05;
+  let want=right-drift,lo=BANK,hi=right;
+  const live=[...plans.values()].filter(p=>typeof p==='object'&&t<p.tA+p.release).sort((a,b)=>a.tA-b.tA);
+  for(const p of live){
+   if(p.flipAt&&t>=p.flipAt){p.choice=p.flipTo;p.flipAt=0;log.push({i:p.i,flip:p.choice,t});}
+   const inn=p.ex-p.eh-SEAL_HALF-p.margin,out=p.ex+p.eh+SEAL_HALF;
+   if(p.choice==='clear'&&out>=l-.005&&p.tA-t>.25){p.choice=weigh(p,g,t);log.push({i:p.i,late:p.choice,t});}   // the player moved back across it
+   if(p.choice==='in'&&inn<l+SEAL_GAP){p.choice='out';log.push({i:p.i,pushed:1,t});}                         // the player is in the way: it has to go round the far side
+   else if(p.choice==='out'&&out+SEAL_GAP+.01>right&&inn>=l+SEAL_GAP+.01){p.choice='in';log.push({i:p.i,room:1,t});}   // it was pushed out but there is no room past it, and now there is room inside
+   // the next thing to arrive comes first: a later rock only moves it as far as the earlier ones still allow
+   if(p.choice==='in'){
+    const need=mood.lead+Math.max(0,me-inn)/SWIM_SPEED+.18;
+    if((p.tA-t<=need||t>=p.moveAt||me<inn+.08)&&inn>=lo)hi=Math.min(hi,inn);   // already about there: no point swinging out and back
+   }else if(p.choice==='out'){const o=Math.min(right,out+SEAL_GAP+.03);if(o<=hi)lo=Math.max(lo,o);}
+  }
+  return clamp(clamp(want,lo,hi),BANK,right);
+ }
+ return {target,mood,log,plans};
+}
+PN.FishNetSim={round,tick,move,swim,rockHits,SEAL_HALF,SEAL_GAP,BANK,SWIM_SPEED,eventsAt,eventList,LENGTH,ROCKS,FISH,MAX_FISH,partner};
 if(typeof THREE==='undefined'||!PN.Games)return;
 const T=THREE,G=PN.Games,K=G.kit,W=PN.World,U=PN.U,A=PN.Audio,tr=PN.L||((x)=>x);
 const LINE_Z=3.2, TOP_Z=-5.25, WATER=0x2f93b4, SKY=0xbfe3f0;
 const help='Spread the net for fish. Steer round the rocks and logs.';
-let view,g,seals,holders,netLine,segments,floats,netSheet,netGeo,meshes,mat,shapes,bands,net,alone,going,life,gl,keys,drags,wait,sendTimer,lastHint,displayT,didEnd;
+let buddy,view,g,seals,holders,netLine,segments,floats,netSheet,netGeo,meshes,mat,shapes,bands,net,alone,going,life,gl,keys,drags,wait,sendTimer,lastHint,displayT,didEnd;
 let sealHolders,fishMeshes,foam,rings,waterMap,sealRings,fishTpl,lastFish,lastClears,lastCrash,clock,guestLook,preFrac,topZ;
 function waterTexture(){
  const t=U.tex(256,256,(c,w,h)=>{
@@ -345,11 +419,8 @@ function steer(dt){
  if(net)steerSeal(net.side,lv||rv);
  else{
   steerSeal(0,lv||(alone?rv:0));
-  if(alone){
-   const hazard=eventsAt(g.t).find(e=>!e.scored);
-   const lead=g.endpoints[0]+(targets[0]===null?(lv||rv)*.09:0);
-   swim(g,1,clamp(lead+(hazard?.type==='rock'?.078:.32),BANK,1-BANK),dt);
-  }else steerSeal(1,rv);
+  if(alone){if(!buddy)buddy=PN.FishNetSim.partner((Math.random()*4294967296)>>>0);swim(g,1,buddy.target(g),dt);}   // the other seal plays for itself
+  else steerSeal(1,rv);
  }
 }
 function snapshot(ready){
@@ -382,7 +453,7 @@ G.ext.fishnet={
  start(){
   if(!view)build();g=round();const vs=G.versusInfo();
   net=vs?.coop?{side:vs.me?1:0,ready:true,x:.71}:null;
-  alone=!!G.fishnetSolo;G.fishnetSolo=false;G.lastCo=null;going=false;didEnd=false;
+  alone=!!G.fishnetSolo;G.fishnetSolo=false;buddy=null;G.lastCo=null;going=false;didEnd=false;
   gl=document.getElementById('gl');life=new AbortController();keys=new Set();drags=new Map();sendTimer=0;displayT=0;lastHint='';wait=null;
   // turn the phone sideways by itself: Android needs fullscreen before it allows a lock (the tap that started the game counts as the gesture);
   // iPhone Safari allows neither, so the turn prompt stays as the fallback
@@ -394,9 +465,10 @@ G.ext.fishnet={
   install();K.time(LENGTH);viewFrame(0,g.endpoints);
  },
  go(){going=true;if(!net)K.beat('start');},
- peek:()=>!g?null:({xs:view.xScale,t:g.t,ends:g.endpoints.slice(),fish:g.fish,clears:g.clears,crash:g.crash,going,didEnd}),   // for the test bots
+ peek:()=>!g?null:({xs:view.xScale,t:g.t,ends:g.endpoints.slice(),fish:g.fish,clears:g.clears,crash:g.crash,going,didEnd,mate:buddy}),   // for the test bots (mate: the solo partner's plans)
  pointer(){}, // main canvas keeps its usual pointer capture; this game needs the original pointer IDs
  remote:receive,
+ solo:()=>!!alone&&!net,   // the tutorial's rock tip changes when the other seal plays for itself
  update(dt,playing){
   const ready=visible();
   turnPrompt(!landscape()&&!didEnd);

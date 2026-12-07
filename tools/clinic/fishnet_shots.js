@@ -1,4 +1,4 @@
-// Fish Net Frenzy (developer mode): solo run screenshots. Serve the repo on 8123 first.
+// Fish Net Frenzy (developer mode): solo run screenshots, the player against the solo partner. Serve the repo on 8123 first.
 //   PLAYWRIGHT=playwright node tools/clinic/fishnet_shots.js [WxH] [en|fi] [secs...]     Screenshots go to $OUT (default /tmp/shots/ff).
 const { launch, enter } = require('../shore-layout/harness');
 const [W, H] = (process.argv[2] || '390x844').split('x').map(Number), LANG = process.argv[3] || 'en';
@@ -12,19 +12,18 @@ require('fs').mkdirSync(require('path').dirname(OUT), { recursive: true });
   await enter(page);
   await page.evaluate(() => { PN.UI.closeSheet && PN.UI.closeSheet(); PN.Game.startGame('fishnet'); });
   await page.waitForTimeout(800); await page.click('#modalCard button:has-text("Solo"), #modalCard button:has-text("Harjoit")');
-  // a perfect-play bot: drag the first seal so the net catches the next shoal or goes through the next gap (the partner seal follows on its own in solo practice)
+  // a player who reads the solo partner: for each rock, if the partner is staying out past it, get across; if it is pulling in, stay on the left bank
   let xs = 7.5; const px = (x) => W / 2 + (x - 0.5) * 12 / xs * (W / 2), py = Math.round(H * 0.7);
   const aim = () => page.evaluate(() => {
     const F = PN.FishNetSim, pk = PN.Games.ext.fishnet.peek(); if (!pk) return null;
-    const things = [];
-    F.FISH.forEach((f) => things.push({ at: f.at, type: 'fish', x: f.x }));
-    F.eventList.forEach((e) => things.push({ at: e[0] + e[3], type: 'rock', x: e[2], half: e[4] }));
-    const next = things.filter((q) => q.at > pk.t && q.at < pk.t + 1.6).sort((a, b) => a.at - b.at);
-    const rock = next.find((q) => q.type === 'rock');
-    if (rock && rock.at < pk.t + 0.7) { const c = Math.max(0.1, Math.min(0.9, rock.x + (rock.x < 0.5 ? 1 : -1) * (rock.half + 0.1))); return { x: c - 0.039, pk }; }
-    const fish = next.filter((q) => q.type === 'fish').slice(0, 3);
-    if (!fish.length) return { x: 0.5, pk };
-    return { x: fish.reduce((a, q) => a + q.x, 0) / fish.length - 0.16, pk };
+    const plans = pk.mate && pk.mate.plans; let lo = F.BANK + .01, hi = 1;
+    F.eventList.forEach((e, i) => {
+      const at = e[0] + e[3], tl = at - pk.t; if (tl < 0 || tl > .8) return;
+      const p = plans && plans.get(i), edgeR = e[2] + e[4] + F.SEAL_HALF + .025, edgeL = e[2] - e[4] - F.SEAL_HALF - F.SEAL_GAP - .02;
+      if (p && typeof p === 'object' && p.choice !== 'in') { if (edgeR <= hi) lo = Math.max(lo, edgeR); }
+      else if (edgeL >= lo) hi = Math.min(hi, edgeL);
+    });
+    delete pk.mate; return { x: lo > F.BANK + .01 ? lo : Math.min(hi, F.BANK + .01), pk };
   });
   let last = 0, down = false;
   const shots = secs.slice();

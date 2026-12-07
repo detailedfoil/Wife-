@@ -65,7 +65,7 @@
     fishnet: {   // Fish Net Frenzy, solo or two on one device (online games have no tutorial). Hands-on: drag a seal first
       start: { do: 'tap', demo: 'swipe', at: 'top', get lines() { return [desktopSteering() ? 'Touch the water, or press A or D, then drag to move a seal. Both seals hold one net.' : 'Touch the water and drag to move a seal. Both seals hold one net.', 'Spread the net wide under a shoal of fish to catch the lot.']; } },
       fish: { at: 'top', lines: ['Fish in the net! Every fish you catch is a point.'] },
-      rock: { at: 'top', lines: ['A rock or log ahead! Pull the net in and steer both seals round it.', 'Hit one, or catch the net on it, and the round is over.'] },
+      rock: { at: 'top', get lines() { return Games.ext.fishnet?.solo?.() ? ['A rock or log ahead! The other seal picks its own side, so watch it.', 'If it stays past the rock, get across too. If it pulls in, stay on your side. Hit one and the round is over.'] : ['A rock or log ahead! Pull the net in and steer both seals round it.', 'Hit one, or catch the net on it, and the round is over.']; } },
       gap: { at: 'top', lines: ['Clear! The rocks come quicker as you go, so spread out for fish in between.'] },
     },
     puff: {
