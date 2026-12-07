@@ -746,12 +746,14 @@
     return state.coins - before;
   };
   G.raceRefuse = function (why) { if (why === 'busy') A.play('nope'); else refuse(why); };
+  G.canJoinDevCoop = function (id, versus) {
+    const game = PN.GAMES[id], onl = PN.Online;
+    return !!(game && game.coop && versus && versus.coop && versus.coopGuest && versus.me === 1
+      && onl && onl.coopOk(id) && onl.room && !onl.host && onl.racing() && onl.friend && onl.friend.dev === true);
+  };
   G.raceStart = function (id, versus) {
     if (G.raceReady() !== true) return false;
-    const game = PN.GAMES[id];
-    const onl = PN.Online;
-    const coopGuest = game && game.coop && versus && versus.coop && versus.coopGuest && versus.me === 1
-      && onl && onl.coopOk(id) && onl.room && !onl.host && onl.racing() && onl.friend && onl.friend.dev === true;
+    const game = PN.GAMES[id], coopGuest = G.canJoinDevCoop(id, versus);
     if (!game || (!S.gameOwned(state, id) && !coopGuest && !(versus && versus.lent && !game.dev)) || (game.ext && !PN.Games.ext[id])) return false;
     if (game.dev && !state.dev && !coopGuest) return false;   // only invited co-op guests can join a Dev Mode game without enabling it
     UI.closeSheet();

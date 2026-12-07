@@ -1347,6 +1347,7 @@
         + '<div class="bj-panel"><div class="bj-bank"><div class="bj-stack" aria-hidden="true">' + chips() + '</div><div class="bj-have"><b>' + (five ? take() : stack) + '</b><span>' + (five ? tr('take home') : tr(stack === 1 ? 'token' : 'tokens')) + '</span></div>'
         + (five ? '<div class="bj-bet bj-hand-count"><span>' + tr('Hand') + '</span><b>' + Math.min(FIVE_HANDS, handNo || 1) + '/' + FIVE_HANDS + '</b></div>' : live ? '<div class="bj-bet"><span>' + tr('On the table') + '</span><b>' + bet + '</b></div>' : '') + '</div>'
         + '<div class="bj-msg">' + (suggestion ? tr(suggestion === 'hit' ? 'Try Hit' : 'Try Stand') : msg) + '</div><div class="bj-potential" id="bjPotential">' + potentialLabel() + '</div><div class="bj-btns">' + btns + '</div></div>';
+      if (five && PN.UI.fitCompactLabels) PN.UI.fitCompactLabels(el);
       fresh.clear(); flipHole = false;
       if (!five && mode === 'bet' && most() > MIN) K.beat('slide');   // tutorial: the first time there is more than one bet to choose from
     }

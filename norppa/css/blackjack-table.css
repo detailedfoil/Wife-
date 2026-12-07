@@ -99,7 +99,4 @@
 }
 
 /* Keep the hand counter centered on its chip in both orientations. */
-.bj-hand-count b { white-space: nowrap; font-size: 16px; line-height: 1; }
-@media (orientation: landscape) and (max-height: 520px) {
-  .bj-hand-count b { font-size: 14px; }
-}
+.bj-hand-count b { white-space: nowrap; line-height: 1; }

@@ -73,9 +73,28 @@
   const thumb = (id) => '<img src="' + PN.Thumbs.get(id) + '" alt="">';
   const coinTag = (n, cls) => '<span class="tag ' + cls + '">' + ic('coin') + n + '</span>';
 
+  // Keep compact labels on one line. Start at the design size again after resizing,
+  // and only shrink when the text (in its actual language and font) is too wide.
+  UI.fitCompactLabels = function (root = document) {
+    const range = document.createRange();
+    root.querySelectorAll('.tiles .tile > b, .tiles .tile > .d, .bj-hand-count > b').forEach((label) => {
+      label.style.fontSize = '';
+      const available = label.clientWidth - 1;
+      if (available <= 0 || !label.textContent) return;
+      range.selectNodeContents(label);
+      const width = range.getBoundingClientRect().width;
+      if (width > available) {
+        const size = parseFloat(getComputedStyle(label).fontSize);
+        label.style.fontSize = (Math.floor(size * available / width * 10) / 10) + 'px';
+      }
+    });
+  };
+
   /* ---------- start ---------- */
   UI.init = function () {
     document.querySelectorAll('.ic-slot').forEach((el) => { el.outerHTML = ic(el.dataset.ic); });
+    window.addEventListener('resize', () => UI.fitCompactLabels());
+    if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => UI.fitCompactLabels());
     $('dock').addEventListener('click', (e) => {
       const b = e.target.closest('button'); if (!b) return;
       PN.Audio.play('tap');
@@ -289,6 +308,7 @@
     const html = VIEWS[name](st);
     if (soft && html === body._last) return;
     body._last = html; body.innerHTML = html;
+    if (name === 'play') UI.fitCompactLabels(body);
     filterDev();
     body.scrollTop = keep;
   };

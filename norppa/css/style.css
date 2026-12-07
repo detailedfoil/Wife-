@@ -849,7 +849,8 @@ html:not(.lefty) .sg-pad { left: auto; right: calc(16px + var(--sr)); }
 .tile { flex: 1 1 0; min-width: 0; min-height: clamp(86px, 26vw, 104px); border-radius: 20px; padding: 6px 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; text-align: center; color: #fff; }
 .tile .ic-wrap { width: 40px; height: 40px; border-radius: 13px; display: grid; place-items: center; background: rgba(255, 255, 255, .24); color: #fff; flex: none; }
 .tile .ic-wrap .ic { width: 26px; height: 26px; }
-.tile b { display: block; font: 700 13px/1.15 var(--display); overflow-wrap: anywhere; }
+.tile > b, .tile > .d { align-self: stretch; white-space: nowrap; }
+.tile b { display: block; font: 700 13px/1.15 var(--display); }
 .tile .d { font: 700 11.5px/1.1 var(--display); opacity: .92; }
 .tile.online-tile { background: linear-gradient(135deg, #2b7bff, #7a4dff); box-shadow: 0 2px 0 rgba(43, 24, 120, .25), 0 6px 16px rgba(80, 60, 220, .35); }
 .tile.board-tile { background: linear-gradient(135deg, #f0a93a, #e0702f); box-shadow: 0 2px 0 rgba(120, 60, 10, .25), 0 6px 16px rgba(220, 120, 40, .35); }

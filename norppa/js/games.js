@@ -434,7 +434,7 @@
 
   /* versus: an online race ({ seed, name }); no tutorial, no Mum Mode, and a seeded random so both players get the same game. */
   Games.start = function (id, versus) {
-    if (Games.active || (id === 'fishnet' && !PN.isDev?.())) return;
+    if (Games.active || (id === 'fishnet' && !PN.isDev?.() && !PN.Game.canJoinDevCoop?.(id, versus))) return;
     bind();
     Games.active = id;
     UI.closeSheet();
