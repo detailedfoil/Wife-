@@ -15,7 +15,7 @@
     earnRate: PN.ECON.earn,
     food: 12.6,                          // the same asleep, awake or with the game closed: a quarter left after about 6 hours
     joyAwake: 27, joyAsleep: 6.1,
-    salmiHours: 8, salmiMax: 10,         // super salmiakki (daily goals reward, developer mode for now): tummy, happiness and cleanliness stay full this long; at most this many in the pantry
+    salmiHours: 8, salmiMax: 10,         // super salmiakki (daily goals reward): tummy, happiness and cleanliness stay full this long; at most this many in the pantry
     nightFood: 0.25, nightClean: 0.4, nightJoy: 1.5,   // a night's sleep: food and dirt build up at these fractions of the usual pace and happiness slips only nightJoy an hour, so a healthy 10 hour sleep leaves her fed and in a good mood (naps keep the daytime pace)
     energyAwake: 8.25, energyAsleep: 25,
     clean: 13.5, cleanPerPoop: 3.4,   // about 20% slower everyday dirt buildup
@@ -294,7 +294,7 @@
     // Pups feed from their mother, as long as she has enough herself.
     const nursing = state.pups.length > 0 && s.food > T.nurseMin && !state.sick;
 
-    const held = state.dev && state.salmiUntil > t ? clamp((state.salmiUntil - t) / (dt || 1), 0, 1) : 0;   // super salmiakki: the share of this step it still works
+    const held = state.salmiUntil > t ? clamp((state.salmiUntil - t) / (dt || 1), 0, 1) : 0;   // super salmiakki: the share of this step it still works
     if (held > 0) { s.food = s.joy = s.clean = 100; }
     const slow = 1 - held;   // tummy, happiness and cleanliness do not fall while it lasts
     let foodRate = T.food;
@@ -473,7 +473,6 @@
     }
     if (it.super) {                        // super salmiakki: keeps tummy, happiness and cleanliness full for T.salmiHours. One at a time, so a second is not wasted
       const now = Date.now();
-      if (!state.dev) return no('none');
       if (state.salmiUntil > now) return no('active');
       state.pantry[id]--;
       state.salmiUntil = now + T.salmiHours * H;
@@ -972,7 +971,7 @@
     return { coins, streak: state.gift.streak, fish: id, n: 2, isNew };
   }
 
-  /* ---------- Daily goals (developer mode for now) ----------
+  /* ---------- Daily goals ----------
      Three small goals a day, picked from what this player can do: a score goal asks for a modest stretch above what they usually reach in that
      game (their recent scores and their best), only in games they own; the third is some care. Finishing all three and claiming them earns a
      super salmiakki (goes into the pantry, can be kept; eaten, it holds tummy, happiness and cleanliness at 100% for T.salmiHours). A seventh
@@ -1054,7 +1053,7 @@
     return Math.max(0, Math.min(g.n, Math.floor(v)));
   }
   const dailyDone = (state, g) => dailyProgress(state, g) >= g.n;
-  const salmiLeft = (state, now) => (state.dev && state.salmiUntil > now ? state.salmiUntil - now : 0);   // how long a salmiakki still works
+  const salmiLeft = (state, now) => (state.salmiUntil > now ? state.salmiUntil - now : 0);   // how long a salmiakki still works
   /* The streak as the player should see it: broken once a day has been missed. */
   const dailyStreak = (state, now) => { const d = state.daily; return d && (d.last === dayKey(now) || d.last === dayKey(now - DAY)) ? d.streak || 0 : 0; };
   function dailyClaim(state, i, now) {

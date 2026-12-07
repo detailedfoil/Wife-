@@ -328,9 +328,9 @@
       actions: [{ label: tr('How exciting!'), value: 1 }] });
   }
 
-  /* Daily goals (developer mode for now): the first time, a card says what they are. A tap anywhere closes it. */
+  /* Daily goals: the first time, a card says what they are. A tap anywhere closes it. */
   async function askDaily() {
-    if (!state.dev || state.dailyAsked || (PN.Theme && PN.Theme.geezer)) return;
+    if (state.dailyAsked || (PN.Theme && PN.Theme.geezer)) return;
     state.dailyAsked = 1; S.save(state);
     await UI.modal({ title: tr('New: daily goals'), html: '<p>' + tr('Every day there are three small goals, picked to fit how you play. Do all three and claim them for a super salmiakki. Eat one and tummy, happiness and cleanliness stay full for 8 hours. They are kept in the pantry, so you can save them up.') + '</p><p>' + tr('Find them at the top of the Play tab.') + '</p><p class="note">' + tr('Tap anywhere to go on.') + '</p>',
       actions: [{ label: tr('Got it'), value: 1 }], tapAway: 1 });
@@ -1738,7 +1738,6 @@
       if (v !== 1) return;
       if (!S.devOn(state)) { A.play('nope'); UI.toast(tr('Could not keep a copy of the save, so developer mode stays off.'), 'bolt', 'bad', 4500); return; }
       A.play('award');
-      setTimeout(() => { if (state.dev) askDaily(); }, 500);
     } else if (PN.Theme.geezer) {   // the British DLC needs developer mode: turning it off takes the game back to the seal
       const v = await UI.modal({ title: tr('Turn off developer mode?'), html: '<p>' + tr('The British DLC goes with it: Dave is saved, and the game starts again with your seal.') + '</p>',
         actions: [{ label: tr('Turn off'), value: 1 }, { label: tr('Keep it on'), value: 0 }] });

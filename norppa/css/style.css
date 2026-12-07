@@ -844,9 +844,9 @@ html:not(.lefty) .sg-pad { left: auto; right: calc(16px + var(--sr)); }
 @media (orientation: landscape) and (max-height: 500px) { .cn-pad.big { height: 66px; } .cn-mate { bottom: 76px; } }
 @media (orientation: landscape) and (max-height: 500px) { .cn-mate.l { left: 110px; } }
 
-/* Play tab: three square tiles side by side (play with a friend, leaderboards, daily goals) */
+/* Play tab: compact tiles side by side (play with a friend, leaderboards, daily goals) */
 .tiles { display: flex; gap: 10px; margin: 0 0 12px; }
-.tile { flex: 1 1 0; min-width: 0; aspect-ratio: 1; overflow: hidden; border-radius: 20px; padding: 6px 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; text-align: center; color: #fff; }
+.tile { flex: 1 1 0; min-width: 0; min-height: clamp(86px, 26vw, 104px); border-radius: 20px; padding: 6px 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; text-align: center; color: #fff; }
 .tile .ic-wrap { width: 40px; height: 40px; border-radius: 13px; display: grid; place-items: center; background: rgba(255, 255, 255, .24); color: #fff; flex: none; }
 .tile .ic-wrap .ic { width: 26px; height: 26px; }
 .tile b { display: block; font: 700 13px/1.15 var(--display); overflow-wrap: anywhere; }
@@ -856,5 +856,18 @@ html:not(.lefty) .sg-pad { left: auto; right: calc(16px + var(--sr)); }
 .tile.daily-tile { background: #fff7e6; color: #8a5a12; box-shadow: inset 0 0 0 1.5px #f2dcae, 0 3px 10px rgba(138, 90, 18, .12); }
 .tile.daily-tile .ic-wrap { background: #fde9bd; color: #e0a020; }
 .tile.daily-tile.ready { box-shadow: inset 0 0 0 2.5px #e0a020, 0 3px 10px rgba(224, 160, 32, .35); }
-@media (orientation: landscape) and (max-height: 520px) { .tile { aspect-ratio: auto; min-height: 96px; } }
+.modal-card.daily-goals:not(.game-result) { width: min(350px, 100%); }
+@media (orientation: landscape) {
+  .tile { min-height: 66px; border-radius: 15px; gap: 3px; padding-block: 5px; }
+  .tile .ic-wrap { width: 28px; height: 28px; border-radius: 9px; }
+  .tile .ic-wrap .ic { width: 19px; height: 19px; }
+}
+@media (orientation: landscape) and (max-height: 480px) {
+  .modal-card.daily-goals:not(.game-result) { padding-top: 10px; }
+  .modal-card.daily-goals .daily-card { margin-bottom: 2px; padding: 8px 11px; }
+  .modal-card.daily-goals .daily-goal { padding-block: 4px; }
+  .modal-card.daily-goals .daily-note { margin-top: 5px; font-size: 13px; line-height: 1.25; }
+  .modal-card.daily-goals .actions { margin-top: 1px; padding-block: 5px 9px; }
+  .modal-card.daily-goals .actions .btn { min-height: 44px; padding-block: 6px; }
+}
 #modalCard h3:empty { display: none; }

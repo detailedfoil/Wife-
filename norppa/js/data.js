@@ -2,7 +2,7 @@
    Fish, food, things to wear, things for the shore, finds, Finnish words, awards. */
 (function (PN) {
   /* When the game was last changed. Stamped by hand each time the game is updated. */
-  PN.UPDATED = '6 Dec 2026, 12:00';
+  PN.UPDATED = '7 Dec 2026, 21:18';
   /* An update stamp as a number that sorts by time. Compared as text, "10 Dec" would come before "18 Nov". */
   PN.stampKey = function (s) {
     const m = /^\s*(\d{1,2}) ([A-Za-z]{3}) (\d{4}),? (\d{1,2}):(\d{2})\s*$/.exec(String(s || ''));
@@ -76,7 +76,7 @@
     /* full: fills tummy, happiness and energy at once (not cleanliness). Dear on purpose: it is for a visit with no time to play. */
     { id: 'kahvi', fi: 'Kahvi', en: 'Coffee', full: true, food: 0, price: 160,
       note: 'A big mug of strong coffee. Fills the tummy, happiness and energy in one go. {seal} still needs a sauna.' },
-    /* Reward of the daily goals (developer mode for now): not sold. Eaten, it holds tummy, happiness and cleanliness at 100 for eight hours. */
+    /* Reward of the daily goals: not sold. Eaten, it holds tummy, happiness and cleanliness at 100 for eight hours. */
     { id: 'salmiakki', fi: 'Super salmiakki', en: 'Super salmiakki', super: true, reward: true, food: 0,
       note: 'Black, salty and a little bit magic. Keeps tummy, happiness and cleanliness full for 8 hours.' },
     { id: 'lakkamehu', fi: 'Lakkamehu', en: 'Cloudberry juice', med: true, price: 25,

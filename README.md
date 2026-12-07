@@ -34,6 +34,8 @@ On a phone, open the link and tap **Add to Home Screen** on the first screen to 
 - **Sound.** Every squeak and splash is made on the spot with Web Audio, and gentle background melodies play now and then. Settings keeps the original kantele tune and offers new kantele lullabies, jouhikko-inspired bowed strings, a pitkähuilu-inspired flute and soft accordion. An instrument is chosen randomly each time the game loads and stays for that session unless changed in Settings; sound and music can both be turned off.
 - **English or Finnish.** Switch on the first screen or in Settings. Everything is translated: menus, messages, item notes, awards and the mini-games.
 
+- **Daily Goals.** Find three daily goals at the top of Play. Claim all three for a Super salmiakki, a pantry treat that holds tummy, happiness and cleanliness full for eight hours.
+
 ## In development (developer mode only)
 
 These are not in the game for players yet. They show only with developer mode on, until the owner releases them. Nothing from them is sent to the leaderboards while they are in developer mode (`board.js` skips games marked `dev`).

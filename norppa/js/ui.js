@@ -364,12 +364,13 @@
       const onlineCard = onl ? '<button class="tile online-tile" data-do="online"><span class="ic-wrap">' + ic('globe') + '</span><b>' + tr('Play with a friend') + '</b><span class="d">' + (inRoom ? (fr ? esc(fr.name || '') : tr('Room {0}', inRoom)) : tr('Online beta')) + '</span></button>' : '';
       const tiredBanner = G().energyLow() ? '<div class="sulk-card"><b>' + tr('{0} is out of energy.', esc(st.name)) + '</b> ' + tr('No need to wait for sleep. An energy drink fills {seal} up right now.') + '<p style="margin:10px 0 0"><button class="btn small" data-do="tiredcard">' + ic('bolt') + tr('Energy drinks') + '</button></p></div>' : '';
       const boardCard = PN.Board && !(PN.Theme && PN.Theme.geezer) ? '<button class="tile board-tile" data-do="boards"><span class="ic-wrap">' + ic('trophy') + '</span><b>' + tr('Leaderboards') + '</b></button>' : '';
-      // Daily goals (developer mode for now): a tile on the Play tab, the goals themselves open in a pop-up (UI.dailyOpen)
+      // Daily goals: a tile on the Play tab, the goals themselves open in a pop-up (UI.dailyOpen)
       let dailyTile = '';
-      try { if (st.dev && !(PN.Theme && PN.Theme.geezer) && S.dailyEnsure && S.salmiLeft) {
+      const showDaily = !(PN.Theme && PN.Theme.geezer);
+      try { if (showDaily && S.dailyEnsure && S.salmiLeft) {
         const dd = S.dailyEnsure(st, now), got = dd.goals.filter((g) => g.claimed).length, ready = dd.goals.some((g) => !g.claimed && S.dailyProgress(st, g) >= g.n);
         dailyTile = '<button class="tile daily-tile' + (ready ? ' ready' : '') + '" data-do="dailyopen"><span class="ic-wrap">' + ic('star') + '</span><b>' + tr('Daily goals') + '</b><span class="d">' + got + ' / ' + dd.goals.length + '</span></button>';
-      } } catch (e) { dailyTile = st.dev ? '<button class="tile daily-tile" data-do="dailyopen"><span class="ic-wrap">' + ic('star') + '</span><b>' + tr('Daily goals') + '</b></button>' : ''; try { console.error('daily goals tile', e); } catch (e2) {} }   // a broken goals tile must never take the Play tab with it
+      } } catch (e) { dailyTile = showDaily ? '<button class="tile daily-tile" data-do="dailyopen"><span class="ic-wrap">' + ic('star') + '</span><b>' + tr('Daily goals') + '</b></button>' : ''; try { console.error('daily goals tile', e); } catch (e2) {} }   // a broken goals tile must never take the Play tab with it
       const tiles = [onlineCard, boardCard, dailyTile].filter(Boolean);
       let h = (tiles.length ? '<div class="tiles">' + tiles.join('') + '</div>' : '') + tiredBanner + (moods.muck > 0 ? '<div class="sulk-card"><b>' + tr('{0} is mucky.', esc(st.name)) + '</b> ' + tr('Every game pays {0}% less until {seal} has had a sauna.', moods.muck) + '</div>' : '')
         + happyCard;
@@ -665,7 +666,7 @@
   UI.dailyOpen = function () {
     let html;
     try { html = UI.dailyCardHtml(); } catch (e) { html = '<div class="daily-card"><p class="daily-note">Could not load: ' + esc(String(e && e.message || e)) + '</p></div>'; try { console.error('daily goals card', e); } catch (e2) {} }
-    return UI.modal({ title: '', html, actions: [{ label: tr('Close'), value: 1, cls: 'ghost' }], tapAway: 1, onOpen: (card) => {
+    return UI.modal({ title: '', html, layout: 'daily-goals', actions: [{ label: tr('Close'), value: 1, cls: 'ghost' }], tapAway: 1, onOpen: (card) => {
       card.addEventListener('click', (e) => {
         const b = e.target.closest('[data-do="dailyclaim"]');
         if (!b || b.disabled) return;
@@ -679,6 +680,7 @@
     const run = () => new Promise((resolve) => {
       const m = $('modal'), card = $('modalCard');
       card.classList.toggle('game-result', o.layout === 'game-result'); card.classList.toggle('spend', o.layout === 'spend'); card.classList.toggle('energy', o.layout === 'energy');
+      card.classList.toggle('daily-goals', o.layout === 'daily-goals');
       m.classList.toggle('over', !!o.over);   // over: true lifts it above the first screen, which comes later in the page
       const actions = o.actions || [{ label: 'OK', value: 1 }];
       const enterIndex = actions.findIndex(a => a.key === 'Enter');
