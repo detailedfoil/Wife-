@@ -359,26 +359,20 @@
       const heart = (j) => (j > 0 ? 'heartup' : j < 0 ? 'heartdown' : 'heartflat');
       // the figure is per minute of play (a game's happiness for a usual play, scaled to a minute), so a long game cannot look better just by being long
       const mood = (id) => { const m = moods.games[id], j = Math.round(m.joy * 60 / PN.GAMES[id].len), cls = j > 0 ? 'up' : j < 0 ? 'down' : ''; return '<span class="mood ' + cls + '" aria-label="' + tr('Happiness {0} per minute', (j > 0 ? '+' : '') + j) + '">' + ic(heart(j)).replace('class="ic"', 'class="ic hrt"') + (j > 0 ? '+' : j < 0 ? '\u2212' : '') + (m.skip && !j ? '' : Math.abs(j)) + '<small>' + tr('Per minute') + '</small></span>'; };
-      const hb = moods.happy, happyCard = '<div class="happy-card ' + (hb > 0 ? 'up' : '') + '">' + ic(hb > 0 ? 'heartfull' : 'heartflat') + '<div><b>' + (hb > 0 ? tr('{0} is happy: +{1}% on every game.', esc(st.name), hb) : tr('{0} is content: no bonus yet.', esc(st.name))) + '</b> ' + tr('Happiness {0}%. A heart with an arrow up lifts it, and the bonus with it, up to +{1}%. A heart with an arrow down brings it down.', Math.round(st.stats.joy), S.T.happyMax) + '</div></div>';
+      const hb = moods.happy, happyCard = '<div class="happy-card ' + (hb > 0 ? 'up' : '') + '">' + ic(hb > 0 ? 'heartfull' : 'heartflat') + '<div><b>' + (hb > 0 ? tr('{0} is happy: +{1}% on every game.', esc(st.name), hb) : tr('{0} is content: no bonus yet.', esc(st.name))) + '</b></div></div>';
       const onl = PN.Online, inRoom = onl && onl.room, fr = onl && onl.friend;
-      const onlineCard = onl ? '<button class="row online-row online-card" data-do="online"><span class="ic-wrap">' + ic('globe') + '</span><span class="txt"><b>' + tr('Play with a friend') + ' <span class="beta-tag">' + tr('Online beta') + '</span></b><span class="d">' + (inRoom ? (fr ? tr('Playing with {0} in room {1}', esc(fr.name || ''), inRoom) : tr('In room {0}. Waiting for a friend.', inRoom)) : tr('Make or join a room: both seals on the shore, and games against each other.')) + '</span></span></button>' : '';
+      const onlineCard = onl ? '<button class="tile online-tile" data-do="online"><span class="ic-wrap">' + ic('globe') + '</span><b>' + tr('Play with a friend') + '</b><span class="d">' + (inRoom ? (fr ? esc(fr.name || '') : tr('Room {0}', inRoom)) : tr('Online beta')) + '</span></button>' : '';
       const tiredBanner = G().energyLow() ? '<div class="sulk-card"><b>' + tr('{0} is out of energy.', esc(st.name)) + '</b> ' + tr('No need to wait for sleep. An energy drink fills {seal} up right now.') + '<p style="margin:10px 0 0"><button class="btn small" data-do="tiredcard">' + ic('bolt') + tr('Energy drinks') + '</button></p></div>' : '';
-      const boardCard = PN.Board && !(PN.Theme && PN.Theme.geezer) ? row({ icon: 'trophy', title: tr('Leaderboards'), text: tr('Every game\u2019s best scores: everyone, and the seals you have met online.'), act: 'boards', cls: 'board-row online-card' }) : '';   // developer mode only, right under the online button
-      // Daily goals (developer mode for now): three goals a day that fit this player, and a slower-falling-bars boost for doing them
-      let dailyCard = '';
+      const boardCard = PN.Board && !(PN.Theme && PN.Theme.geezer) ? '<button class="tile board-tile" data-do="boards"><span class="ic-wrap">' + ic('trophy') + '</span><b>' + tr('Leaderboards') + '</b></button>' : '';
+      // Daily goals (developer mode for now): a tile on the Play tab, the goals themselves open in a pop-up (UI.dailyOpen)
+      let dailyTile = '';
       try { if (st.dev && !(PN.Theme && PN.Theme.geezer) && S.dailyEnsure && S.salmiLeft) {
-        const d = S.dailyEnsure(st, now), left = S.salmiLeft(st, now), streak = S.dailyStreak(st, now), allDone = d.goals.every((g) => g.claimed);
-        const text = (g) => g.t === 'score' ? tr('Score {0} in {1}', g.n, tr(PN.GAMES[g.game].title)) : g.t === 'plays' ? tr('Play {0} games', g.n) : g.t === 'feed' ? tr('Feed {seal} {0} times', g.n) : g.t === 'unlock' ? tr('Unlock a new game') : tr('Pet {seal} {0} times', g.n);
-        dailyCard = '<div class="daily-card"><b class="daily-head">' + ic('star') + tr('Daily goals') + (streak > 0 ? '<span class="daily-streak">' + tr('Streak: {0} days', streak) + '</span>' : '') + '</b>'
-          + d.goals.map((g, i) => {
-            const p = S.dailyProgress(st, g), done = p >= g.n;
-            return '<div class="daily-goal' + (g.claimed ? ' got' : '') + '"><span class="dg-t">' + text(g) + '<i class="dg-bar"><u style="width:' + Math.round(100 * p / g.n) + '%"></u></i></span><span class="dg-n">' + p + ' / ' + g.n + '</span>'
-              + (g.claimed ? '<span class="dg-done">' + ic('check') + '</span>' : '<button class="btn small" data-do="dailyclaim" data-id="' + i + '"' + (done ? '' : ' disabled') + '>' + tr('Claim') + '</button>') + '</div>';
-          }).join('')
-          + '<p class="daily-note">' + (left > 0 ? tr('Super salmiakki is working: tummy, happiness and cleanliness stay full for {0} more.', mins(left)) : allDone ? '' : tr('Do all three for a super salmiakki: it keeps tummy, happiness and cleanliness full for 8 hours.')) + (allDone ? ' ' + tr('All done today! New goals tomorrow.') : '') + '</p></div>';
-      } } catch (e) { dailyCard = st.dev ? '<div class="daily-card"><b class="daily-head">' + tr('Daily goals') + '</b><p class="daily-note">Could not load: ' + esc(String(e && e.message || e)) + '</p></div>' : ''; try { console.error('daily goals card', e); } catch (e2) {} }   // a broken goals card must never take the Play tab with it; in developer mode it says why
-      let h = onlineCard + boardCard + dailyCard + tiredBanner + (moods.muck > 0 ? '<div class="sulk-card"><b>' + tr('{0} is mucky.', esc(st.name)) + '</b> ' + tr('Every game pays {0}% less until {seal} has had a sauna.', moods.muck) + '</div>' : '')
-        + happyCard + '<p class="lead">' + tr('The heart by a game shows whether it lifts happiness (arrow up) or lowers it (arrow down), and by how much for every minute you play it. Each play wears a game out a little and makes the others more fun.') + '</p>';
+        const dd = S.dailyEnsure(st, now), got = dd.goals.filter((g) => g.claimed).length, ready = dd.goals.some((g) => !g.claimed && S.dailyProgress(st, g) >= g.n);
+        dailyTile = '<button class="tile daily-tile' + (ready ? ' ready' : '') + '" data-do="dailyopen"><span class="ic-wrap">' + ic('star') + '</span><b>' + tr('Daily goals') + '</b><span class="d">' + got + ' / ' + dd.goals.length + '</span></button>';
+      } } catch (e) { dailyTile = st.dev ? '<button class="tile daily-tile" data-do="dailyopen"><span class="ic-wrap">' + ic('star') + '</span><b>' + tr('Daily goals') + '</b></button>' : ''; try { console.error('daily goals tile', e); } catch (e2) {} }   // a broken goals tile must never take the Play tab with it
+      const tiles = [onlineCard, boardCard, dailyTile].filter(Boolean);
+      let h = (tiles.length ? '<div class="tiles">' + tiles.join('') + '</div>' : '') + tiredBanner + (moods.muck > 0 ? '<div class="sulk-card"><b>' + tr('{0} is mucky.', esc(st.name)) + '</b> ' + tr('Every game pays {0}% less until {seal} has had a sauna.', moods.muck) + '</div>' : '')
+        + happyCard;
       h += '<div class="rows">';
       h += row({ icon: 'dive', tint: 'sea', title: tr('Dive'), text: tr('Send {0} down the ice hole and see what comes back up.', esc(st.name)) + '<em class="risk">' + tr('High risk, high reward. {seal} might come back angry.') + '</em>', act: 'dive', cls: off(dive), side: dive.ok ? tr('ready') : dive.why === 'wait' ? mins(st.dive.readyAt - now) : why(dive) });
       const gameRow = (id) => {
@@ -627,6 +621,7 @@
     else if (act === 'devtut') game.devTutorials();
     else if (act === 'devboardme') game.devBoardMe();
     else if (act === 'dailyclaim') game.dailyClaim(+id);
+    else if (act === 'dailyopen') UI.dailyOpen();
     else if (act === 'boards') { UI.closeSheet(); PN.Board.open(id || null); }
     else if (act === 'devcreate') PN.Clinic.create({ mock: true });
     else if (act === 'devpeek') game.previewGame(id);
@@ -654,6 +649,32 @@
   let modalBusy = Promise.resolve();
   UI.modalOpen = false;
   UI.modalDelay = 500;          // ms after a pop-up opens in which its buttons ignore taps, so the second tap of a double tap cannot choose Close
+  // the daily goals list, shown in a pop-up from the Play tab tile so the tab itself stays short
+  UI.dailyCardHtml = function () {
+    const st = PN.Game.state, now = Date.now(), S = PN.Sim;
+    const d = S.dailyEnsure(st, now), left = S.salmiLeft(st, now), streak = S.dailyStreak(st, now), allDone = d.goals.every((g) => g.claimed);
+    const text = (g) => g.t === 'score' ? tr('Score {0} in {1}', g.n, tr(PN.GAMES[g.game].title)) : g.t === 'plays' ? tr('Play {0} games', g.n) : g.t === 'feed' ? tr('Feed {seal} {0} times', g.n) : g.t === 'unlock' ? tr('Unlock a new game') : tr('Pet {seal} {0} times', g.n);
+    return '<div class="daily-card"><b class="daily-head">' + ic('star') + tr('Daily goals') + (streak > 0 ? '<span class="daily-streak">' + tr('Streak: {0} days', streak) + '</span>' : '') + '</b>'
+      + d.goals.map((g, i) => {
+        const p = S.dailyProgress(st, g), done = p >= g.n;
+        return '<div class="daily-goal' + (g.claimed ? ' got' : '') + '"><span class="dg-t">' + text(g) + '<i class="dg-bar"><u style="width:' + Math.round(100 * p / g.n) + '%"></u></i></span><span class="dg-n">' + p + ' / ' + g.n + '</span>'
+          + (g.claimed ? '<span class="dg-done">' + ic('check') + '</span>' : '<button class="btn small" data-do="dailyclaim" data-id="' + i + '"' + (done ? '' : ' disabled') + '>' + tr('Claim') + '</button>') + '</div>';
+      }).join('')
+      + '<p class="daily-note">' + (left > 0 ? tr('Super salmiakki is working: tummy, happiness and cleanliness stay full for {0} more.', mins(left)) : allDone ? '' : tr('Do all three for a super salmiakki: it keeps tummy, happiness and cleanliness full for 8 hours.')) + (allDone ? ' ' + tr('All done today! New goals tomorrow.') : '') + '</p></div>';
+  };
+  UI.dailyOpen = function () {
+    let html;
+    try { html = UI.dailyCardHtml(); } catch (e) { html = '<div class="daily-card"><p class="daily-note">Could not load: ' + esc(String(e && e.message || e)) + '</p></div>'; try { console.error('daily goals card', e); } catch (e2) {} }
+    return UI.modal({ title: '', html, actions: [{ label: tr('Close'), value: 1, cls: 'ghost' }], tapAway: 1, onOpen: (card) => {
+      card.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-do="dailyclaim"]');
+        if (!b || b.disabled) return;
+        PN.Game.dailyClaim(+b.dataset.id);
+        const old = card.querySelector('.daily-card');
+        try { if (old) old.outerHTML = UI.dailyCardHtml(); } catch (e2) {}
+      });
+    } });
+  };
   UI.modal = function (o) {
     const run = () => new Promise((resolve) => {
       const m = $('modal'), card = $('modalCard');
@@ -679,7 +700,7 @@
       };
       function onClick(e) {
         const b = e.target.closest('.actions .btn');
-        if (!b && !o.tapAway) return;
+        if (!b && (!o.tapAway || e.target.closest('.daily-card'))) return;
         if (performance.now() - openedAt < UI.modalDelay) return;
         if (!b) { done(o.tapAway); return; }   // tapAway: a tap anywhere else closes the card with this value
         PN.Audio.play('tap');
