@@ -871,3 +871,18 @@ html:not(.lefty) .sg-pad { left: auto; right: calc(16px + var(--sr)); }
   .modal-card.daily-goals .actions .btn { min-height: 44px; padding-block: 6px; }
 }
 #modalCard h3:empty { display: none; }
+.modal-card.daily-reward:not(.game-result) { width: min(352px, 100%); background: #fffaf0; }
+.daily-reward h3 { color: #845018; }
+.daily-reward .salmi-prize { width: fit-content; margin: 9px auto 4px; display: flex; gap: 5px; align-items: center; color: #b7770f; }
+.daily-reward .salmi-prize img { width: 88px; height: 88px; background: #ffe9ab; border-radius: 50%; box-shadow: 0 0 0 5px #fff3d1; }
+.daily-reward .salmi-prize .ic:first-child { width: 25px; height: 25px; transform: rotate(-16deg); }
+.daily-reward .salmi-prize .ic:last-child { width: 20px; height: 20px; transform: rotate(14deg); }
+.daily-reward .salmi-earned { display: block; color: #845018; font: 700 18px/1.15 var(--display); }
+.daily-reward .actions { background: #fffaf0; }
+.daily-reward .actions .btn:first-child { min-height: 48px; }
+@media (prefers-reduced-motion: no-preference) { .modal.open .daily-reward .salmi-prize { animation: pop .35s ease-out both; } }
+@media (orientation: landscape) and (max-height: 480px) {
+  .daily-reward .salmi-prize img { width: 62px; height: 62px; }
+  .daily-reward .actions { padding-block: 6px 10px; }
+  .daily-reward .actions .btn:first-child { flex: 1.6; }
+}

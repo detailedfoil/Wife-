@@ -663,24 +663,43 @@
       }).join('')
       + '<p class="daily-note">' + (left > 0 ? tr('Super salmiakki is working: tummy, happiness and cleanliness stay full for {0} more.', mins(left)) : allDone ? '' : tr('Do all three for a super salmiakki: it keeps tummy, happiness and cleanliness full for 8 hours.')) + (allDone ? ' ' + tr('All done today! New goals tomorrow.') : '') + '</p></div>';
   };
-  UI.dailyOpen = function () {
+  UI.dailyOpen = async function () {
     let html;
     try { html = UI.dailyCardHtml(); } catch (e) { html = '<div class="daily-card"><p class="daily-note">Could not load: ' + esc(String(e && e.message || e)) + '</p></div>'; try { console.error('daily goals card', e); } catch (e2) {} }
-    return UI.modal({ title: '', html, layout: 'daily-goals', actions: [{ label: tr('Close'), value: 1, cls: 'ghost' }], tapAway: 1, onOpen: (card) => {
-      card.addEventListener('click', (e) => {
-        const b = e.target.closest('[data-do="dailyclaim"]');
-        if (!b || b.disabled) return;
-        PN.Game.dailyClaim(+b.dataset.id);
-        const old = card.querySelector('.daily-card');
-        try { if (old) old.outerHTML = UI.dailyCardHtml(); } catch (e2) {}
-      });
-    } });
+    const pending = await UI.modal({ title: '', html: '<div class="daily-content">' + html + '</div>', layout: 'daily-goals',
+      actions: [{ label: tr('Close'), value: null, cls: 'ghost' }], tapAway: true, onOpen: (card, dismiss) => {
+        const content = card.querySelector('.daily-content');
+        content.addEventListener('click', (e) => {
+          const b = e.target.closest('[data-do="dailyclaim"]');
+          if (!b || b.disabled) return;
+          const st = PN.Game.state, d = S.dailyEnsure(st, Date.now()), i = +b.dataset.id, g = d.goals[i];
+          if (g && !g.claimed && S.dailyDone(st, g) && d.goals.every((x, j) => j === i || x.claimed)) {
+            dismiss({ i, day: d.day });   // finish the final goal only once the player claims the reward
+            return;
+          }
+          PN.Game.dailyClaim(i);
+          content.innerHTML = UI.dailyCardHtml();
+        });
+      } });
+    if (!pending || pending.day !== S.dayKey(Date.now())) return;
+    const full = (PN.Game.state.pantry.salmiakki || 0) >= S.T.salmiMax;
+    const title = full ? tr('Your pantry is full') : tr('Congratulations!');
+    const reward = '<div class="salmi-prize" aria-hidden="true">' + ic('star') + thumb('salmiakki') + ic('star') + '</div>'
+      + '<b class="salmi-earned">' + tr('You earned Super Salmiakki!') + '</b>'
+      + '<p>' + tr('Eat it from the pantry to keep tummy, happiness and cleanliness full for 8 hours.') + '</p>';
+    await UI.modal({ title, html: full ? '<p>' + tr('Use a Super Salmiakki from the pantry to make room. You can claim your reward afterwards.') + '</p>' : reward, layout: 'daily-reward',
+      actions: full ? [{ label: tr('Close'), value: 0 }] : [{ label: tr('Claim'), value: 1 }, { label: tr('Not now'), value: 0, cls: 'ghost' }],
+      result(v) {
+        if (v === 1 && pending.day === S.dayKey(Date.now()) && (PN.Game.state.pantry.salmiakki || 0) < S.T.salmiMax) PN.Game.dailyClaim(pending.i);
+        return v;
+      } });
   };
   UI.modal = function (o) {
     const run = () => new Promise((resolve) => {
       const m = $('modal'), card = $('modalCard');
       card.classList.toggle('game-result', o.layout === 'game-result'); card.classList.toggle('spend', o.layout === 'spend'); card.classList.toggle('energy', o.layout === 'energy');
       card.classList.toggle('daily-goals', o.layout === 'daily-goals');
+      card.classList.toggle('daily-reward', o.layout === 'daily-reward');
       m.classList.toggle('over', !!o.over);   // over: true lifts it above the first screen, which comes later in the page
       const actions = o.actions || [{ label: 'OK', value: 1 }];
       const enterIndex = actions.findIndex(a => a.key === 'Enter');
@@ -693,8 +712,10 @@
       m.hidden = false; UI.modalOpen = true;
       const openedAt = performance.now();
       requestAnimationFrame(() => requestAnimationFrame(() => m.classList.add('open')));
-      if (o.onOpen) o.onOpen(card);
+      let closing = false;
       const done = (v) => {
+        if (closing) return;
+        closing = true;
         m.removeEventListener('click', onClick);
         if (enterIndex >= 0) window.removeEventListener('keydown', onEnter);
         m.classList.remove('open');
@@ -722,6 +743,7 @@
       }
       m.addEventListener('click', onClick);
       if (enterIndex >= 0) window.addEventListener('keydown', onEnter);
+      if (o.onOpen) o.onOpen(card, done);
     });
     modalBusy = modalBusy.then(run, run);
     return modalBusy;
