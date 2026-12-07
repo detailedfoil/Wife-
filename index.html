@@ -15,7 +15,7 @@
 <meta property="og:image:alt" content="A grey ringed seal beside an igloo and a log sauna on a frozen lake at sunset">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://detailedfoil.github.io/Wife-/norppa/icons/og-image.jpg">
-<meta http-equiv="refresh" content="0; url=norppa/">
+<noscript><meta http-equiv="refresh" content="0; url=norppa/"></noscript>
 <link rel="icon" href="norppa/icons/favicon.svg" type="image/svg+xml">
 <style>
   html, body { height: 100%; margin: 0; background: #0f1c40; color: #fff; font: 600 17px/1.4 system-ui, sans-serif; display: grid; place-items: center; text-align: center; }
@@ -24,6 +24,16 @@
 </head>
 <body>
 <p>Off to the frozen lake. <a href="norppa/">Open Pikku Norppa</a></p>
-<script>location.replace('norppa/' + location.search + location.hash);</script>
+<script>
+  // Preserve only the external host across the homepage-to-game redirect.
+  try {
+    sessionStorage.removeItem('pikkunorppa.entry-host');
+    const source = new URL(document.referrer);
+    if (/^https?:$/.test(source.protocol) && source.hostname !== location.hostname) {
+      sessionStorage.setItem('pikkunorppa.entry-host', JSON.stringify([source.hostname, Date.now()]));
+    }
+  } catch (e) { /* No referrer, or per-tab storage is unavailable. */ }
+  location.replace('norppa/' + location.search + location.hash);
+</script>
 </body>
 </html>

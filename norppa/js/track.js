@@ -37,6 +37,36 @@
   const levelOf = () => { try { const st = state(); return st ? S().level(st).level : null; } catch (e) { return null; } };
   const ageDays = () => { try { const st = state(); return st && st.createdAt ? Math.floor((Date.now() - st.createdAt) / 864e5) : null; } catch (e) { return null; } };
 
+  function entrySource() {
+    const key = 'pikkunorppa.entry-host';
+    let landing = null, host = '';
+    try {
+      const pending = sessionStorage.getItem(key);
+      sessionStorage.removeItem(key);
+      landing = JSON.parse(pending);
+    } catch (e) { /* Ignore unavailable storage. */ }
+    try {
+      const ref = new window.URL(document.referrer);
+      if (/^https?:$/.test(ref.protocol)) {
+        if (ref.hostname !== location.hostname) host = ref.hostname;
+        else if (ref.origin === location.origin &&
+          [new window.URL('../', location.href).pathname, new window.URL('../index.html', location.href).pathname].includes(ref.pathname) &&
+          Array.isArray(landing) && Date.now() - landing[1] >= 0 && Date.now() - landing[1] < 30000) {
+          host = landing[0];
+        }
+      }
+    } catch (e) { /* No browser referrer. */ }
+    host = String(host || '').toLowerCase().replace(/\.$/, '').replace(/^www\./, '');
+    // Don't send local names, IPs, ports, URLs, or custom link data.
+    if (host.length > 253 || host === location.hostname ||
+      !/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:[a-z]{2,63}|xn--[a-z0-9-]{1,59})$/.test(host) ||
+      /(?:^|\.)(?:localhost|local|lan|internal|home|test|invalid|example|onion)$/.test(host) ||
+      host.endsWith('.home.arpa')) host = '';
+    return 'referrer:' + (host || 'unavailable');
+  }
+
+  const source = entrySource(); // Read on load, before the player spends time in the intro.
+
   function add(event, extra) {
     if (!on()) return;
     const row = Object.assign({ player_id: player, session_id: session, event, lang: PN.lang === 'fi' ? 'fi' : 'en' }, extra || {});
@@ -94,7 +124,7 @@
       let installed = 0, screen = null;
       try { installed = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone ? 1 : 0; } catch (e) { /* unknown */ }
       try { screen = (Math.round(innerWidth / 10) * 10) + 'x' + (Math.round(innerHeight / 10) * 10); } catch (e) { /* unknown */ }
-      add('session_start', { coins: int(st.coins), level: levelOf(), age_days: ageDays(), n_food: int(sx.food), n_joy: int(sx.joy), n_energy: int(sx.energy), n_clean: int(sx.clean), installed, screen });
+      add('session_start', { coins: int(st.coins), level: levelOf(), age_days: ageDays(), n_food: int(sx.food), n_joy: int(sx.joy), n_energy: int(sx.energy), n_clean: int(sx.clean), installed, screen, info: source });
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'hidden') seen();
         else if (visibleSince == null) { visibleSince = Date.now(); flush(); }
