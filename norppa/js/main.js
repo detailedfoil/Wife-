@@ -748,8 +748,12 @@
   G.raceRefuse = function (why) { if (why === 'busy') A.play('nope'); else refuse(why); };
   G.raceStart = function (id, versus) {
     if (G.raceReady() !== true) return false;
-    if (!PN.GAMES[id] || (!S.gameOwned(state, id) && !(versus && versus.lent && !PN.GAMES[id].dev)) || (PN.GAMES[id].ext && !PN.Games.ext[id])) return false;
-    if (PN.GAMES[id].dev && !state.dev) return false;   // a game still in developer mode never starts outside it, even from a friend's invite
+    const game = PN.GAMES[id];
+    const onl = PN.Online;
+    const canoeGuest = id === 'canoe' && versus && versus.coop && versus.canoeGuest && versus.me === 1
+      && onl && onl.room && !onl.host && onl.racing() && onl.friend && onl.friend.dev === true;
+    if (!game || (!S.gameOwned(state, id) && !canoeGuest && !(versus && versus.lent && !game.dev)) || (game.ext && !PN.Games.ext[id])) return false;
+    if (game.dev && !state.dev && !canoeGuest) return false;   // only the invited Canoe guest can join a Dev Mode game without enabling it
     UI.closeSheet();
     seal.halt();
     PN.Games.start(id, versus);
