@@ -9,6 +9,19 @@ const travel=t=>Math.max(1,1.45-.044*(t-1)/3.49);   // seconds a thing takes to 
 const eventList=(()=>{let a=20261207;const r=()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296;};
  const out=[];let t=3.4;
  while(t<LENGTH-1){const dur=travel(t);out.push([t-dur,'rock',.1+.8*r(),dur,.035+.03*r()]);t+=1.5-.65*t/LENGTH+.5*r();}
+ // a second stream, floating logs, on its own beat, so there are twice as many obstacles to steer round. One never lands within 0.45 s of another, and when it is
+ // under 0.9 s from one it is well to the side, so there is always a way round.
+ let lt=4.1;const arr=e=>e[0]+e[3];
+ while(lt<LENGTH-1){
+  const dur=travel(lt);let placed=false;
+  for(let k=0;k<24&&!placed;k++){
+   const x=.1+.8*r(),half=.05+.035*r(),at=lt+.08*k;
+   if(at>=LENGTH-1)break;
+   if(out.every(e=>{const d=Math.abs(arr(e)-at);return d>=.45&&(d>=.9||Math.abs(e[2]-x)>.3);})){out.push([at-dur,'rock',x,dur,half,1]);placed=true;}
+  }
+  lt+=.6*(1.5-.65*lt/LENGTH+.5*r());
+ }
+ out.sort((p,q)=>p[0]-q[0]);
  return out;})();
 /* The fish come one at a time, each at its own spot across the river, a few more every second as the round goes. Not in groups: the net has to be
    spread wide and swept across to get them, then steered clear of each rock (no fish arrive right where a rock does). FISH = [{at, x, tr}]: when it
@@ -37,7 +50,7 @@ function round(){return {t:0,fish:0,lastX:.5,fnext:0,crash:'',clears:0,next:0,ev
 function tick(g,dt){
  if(g.crash)return true;
  g.t=Math.min(LENGTH,g.t+dt);g.flash=Math.max(0,g.flash-dt);
- while(g.next<eventList.length&&eventList[g.next][0]<=g.t){const i=g.next,[at,type,x,dur,half]=eventList[g.next++];g.events.push({at,type,x,dur,half,i,scored:false});}
+ while(g.next<eventList.length&&eventList[g.next][0]<=g.t){const i=g.next,[at,type,x,dur,half,log]=eventList[g.next++];g.events.push({at,type,x,dur,half,log,i,scored:false});}
  while(g.fnext<FISH.length&&FISH[g.fnext].at<=g.t){   // each fish counts the moment it reaches the net: the net either covers it or it swims on
   const f=FISH[g.fnext++],[l,r]=g.endpoints;
   if(f.x>=l-.006&&f.x<=r+.006){g.fish++;g.lastX=f.x;}
@@ -47,7 +60,7 @@ function tick(g,dt){
    e.scored=true;const [l,r]=g.endpoints;
    if(!rockHits(l,r,e.x,e.half)){g.clears++;g.feedback='Clean through!';}
    else{
-    g.crash='hit';g.feedback='Hit a rock!';
+    g.crash='hit';g.feedback=e.log?'Hit a log!':'Hit a rock!';
     g.t=e.at+e.dur;g.flash=1.25;return true;
    }
    g.flash=1.25;
@@ -62,13 +75,13 @@ function move(g,side,x){
  g.endpoints[side]=side===0?clamp(x,BANK,right-SEAL_GAP):clamp(x,left+SEAL_GAP,1-BANK);
 }
 function eventsAt(t){
- return eventList.flatMap(([at,type,x,dur,half],i)=>t>=at&&t<at+dur+tail()?[{at,type,x,dur,half,i,scored:t>=at+dur}]:[]);
+ return eventList.flatMap(([at,type,x,dur,half,log],i)=>t>=at&&t<at+dur+tail()?[{at,type,x,dur,half,log,i,scored:t>=at+dur}]:[]);
 }
 PN.FishNetSim={round,tick,move,rockHits,SEAL_HALF,eventsAt,eventList,LENGTH,ROCKS,FISH,MAX_FISH};
 if(typeof THREE==='undefined'||!PN.Games)return;
 const T=THREE,G=PN.Games,K=G.kit,W=PN.World,U=PN.U,A=PN.Audio,tr=PN.L||((x)=>x);
 const LINE_Z=3.2, TOP_Z=-5.25, WATER=0x2f93b4, SKY=0xbfe3f0;
-const help='Spread the net for fish. Steer round the rocks.';
+const help='Spread the net for fish. Steer round the rocks and logs.';
 let view,g,seals,holders,netLine,segments,floats,netSheet,netGeo,meshes,mat,shapes,bands,net,alone,going,life,gl,keys,drags,wait,sendTimer,lastHint,displayT,didEnd;
 let sealHolders,fishMeshes,foam,rings,waterMap,sealRings,fishTpl,lastFish,lastClears,lastCrash,clock,guestLook,preFrac,topZ;
 function waterTexture(){
@@ -157,7 +170,7 @@ function build(){
  shapes={box:new T.BoxGeometry(1,1,1),sphere:new T.SphereGeometry(1,12,9),ring:new T.RingGeometry(.5,.62,28)};
  const m=(color,o)=>new T.MeshStandardMaterial(Object.assign({color,roughness:.85},o||{}));
  waterMap=waterTexture();
- mat={water:m(0xffffff,{roughness:.4,map:waterMap}),rocks:[m(0x7d8d99,{roughness:1}),m(0x8fa0ab,{roughness:1}),m(0x6c7d89,{roughness:1})],rock:m(0x8696a2,{roughness:1}),snow:m(0xf6fafc,{roughness:1}),ice:m(0xdcecf3,{roughness:.5}),shore:m(0xeef4f7,{roughness:1}),
+ mat={water:m(0xffffff,{roughness:.4,map:waterMap}),rocks:[m(0x7d8d99,{roughness:1}),m(0x8fa0ab,{roughness:1}),m(0x6c7d89,{roughness:1})],rock:m(0x8696a2,{roughness:1}),log:m(0x6b4a2c,{roughness:1}),logEnd:m(0xd8b98a,{roughness:1}),snow:m(0xf6fafc,{roughness:1}),ice:m(0xdcecf3,{roughness:.5}),shore:m(0xeef4f7,{roughness:1}),
   ledge:m(0xbfdce8,{roughness:.6}),foam:new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.35}),rope:m(0xf2dcae),float:m(0xff7a3d,{roughness:.5}),
   ring:new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.5,side:T.DoubleSide,depthWrite:false})};
  const water=new T.Mesh(new T.PlaneGeometry(220,220),mat.water);water.rotation.x=-Math.PI/2;scene.add(water);
@@ -203,8 +216,12 @@ const splash=(x,z,col)=>{
 };
 function eventMesh(e){
  const root=new T.Group(),o=rand(e.i*131+11),R=e.half*12*1.2;
- rock(root,atX(e.x),0,R,(e.i*97)|0,true);
- if(R>.62){rock(root,atX(e.x)-R*.75,-.3,R*.55,(e.i*97+1)|0,true);rock(root,atX(e.x)+R*.7,.25,R*.5,(e.i*97+2)|0,true);}
+ if(e.log){   // a floating log: long, low and brown, with pale cut ends and a ring of froth
+  const L=e.half*12,lg=mesh(shapes.sphere,mat.log,atX(e.x),.1,0,L*1.05,.3,.36,root);lg.rotation.y=(o()-.5)*.35;
+  mesh(shapes.sphere,mat.logEnd,atX(e.x)-L*.98,.1,0,.1,.26,.3,root);mesh(shapes.sphere,mat.logEnd,atX(e.x)+L*.98,.1,0,.1,.26,.3,root);
+  mesh(shapes.ring,mat.foam,atX(e.x),.05,0,L*1.7,1,L*1.7,root).rotation.x=-Math.PI/2;
+ }else rock(root,atX(e.x),0,R,(e.i*97)|0,true);
+ if(R>.62&&!e.log){rock(root,atX(e.x)-R*.75,-.3,R*.55,(e.i*97+1)|0,true);rock(root,atX(e.x)+R*.7,.25,R*.5,(e.i*97+2)|0,true);}
  bands.add(root);meshes.set(e.i,root);return root;
 }
 /* World z of the water at the top of the screen, so objects slide in from the edge instead of appearing in mid-water. */
@@ -214,7 +231,7 @@ function groundZ(ny){
  if(_d.y>-.03)return -30;   // the top of the screen is above the horizon
  return Math.max(-30,c.position.z+_d.z*(-c.position.y/_d.y));
 }
-const visEvents=(t)=>eventList.flatMap(([at,type,x,dur,half],i)=>t>=at-dur*preFrac&&t<at+dur+tail()?[{at,type,x,dur,half,i,scored:t>=at+dur}]:[]);
+const visEvents=(t)=>eventList.flatMap(([at,type,x,dur,half,log],i)=>t>=at-dur*preFrac&&t<at+dur+tail()?[{at,type,x,dur,half,log,i,scored:t>=at+dur}]:[]);
 let wentFull=false;
 const landscape=()=>window.innerWidth>=window.innerHeight;
 const visible=()=>!document.hidden&&landscape();   // the game is landscape only: held upright it pauses and asks for the phone to be turned
@@ -389,7 +406,7 @@ G.ext.fishnet={
    else if(g.flash>.55)text(g.feedback);
    else{
     const e=eventsAt(g.t).find(x=>!x.scored);
-    text(e?.type==='rock'?'Steer round the rock!':help);
+    text(e?.type==='rock'?(e.log?'Steer round the log!':'Steer round the rock!'):help);
    }
   }
   clock+=Math.min(dt,.05);

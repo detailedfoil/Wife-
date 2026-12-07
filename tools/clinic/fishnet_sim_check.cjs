@@ -40,8 +40,9 @@ const perfect = run(0, 0, 1, 1); ok(perfect.score >= F.MAX_FISH * 0.6 && perfect
   ok(F.rockHits(x-.1,x+.1,x,h) && !F.rockHits(x+h+.06,x+h+.2,x,h), 'a rock under the net snags it, a rock beside it does not');
   const g = F.round(); F.move(g, 0, .05); F.move(g, 1, .95); let over = false; for (let i = 0; i < 900 && !over; i++) over = F.tick(g, 1 / 30); ok(g.crash === 'hit', 'a net spread across the whole river meets a rock and the round ends', g.crash); }
 // 3. rocks are single, spread over the river, and always have time between them to steer round
-{ const ev=F.eventList.map(e=>({at:e[0]+e[3],x:e[2]})); const gaps=ev.slice(1).map((e,i)=>e.at-ev[i].at);
-  ok(Math.min(...gaps)>=.89 && ev.length>=20, 'rocks come at least 0.9 s apart', ev.length+' rocks, closest '+Math.min(...gaps).toFixed(2)+' s');
+{ const ev=F.eventList.map(e=>({at:e[0]+e[3],x:e[2]})).sort((p,q)=>p.at-q.at); const gaps=ev.slice(1).map((e,i)=>e.at-ev[i].at);
+  const close=ev.slice(1).filter((e,i)=>e.at-ev[i].at<.89&&Math.abs(e.x-ev[i].x)<=.29).length;
+  ok(Math.min(...gaps)>=.44 && close===0 && ev.length>=55, 'rocks and logs: 0.45 s apart at least, and a way round when under 0.9 s', ev.length+' obstacles ('+F.eventList.filter(e=>e[5]).length+' logs), closest '+Math.min(...gaps).toFixed(2)+' s');
   const left=ev.filter(e=>e.x<.4).length, right=ev.filter(e=>e.x>.6).length;
   ok(left>=5 && right>=5, 'rocks are spread across the river, not in a row', left+' left, '+right+' right'); }
 // 4. pay: simulated players earn about 30 coins a minute (data.js pay, before the shared game boost; ok / good / great spread nets of 0.22 / 0.3 / 0.4 wide)
