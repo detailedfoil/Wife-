@@ -794,6 +794,13 @@
     if (!gm || !gm.pay || !(score > 0)) return 0;
     return Math.min(T.gameMax, gm.pay[0] * Math.pow(Math.max(score, gm.quick || 0), gm.pay[1])) * T.gameBoost;
   }
+  const gameCoinValue = (state, game, score, now, payMult) =>
+    gamePay(game, score * (payMult || 1)) * gameMult(state, game, now);
+  // Read the same whole-coin payout without awarding it or changing the carried fraction.
+  function previewGameCoins(state, game, score, now, payMult) {
+    const value = gameCoinValue(state, game, score, now, payMult);
+    return Math.floor(value / T.earnRate * T.earnRate + (state.coinCarry || 0) + 1e-9);
+  }
   function gameReward(state, game, score, fishMap, found, secs, now, payMult) {
     const s = state.stats, c = state.counters, gm = PN.GAMES[game];
     let coins = 0, best = false;
@@ -801,7 +808,7 @@
     tasteSync(state, now || state.tasteAt);
     const at = now || Date.now(), help = helpers(state, game, at), fam = familyBonus(state);
     const taste = tasteOf(state, game), muck = muckCost(state, help), happy = happyBonus(state);   // the bonus goes by how happy she was when the game began
-    coins = gamePay(game, score * (payMult || 1)) * gameMult(state, game, at);   // payMult: a tune that pays differently per tile (Kantele Tiles), so its score and best stay in tiles
+    coins = gameCoinValue(state, game, score, at, payMult);   // payMult: a tune that pays differently per tile (Kantele Tiles), so its score and best stay in tiles
     const key = gm && gm.best;
     // In a timed game (low) the score is the seconds it took, so the best is the smallest, and 0 means it was lost.
     if (key && (gm.low ? score > 0 && (!c[key] || score < c[key]) : score > (c[key] || 0))) { c[key] = score; best = score > 0; }
@@ -1389,7 +1396,7 @@
   }
 
   PN.Sim = { T, H, DAY, care, growth, newState, migrate, advance, level, xpFor, mood, check, learn, addXp, drain, emit,
-    feed, pet, tuck, wake, sleepLeft, energyCans, cleanPoop, playBall, canPlay, gameOwned, unlockGame, canDive, diveResult, gameReward, gamePay, gameMult, happyBonus, gameJoy, joyScale, gameMoods, setSkip, tasteSync,
+    feed, pet, tuck, wake, sleepLeft, energyCans, cleanPoop, playBall, canPlay, gameOwned, unlockGame, canDive, diveResult, gameReward, gamePay, previewGameCoins, gameMult, happyBonus, gameJoy, joyScale, gameMoods, setSkip, tasteSync,
     buy, wear, place, saunaNeed, canSauna, saunaDone, dailyGift, canEvolve, evolve, pupDue, pupNews, pupBirthDue, noPups, dailyEnsure, dailyProgress, dailyReset, dailyDone, dailyClaim, salmiLeft, dailyStreak, dailyAbility, dailyTarget, dailyGames, addPup, pupLook, visitStatus, callWait, callPup, visitTick, sendHome, presentsLeft, visiting, cuddlePup, graduatePup,
     pupLevel, pupSpent, pupFree, spendPoint, specOf, pupSpec, topSkills, pupXp, familyBonus, helpers, diveHelp, muckCost, careSlow,
     sulkNeeds, medInfo, medSync, setMedicine, takeMed, price, devOn, devOff, sealDevOff, devRestore, devHasBackup, giveFish, canBorrow, spare, borrow, save, load, wipe, exportCode, importCode, isNight, isBedtime, syncSleep, tryBuy, canRelock, relockGame, dayKey, localHour };

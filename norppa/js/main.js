@@ -1434,7 +1434,7 @@
     const unit = tr((state.settings.mumMode && gm.mumUnit) || gm.unit || (id === 'catch' ? 'fish caught' : (score === 1 ? 'bounce' : 'bounces')));
     const co = gm.coop ? PN.Games.lastCo : null; PN.Games.lastCo = null;
     let html = lost ? '<p>' + tr('You woke a pufferfish. No coins this time.') + '</p>'
-      : '<div class="bigscore">' + (gm.low ? PN.mmss(score) : score) + '</div><p>' + unit + (r.best ? tr('. <b>A new best!</b>') : '.') + '</p>' + coopLines(co) + '<div class="loot">' + coinChip(r.coins)
+      : '<div class="bigscore">' + (id === 'bj' ? r.coins : gm.low ? PN.mmss(score) : score) + '</div><p>' + (id === 'bj' ? tr('Coins earned') : unit) + (r.best ? tr('. <b>A new best!</b>') : '.') + '</p>' + coopLines(co) + '<div class="loot">' + (id === 'bj' ? '' : coinChip(r.coins))
       + r.fish.map((f) => itemChip(f.id, f.n)).join('') + '</div>';
     html = '<div class="result-body"><div class="result-summary">' + html + '</div><div class="result-details">';
     // why the coins are what they are: how happy she was, and muck; then what this game did to her happiness

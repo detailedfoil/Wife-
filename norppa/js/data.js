@@ -2,7 +2,7 @@
    Fish, food, things to wear, things for the shore, finds, Finnish words, awards. */
 (function (PN) {
   /* When the game was last changed. Stamped by hand each time the game is updated. */
-  PN.UPDATED = '7 Dec 2026, 21:45';
+  PN.UPDATED = '7 Dec 2026, 21:53';
   /* An update stamp as a number that sorts by time. Compared as text, "10 Dec" would come before "18 Nov". */
   PN.stampKey = function (s) {
     const m = /^\s*(\d{1,2}) ([A-Za-z]{3}) (\d{4}),? (\d{1,2}):(\d{2})\s*$/.exec(String(s || ''));
@@ -364,7 +364,7 @@
     sled: { len: 40, price: 1250, muck: 12, title: 'Sled Run', icon: 'bolt', tint: 'warm', text: 'Avoid the trees and rocks, catch the fish and hit the ramps!', best: 'best_sled', pay: [0.0054, 1.3], unit: 'metres' },
     coffee: { len: 120, ext: true, price: 850, muck: 3, title: 'Coffee Memory', icon: 'steam', tint: 'warm', text: 'Remember each customer\'s order and make the drink from memory.', best: 'best_coffee', pay: [0.77, 1.85], unit: 'drinks served' },   // ext: its rules live in coffee.js; 850 coins, between Puffer Sweeper and Curling Seal; tuned for a player who reaches 11 drinks fairly often in about two minutes (65 coins, 31 a minute with the boost): 4 drinks pay 10, 6 pay 21, 9 pay 46, 12 pay 76, 14 pay 100, and the 150 cap is reached around 18 drinks, just after the orders stop growing at ten things
     type: { len: 45, price: 1100, muck: 3, title: 'Typing Seal', icon: 'keys', tint: 'sky', text: 'A word appears. Type it before the time runs out.', best: 'best_type', pay: [1.3, 1.1], unit: 'words typed' },   // dev: public since 27 Nov (price 1100, between Curling 1000 and Sled Run 1250). Tuned 27 Nov from one player (the owner's best is 26 words, a run of about 85 s): about 3.3 s a word, so 11 words (a typical run, 40 s) pay 20 coins and 26 words pay 52, about 31 to 35 coins a minute. The weekly auto-balance takes over once there are real stats
-    bj: { len: 90, price: 1500, muck: 3, title: 'Blackjack', icon: 'dice', tint: 'leaf', text: 'Five hands against the dealer. Every win adds to your take home, and winning all five is a jackpot.', best: 'best_bj', pay: [0.5, 1], unit: 'tokens won' },
+    bj: { len: 90, price: 1500, muck: 3, title: 'Blackjack', icon: 'dice', tint: 'leaf', text: 'Five hands against the dealer. Every win adds coins, and winning all five is a jackpot.', best: 'best_bj', pay: [0.5, 1], unit: 'tokens won' },
   };
   /* pay: [a, b] means a game pays a * score^b coins (what lands in the purse), at most 150. Tuned by simulating every game at four
      skill levels so a new player earns about 16 coins a minute, a casual one 24, a good one 31 and an expert 37, whichever game

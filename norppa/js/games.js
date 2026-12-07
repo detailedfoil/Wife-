@@ -106,7 +106,7 @@
     bj5: {
       start: { do: 'tap', target: '[data-bj="bet"]', demo: 'tap', at: 'top', lines: ['Five hands, no bets. Tap Deal to start the first one.', 'Beat the dealer by getting closer to 21 without going over.'] },
       play: { do: 'tap', target: '[data-bj="hit"], [data-bj="stand"]', at: 'top', lines: ['Your turn! Hit takes another card. Stand keeps what you have.', 'Face cards count 10, and an Ace is 1 or 11.'] },
-      settled: { at: 'top', lines: ['Every hand you win adds to your take home. A finished table always pays something.', 'Win all five hands for a big jackpot!'] },
+      settled: { at: 'top', lines: ['Every win adds coins. A finished table always pays something.', 'Win all five hands for a big jackpot!'] },
     },
     sauna: {
       // the heat bar sits on the side away from the playing hand (left for right-handed players, see PN.lefty)

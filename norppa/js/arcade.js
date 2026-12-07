@@ -1293,7 +1293,7 @@
     /* The pace of a hand, in seconds. The dealer used to be done before anyone could follow what happened, so now each card gets time to sink in:
        the deal goes one card at a time, then a pause on Stand, the hidden card turns over, and every card the dealer draws gets its own beat. */
     const DEAL_STEP = 0.5, PAUSE = { stand: 0.8, bust: 0.9, reveal: 1.1, draw: 1.1 };
-    let shownYou = 0, shownHouse = 0, dealt = 0, flipHole = false;   // how many cards of each hand are face up on the table so far
+    let shownYou = 0, shownHouse = 0, dealt = 0, flipHole = false, previewAt = 0;   // how many cards of each hand are face up on the table so far
     const fresh = new Set();   // cards that have just arrived: only these slide in, so a repaint does not replay every card
     const total = (h) => {
       let t = 0, aces = 0;
@@ -1344,7 +1344,7 @@
       el.innerHTML = '<div class="bj-top"><div class="bj-row"><div class="bj-who">' + tr('Dealer') + '<b>' + (theirs.length ? (hide ? (G.mumMode ? total(theirs.slice(0, 1)) + ' + ?' : '?') : total(theirs)) : '') + '</b></div><div class="bj-cards">'
         + theirs.map((c, k) => card(c, hide && k === 1, flipHole && k === 1)).join('') + '</div></div>'
         + '<div class="bj-row"><div class="bj-who">' + tr('You') + '<b>' + (mine.length ? total(mine) : '') + '</b></div><div class="bj-cards">' + mine.map((c) => card(c)).join('') + '</div></div></div>'
-        + '<div class="bj-panel"><div class="bj-bank"><div class="bj-stack" aria-hidden="true">' + chips() + '</div><div class="bj-have"><b>' + (five ? take() : stack) + '</b><span>' + (five ? tr('take home') : tr(stack === 1 ? 'token' : 'tokens')) + '</span></div>'
+        + '<div class="bj-panel"><div class="bj-bank"><div class="bj-stack" aria-hidden="true">' + chips() + '</div><div class="bj-have"><b>' + (five ? earnedCoins() : stack) + '</b><span>' + (five ? tr('Coins earned') : tr(stack === 1 ? 'token' : 'tokens')) + '</span></div>'
         + (five ? '<div class="bj-bet bj-hand-count"><span>' + tr('Hand') + '</span><b>' + Math.min(FIVE_HANDS, handNo || 1) + '/' + FIVE_HANDS + '</b></div>' : live ? '<div class="bj-bet"><span>' + tr('On the table') + '</span><b>' + bet + '</b></div>' : '') + '</div>'
         + '<div class="bj-msg">' + (suggestion ? tr(suggestion === 'hit' ? 'Try Hit' : 'Try Stand') : msg) + '</div><div class="bj-potential" id="bjPotential">' + potentialLabel() + '</div><div class="bj-btns">' + btns + '</div></div>';
       if (five && PN.UI.fitCompactLabels) PN.UI.fitCompactLabels(el);
@@ -1362,7 +1362,8 @@
     };
     const jackpot = () => five && handsDone >= FIVE_HANDS && wins === FIVE_HANDS;
     const take = () => Math.round(TAKE_MIN * handsDone / FIVE_HANDS + TAKE_WIN * wins + TAKE_TIE * ties + (jackpot() ? TAKE_JACKPOT : 0));
-    function money() { if (five) { K.shown(take()); K.result(take()); return; } K.shown(stack); K.result(Math.min(CAP, Math.max(0, stack - START))); }
+    const earnedCoins = (score = take(), now = Date.now()) => PN.Sim.previewGameCoins(PN.Game.state, 'bj', score, now);
+    function money() { if (five) { K.shown(earnedCoins()); K.result(take()); return; } K.shown(stack); K.result(Math.min(CAP, Math.max(0, stack - START))); }
     function deal(b) {
       if (five) { if (mode !== 'bet' || handNo >= FIVE_HANDS) return; bet = 0; handNo++; }
       else {
@@ -1377,12 +1378,14 @@
     function settle() {
       const p = total(you), d = total(house);
       if (five) {
+        const before = take(), now = Date.now();
+        const gained = () => earnedCoins(take(), now) - earnedCoins(before, now);
         handsDone++;
         if (p > 21) { msg = tr('Over 21. No bonus this hand.'); A.play('thud'); actor.gesture('no', true); }
-        else if (d > 21 || p > d) { wins++; msg = tr(d > 21 ? 'Dealer goes over. You win! +{0}' : 'You win! +{0}', TAKE_WIN); A.play('award'); actor.gesture('happy', true); }
-        else if (p === d) { ties++; msg = tr('A tie. +{0}', TAKE_TIE); A.play('tap'); }
+        else if (d > 21 || p > d) { wins++; msg = tr(d > 21 ? 'Dealer goes over. You win! +{0} coins' : 'You win! +{0} coins', gained()); A.play('award'); actor.gesture('happy', true); }
+        else if (p === d) { ties++; msg = tr('A tie. +{0} coins', gained()); A.play('tap'); }
         else { msg = tr('Dealer wins. No bonus this hand.'); A.play('nope'); actor.gesture('shake', true); }
-        if (jackpot()) msg = tr('FIVE WINS! Jackpot +{0}!', TAKE_JACKPOT);
+        if (jackpot()) msg = tr('FIVE WINS! Jackpot!');
         money();
         if (handsDone >= FIVE_HANDS) { mode = 'done'; wait = 1.8; } else { mode = 'bet'; lock = 0.35; }
         paint(); K.beat('settled');
@@ -1468,7 +1471,7 @@
       });
     }
     return {
-      label: 'Tokens', back: true, backLabel: 'Cash out', nocount: true, hint: '',
+      label: 'Coins earned', back: true, backLabel: 'Cash out', nocount: true, hint: '',
       view: () => view,
       start() {
         if (!view) build();
@@ -1476,8 +1479,8 @@
         face(0);
         five = true; handNo = handsDone = wins = ties = 0;
         stack = START; bet = 0; frac = 0; you = []; house = []; mode = 'bet'; hide = true; lock = 0; wait = 0;
-        shownYou = shownHouse = dealt = 0; flipHole = false; fresh.clear();
-        msg = five ? tr('Five hands. Every hand you win adds to your take home, and a finished table pays at least {0} tokens.', TAKE_MIN) : tr('You have {0} tokens. Place a bet.', START);
+        shownYou = shownHouse = dealt = 0; flipHole = false; previewAt = 0; fresh.clear();
+        msg = five ? tr('Five hands. Wins and ties earn extra coins.') : tr('You have {0} tokens. Place a bet.', START);
         el.hidden = false;
         paint();
       },
@@ -1495,6 +1498,11 @@
         view.camera.lookAt(0, -0.75, 0);
         actor.update(dt, clock, null);
         if (lock > 0) lock -= dt;
+        if (five && clock >= previewAt) {
+          previewAt = clock + 0.25;
+          const count = el.querySelector('.bj-have b'), coins = earnedCoins();
+          if (count && count.textContent !== String(coins)) { count.textContent = coins; K.shown(coins); }
+        }
         if (!playing || wait <= 0) return;
         wait -= dt * (G.mumMode ? 0.75 : 1);
         if (wait > 0) return;

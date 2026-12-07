@@ -1,7 +1,7 @@
 /* Pikku Norppa: anonymous play stats.
    Sends small events (a game ended, a visit started or ended, a game unlocked, something bought, a play that was blocked, an error) to a
    Supabase table so the owner can see which games are played, for how long, what they pay, and how the game is paced. Each device gets a random id; there is no name, email or anything personal. It can be switched off in Settings
-   (state.settings.stats), never runs in developer mode or on localhost, and if the phone is offline the events wait and go later. */
+   (state.settings.stats). Only public seal-game plays are recorded in Dev Mode, nothing runs on localhost, and offline events wait to send. */
 (function (PN) {
   'use strict';
   const URL = 'https://kmkmtkjjlebqdmhsfewx.supabase.co';
@@ -23,10 +23,14 @@
   if (!player) { player = uid(); store.set(PID, player); }
 
   const local = /^(localhost|127\.\d+\.\d+\.\d+|\[::1\]|)$/.test(location.hostname);
-  const on = () => {
-    if (local || !getState) return false;
-    const st = getState();
-    return !!st && !st.dev && st.settings.stats !== false;
+  const optedIn = () => {
+    const st = getState && getState();
+    return !local && !!st && st.settings.stats !== false;
+  };
+  const on = (publicPlay) => optedIn() && (publicPlay || !getState().dev);
+  const publicGame = (id) => {
+    const games = PN.GAMES;
+    return !!(games && Object.prototype.hasOwnProperty.call(games, id) && games[id] && !games[id].dev && !(PN.Theme && PN.Theme.geezer));
   };
   const readQueue = () => { try { const q = JSON.parse(store.get(QUEUE) || '[]'); return Array.isArray(q) ? q : []; } catch (e) { return []; } };
   const writeQueue = (q) => store.set(QUEUE, JSON.stringify(q.slice(-MAXQ)));
@@ -67,15 +71,15 @@
 
   const source = entrySource(); // Read on load, before the player spends time in the intro.
 
-  function add(event, extra) {
-    if (!on()) return;
+  function add(event, extra, publicPlay) {
+    if (!on(publicPlay)) return;
     const row = Object.assign({ player_id: player, session_id: session, event, lang: PN.lang === 'fi' ? 'fi' : 'en' }, extra || {});
     const q = readQueue(); q.push(row); writeQueue(q);
     flush();
   }
 
   function flush() {
-    if (flushing || local || !on() || typeof fetch !== 'function') return;
+    if (flushing || !optedIn() || typeof fetch !== 'function') return;
     const batch = readQueue();
     if (!batch.length) return;
     flushing = true;
@@ -135,22 +139,22 @@
     /* A game finished (or was given up): how long it was played, the score, and what it did: coins paid, happiness change, energy used,
        her taste for the game, the happy bonus and the muck penalty (percent). Those last ones are for balancing the games. */
     game(id, gaveUp, secs, score, r, fps, info, mum) {
-      if (mum) return;   // Mum Mode plays are not tracked at all
+      if (mum || !publicGame(id)) return;   // exclude Easy Mode and unreleased games, even for ordinary co-op guests
       if (gaveUp && !(secs >= 1)) return;
       r = r || {};
       const whole = (n) => (isFinite(n) ? Math.round(n) : null);
       add(gaveUp ? 'game_quit' : 'game_end', {
         game: String(id).slice(0, 32), duration_sec: int(secs), score: int(score), coins: int(r.coins),
         joy: whole(r.joy), energy: int(r.tired), taste: whole(r.taste), bonus: int(r.happy), muck: int(r.muck),
-        level: levelOf(), fps: int(fps), info: info ? String(info).slice(0, 32) : null, mum: mum ? 1 : 0,
-      });
+        level: state() && state().dev ? null : levelOf(), fps: int(fps), info: info ? String(info).slice(0, 32) : null, mum: mum ? 1 : 0,
+      }, true);
     },
     /* A game was bought. */
-    unlock(id, cost) { add('unlock', { game: String(id).slice(0, 32), coins: int(cost), level: levelOf(), age_days: ageDays() }); },
+    unlock(id, cost) { if (publicGame(id)) add('unlock', { game: String(id).slice(0, 32), coins: int(cost), level: levelOf(), age_days: ageDays() }); },
     /* Something was bought in the shop: what, what kind (wear, decor, food...) and the price. */
     buy(id, kind, cost) { add('purchase', { info: String(id).slice(0, 32), game: String(kind || '').slice(0, 32), coins: int(cost), level: levelOf(), age_days: ageDays() }); },
     /* She could not play (asleep, poorly, sulking, too tired). */
-    blocked(id, why) { add('blocked', { game: String(id).slice(0, 32), info: String(why || '').slice(0, 32), level: levelOf() }); },
+    blocked(id, why) { if (publicGame(id)) add('blocked', { game: String(id).slice(0, 32), info: String(why || '').slice(0, 32), level: levelOf() }); },
     /* A script error, at most a few a visit. */
     error(msg) { if (errors++ < 5) add('error', { info: String(msg || '').slice(0, 64) }); },
   };
