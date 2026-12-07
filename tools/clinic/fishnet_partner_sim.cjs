@@ -31,10 +31,10 @@ function play(seed, kind){
       const tl = k.at - g.t, edgeL = k.x - k.half - F.SEAL_HALF, edgeR = k.x + k.half + F.SEAL_HALF;
       let across;
       const plan = kind === 'reader' && bot.plans.get(k.i), key = k.i, held = seenPlans.get(key);
-      const headed = seen.x + v * Math.min(.3, tl), pulledIn = headed < edgeL + .02, stayedOut = headed > edgeR + .02 && v > -.3;   // where the partner looks to be going
+      const headed = seen.x + v * Math.min(.15, tl), pulledIn = headed < edgeL + .02, stayedOut = headed > edgeR + .02 && v > -.3;   // where the partner looks to be going
       if (plan && typeof plan === 'object') across = plan.choice !== 'in';
       else if (edgeR < l - .02) across = true;                                     // already on my right: keep clear of it
-      else if (edgeR + F.SEAL_GAP + .06 > 1 - F.BANK) across = false;               // no room for the partner past it: it has to pull in
+      else if (edgeR - F.SEAL_HALF + F.ROOM > 1 - F.BANK) across = false;          // not enough room for the partner past it: it has to pull in
       else if (held !== undefined) {
         across = held;
         if (P.rethink && tl > .3) { if (held && pulledIn) across = false; else if (!held && stayedOut && tl < P.commit - .15) across = true; seenPlans.set(key, across); }
@@ -50,7 +50,7 @@ function play(seed, kind){
     const want = lo > F.BANK ? lo : Math.min(hi, F.BANK + .01 + P.err);
     F.swim(g, 0, clamp(want, F.BANK, 1 - F.BANK), dt);
     F.swim(g, 1, bot.target(g), dt);
-    if (process.env.TRACE) hist[hist.length-1].l = g.endpoints[0];
+    hist[hist.length-1].l = g.endpoints[0];
     if (F.tick(g, dt)) break;
   }
   let blame = '';
@@ -64,7 +64,9 @@ function play(seed, kind){
     crashRock = { x: +k.x.toFixed(2), t: +g.t.toFixed(1), choice };
     if (process.env.TRACE && (process.env.WHO||'partner') === blame && kind === process.env.TRACE) console.log(seed, JSON.stringify(crashRock), 'h', k.half.toFixed(3), 'plan', JSON.stringify(p), 'mood', JSON.stringify(bot.mood), '\n  ', hist.filter(h => h.t > g.t - 1).filter((h, i) => i % 6 == 0).map(h => h.t.toFixed(2) + ':' + h.l.toFixed(2) + '-' + h.x.toFixed(2)).join(' '));
   }
-  return { fish: g.fish, t: g.t, crash: !!g.crash, blame, crashRock, log: bot.log, mood: bot.mood };
+  const farRight = hist.filter(h => h.x > .9).length / hist.length, avgX = hist.reduce((q, h) => q + h.x, 0) / hist.length, width = hist.reduce((q, h) => q + h.x - h.l, 0) / hist.length;
+  const squeezed = !!g.crash && g.endpoints[0] > .7;   // both seals crammed into the right-hand side when it ended
+  return { farRight, avgX, width, squeezed, fish: g.fish, t: g.t, crash: !!g.crash, blame, crashRock, log: bot.log, mood: bot.mood };
 }
 const stat = a => { const m = a.reduce((s, x) => s + x, 0) / a.length; const sd = Math.sqrt(a.reduce((s, x) => s + (x - m) ** 2, 0) / a.length); return { m, sd, min: Math.min(...a), max: Math.max(...a) }; };
 function simulate(rounds) {
@@ -79,6 +81,7 @@ for (const kind of Object.keys(PLAYERS)) {
   out[kind] = { runs, fish, secs, crashRate: crashes.length / N, partnerCrash: byPartner / N, playerCrash: (crashes.length - byPartner) / N, coinsPerMin: coins / mins,
     fullFish: full.length ? stat(full.map(x => x.fish)).m : 0 };
   if (!quiet) console.log(`${kind.padEnd(7)} fish ${fish.m.toFixed(1)} ± ${fish.sd.toFixed(1)} (min ${fish.min}, max ${fish.max}), survives ${secs.m.toFixed(1)} s ± ${secs.sd.toFixed(1)}, ` +
+    `partner at ${stat(runs.map(x => x.avgX)).m.toFixed(2)} on average (net ${stat(runs.map(x => x.width)).m.toFixed(2)} wide), past 0.9 ${(100 * stat(runs.map(x => x.farRight)).m).toFixed(0)}% of the time, squeezed-right crashes ${(100 * runs.filter(x => x.squeezed).length / N).toFixed(0)}%, ` +
     `crash ${(100 * crashes.length / N).toFixed(0)}% (partner's slip ${(100 * byPartner / N).toFixed(0)}%, player ${(100 * (crashes.length - byPartner) / N).toFixed(0)}%), full rounds catch ${out[kind].fullFish.toFixed(1)}, ${(coins / mins).toFixed(1)} coins/min`);
 }
 // how predictable is it? For each rock that is under the net when the partner first sees it, how often does it pick each side across different rounds
@@ -89,9 +92,15 @@ for (const kind of Object.keys(PLAYERS)) {
   for (const q of per.values()) { const tot = q.in + q.out; if (tot < 20) continue; const p = q.out / tot; const h = p > 0 && p < 1 ? -(p * Math.log2(p) + (1 - p) * Math.log2(1 - p)) : 0; H += h; n++; if (p > .15 && p < .85) split++;
     const b = (Math.floor(q.x * 5) / 5).toFixed(1); (buckets[b] = buckets[b] || []).push(p); }
   const flips = runs.reduce((s, x) => s + x.log.filter(e => e.flip).length, 0), decisions = runs.reduce((s, x) => s + x.log.filter(e => e.first === 'in' || e.first === 'out').length, 0);
-  out.predict = { entropy: H / n, split: split / n, rocks: n, flipRate: flips / decisions };
+  // does it go for the side with more fish? (fish it saw on each side when it decided; a change of mind starts on the other side on purpose)
+  let more = 0, went = 0, tie = 0, tieOut = 0;
+  for (const x of runs) for (const e of x.log) if ((e.first === 'in' || e.first === 'out') && e.fIn !== undefined) {
+    const flipped = x.log.some(q => q.i === e.i && q.flip); const final = flipped ? (e.first === 'in' ? 'out' : 'in') : e.first;
+    if (Math.abs(e.fIn - e.fOut) >= 2) { more++; if ((e.fOut > e.fIn) === (final === 'out')) went++; } else if (e.fIn === e.fOut) { tie++; if (final === 'out') tieOut++; } }
+  out.predict = { entropy: H / n, split: split / n, rocks: n, flipRate: flips / decisions, moreFish: went / Math.max(1, more), tieOut: tieOut / Math.max(1, tie) };
   if (!quiet) {
     console.log(`choices: ${n} rocks seen often enough; average uncertainty ${(H / n).toFixed(2)} bits (0 = always the same side, 1 = coin toss); ${(100 * split / n).toFixed(0)}% of rocks go either way at least 15% of the time; changes its mind on ${(100 * flips / decisions).toFixed(1)}% of rocks`);
+    console.log(`when one side of a rock has 2 or more extra fish it goes to that side ${(100 * out.predict.moreFish).toFixed(0)}% of the time (${more} cases); with equal fish it stays out ${(100 * out.predict.tieOut).toFixed(0)}%`);
     console.log('share of times it stays out past the rock, by where the rock is: ' + Object.keys(buckets).sort().map(b => `x ${b}-${(+b + .2).toFixed(1)}: ${(100 * stat(buckets[b]).m).toFixed(0)}%`).join(', '));
   }
 }

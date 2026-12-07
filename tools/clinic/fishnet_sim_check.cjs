@@ -50,7 +50,10 @@ const S = require('./fishnet_partner_sim.cjs'), sim = S.simulate(300);
 { const sh = sim.sharp, ca = sim.casual, rd = sim.reader;
   ok(rd.partnerCrash > .02 && rd.partnerCrash < .2, 'the partner makes the odd mistake of its own, but not often', (100 * rd.partnerCrash).toFixed(0) + '% of rounds end on its slip with a player who always reads it right');
   ok(sh.crashRate < .5 && ca.crashRate < .6 && sh.secs.m > 30, 'a sharp or casual player who watches the partner usually lasts most of the round', 'crash ' + (100 * sh.crashRate).toFixed(0) + '% / ' + (100 * ca.crashRate).toFixed(0) + '%, ' + sh.secs.m.toFixed(1) + ' s on average');
-  ok(sh.fullFish > 85, 'the partner keeps the net wide: a full round catches lots of fish', sh.fullFish.toFixed(1) + ' fish in a full round');
+  ok(sh.fullFish > 85, 'the partner spreads the net for the fish: a full round catches lots of fish', sh.fullFish.toFixed(1) + ' fish in a full round');
+  const far = (k) => sim[k].runs.reduce((q, x) => q + x.farRight, 0) / sim[k].runs.length, sq = (k) => sim[k].runs.filter(x => x.squeezed).length / sim[k].runs.length;
+  ok(far('sharp') < .15 && far('casual') < .15 && sq('sharp') < .02 && sq('casual') < .02, 'it does not park on the right bank or leave the pair squeezed against it (owner, 7 Dec)', 'past 0.9 ' + (100 * far('sharp')).toFixed(0) + '% / ' + (100 * far('casual')).toFixed(0) + '% of the time, squeezed crashes ' + (100 * sq('sharp')).toFixed(0) + '% / ' + (100 * sq('casual')).toFixed(0) + '%');
+  ok(sim.predict.moreFish > .9, 'it goes to the side of a rock with more fish (owner, 7 Dec: 3 one side and 1 the other, it goes for the 3)', (100 * sim.predict.moreFish).toFixed(0) + '% when one side has 2 or more extra');
   ok(sh.fish.sd > 10 && sim.predict.entropy > .3 && sim.predict.flipRate > .03, 'it is not predictable: rounds vary, and many rocks can go either way', 'fish sd ' + sh.fish.sd.toFixed(1) + ', ' + sim.predict.entropy.toFixed(2) + ' bits a rock, changes its mind on ' + (100 * sim.predict.flipRate).toFixed(1) + '%');
   const a = F.partner(7), b = F.partner(8), g1 = F.round(), g2 = F.round(); let diff = 0;
   F.move(g1, 0, .04); F.move(g2, 0, .04);   // the player sits still on the left bank; time runs on without the rocks ending it
