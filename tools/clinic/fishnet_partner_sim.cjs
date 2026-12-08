@@ -9,7 +9,9 @@ let N = +process.argv[2] || 500, quiet = !main || process.argv.includes('--quiet
 function rng(seed){let a=seed>>>0;return()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296;};}
 const gauss=(r)=>Math.sqrt(-2*Math.log(r()+1e-9))*Math.cos(6.283*r());
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-const rocks=F.eventList.map((e,i)=>({i,show:e[0],at:e[0]+e[3],x:e[2],half:e[4]}));
+let rocks = [];
+// each round gets its own river (as in the game); fixed = true plays every round on the same river, to see how the partner's choices vary
+const riverFor = (seed, fixed) => { F.layout(fixed ? 20261207 : (Math.imul(seed, 2654435761) + 12345) >>> 0); rocks = F.eventList.map((e, i) => ({ i, show: e[0], at: e[0] + e[3], x: e[2], half: e[4] })); };
 const pay = JSON.parse(fs.readFileSync(path.join(__dirname, '../../norppa/js/data.js'), 'utf8').match(/fishnet: \{[^}]*pay: (\[[^\]]*\])/)[1]);
 const PLAYERS = {
   reader: { react: 0, err: 0, margin: .012, commit: .62 },
@@ -17,7 +19,8 @@ const PLAYERS = {
   casual: { react: .32, err: .025, margin: .03, commit: .6 },
 };
 // one round: the player holds the left end, the partner the right
-function play(seed, kind){
+function play(seed, kind, fixed){
+  riverFor(seed, fixed);
   const P = PLAYERS[kind], r = rng(seed * 7919 + 13), bot = F.partner(seed), g = F.round(), dt = 1/60;
   const hist = [], seenPlans = new Map(); let crashRock = null;
   while (true) {
@@ -86,7 +89,8 @@ for (const kind of Object.keys(PLAYERS)) {
 }
 // how predictable is it? For each rock that is under the net when the partner first sees it, how often does it pick each side across different rounds
 {
-  const runs = out.sharp.runs, per = new Map();
+  const runs = []; for (let sd = 1; sd <= N; sd++) runs.push(play(sd, 'sharp', true));   // the same river every round
+  const per = new Map();
   for (const x of runs) for (const e of x.log) if (e.first === 'in' || e.first === 'out') { const q = per.get(e.i) || { in: 0, out: 0, x: e.x }; q[e.first]++; per.set(e.i, q); }
   let H = 0, n = 0, split = 0; const buckets = {};
   for (const q of per.values()) { const tot = q.in + q.out; if (tot < 20) continue; const p = q.out / tot; const h = p > 0 && p < 1 ? -(p * Math.log2(p) + (1 - p) * Math.log2(1 - p)) : 0; H += h; n++; if (p > .15 && p < .85) split++;

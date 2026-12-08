@@ -5,31 +5,40 @@ const LENGTH=45, LINE=.72, BANK=.04, SEAL_GAP=.065;
 const SEAL_HALF=.035;   // how far a canoe reaches either side of its spot
 const ROOM=.26;          // the solo partner only stays out past a rock when at least this much river is left beyond it (both seals and some net)
 const travel=t=>Math.max(1,1.45-.044*(t-1)/3.49);   // seconds a thing takes to come down the screen; it shortens as the round goes
-/* The rocks: single rocks at random spots and moments, a bit more often as the round goes, never closer than 0.9 s apart so there is always time
-   to steer round one. [appears at, 'rock', x, seconds to reach the seals, half-width]. */
-const eventList=(()=>{let a=20261207;const r=()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296;};
- const out=[];let t=3.4;
- while(t<LENGTH-1){const dur=travel(t);out.push([t-dur,'rock',.1+.8*r(),dur,.035+.03*r()]);t+=1.5-.65*t/LENGTH+.5*r();}
+/* The river is laid out afresh for each round from a seed (both phones in an online game share it, so they see the same river).
+   The rocks: single rocks at random spots and moments, a bit more often as the round goes, never within 0.9 s of each other unless well to the
+   side, so there is always time to steer round one. eventList = [appears at, 'rock', x, seconds to reach the seals, half-width, log?]. */
+const mulberry=(seed)=>{let a=seed>>>0;return()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296;};};
+function obstacles(seed){
+ const r=mulberry(seed),out=[];let t=3.4;
+ const arr=e=>e[0]+e[3],fits=(at,x)=>out.every(e=>{const d=Math.abs(arr(e)-at);return d>=.45&&(d>=.9||Math.abs(e[2]-x)>.3);});
+ while(t<LENGTH-1){
+  let x=.1+.8*r();
+  for(let k=0;k<12&&!fits(t,x);k++)x=.1+.8*r();          // too close to the last one and too near in line: try another spot
+  if(!fits(t,x))t=arr(out[out.length-1])+.9;
+  if(t>=LENGTH-1)break;
+  const dur=travel(t);out.push([t-dur,'rock',x,dur,.035+.03*r()]);t+=1.5-.65*t/LENGTH+.5*r();
+ }
  // a second stream, floating logs, on its own beat, so there are twice as many obstacles to steer round. One never lands within 0.45 s of another, and when it is
  // under 0.9 s from one it is well to the side, so there is always a way round.
- let lt=4.1;const arr=e=>e[0]+e[3];
+ let lt=4.1;
  while(lt<LENGTH-1){
   const dur=travel(lt);let placed=false;
   for(let k=0;k<24&&!placed;k++){
    const x=.1+.8*r(),half=.05+.035*r(),at=lt+.08*k;
    if(at>=LENGTH-1)break;
-   if(out.every(e=>{const d=Math.abs(arr(e)-at);return d>=.45&&(d>=.9||Math.abs(e[2]-x)>.3);})){out.push([at-dur,'rock',x,dur,half,1]);placed=true;}
+   if(fits(at,x)){out.push([at-dur,'rock',x,dur,half,1]);placed=true;}
   }
   lt+=.6*(1.5-.65*lt/LENGTH+.5*r());
  }
  out.sort((p,q)=>p[0]-q[0]);
- return out;})();
+ return out;
+}
 /* The fish come one at a time, each at its own spot across the river, a few more every second as the round goes. Not in groups: the net has to be
    spread wide and swept across to get them, then steered clear of each rock (no fish arrive right where a rock does). FISH = [{at, x, tr}]: when it
    reaches the seals, where, and how many seconds it took to swim down the screen. */
-const rockAt=eventList.map(e=>[e[0]+e[3],e[2],e[4]]);
-const FISH=(()=>{let a=20261206;const r=()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296;};
- const out=[];let t=2.2;
+function fishFor(seed,events){
+ const r=mulberry(seed),out=[],rockAt=events.map(e=>[e[0]+e[3],e[2],e[4]]);let t=2.2;
  while(t<LENGTH-.4){
   t+=(.5+r())/(1.6+2*t/LENGTH);
   const x=.07+r()*.86;
@@ -41,10 +50,16 @@ const FISH=(()=>{let a=20261206;const r=()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math
   const x=rx+side*(rh+.07+r()*.09),at=w+(r()-.5)*1.1;
   if(x>.05&&x<.95&&at>2.2&&at<LENGTH-.4)out.push({at,x,tr:travel(at)});}}});
  out.sort((p,q)=>p.at-q.at);
- return out;})();
-const MAX_FISH=FISH.length;
+ return out;
+}
+let eventList,FISH,MAX_FISH,ROCKS,riverSeed;
+function layout(seed){   // lay out the river for a round (the tests use the first one, 20261207, unless they pick another)
+ riverSeed=seed>>>0;eventList=obstacles(riverSeed);FISH=fishFor((riverSeed-1)>>>0,eventList);MAX_FISH=FISH.length;ROCKS=eventList.length;
+ if(PN.FishNetSim)Object.assign(PN.FishNetSim,{eventList,FISH,MAX_FISH,ROCKS,seed:riverSeed});
+ return riverSeed;
+}
+layout(20261207);
 const tail=()=>.75;
-const ROCKS=eventList.filter(e=>e[1]==='rock').length;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const rockHits=(l,r,x,half)=>r+SEAL_HALF>x-half&&l-SEAL_HALF<x+half;   // a rock anywhere along the net, or under either canoe, snags it
 function round(){return {t:0,fish:0,lastX:.5,fnext:0,crash:'',clears:0,next:0,events:[],endpoints:[.29,.71],feedback:'',flash:0};}
@@ -113,6 +128,10 @@ function partner(seed){
   const canIn=inn>=l+SEAL_GAP+.01,canOut=out+ROOM<=right;   // past it only if both seals and a real stretch of net fit between it and the bank
   if(!canIn)return'out';
   if(!canOut)return'in';
+  // it won't ask for the impossible: if the player is held on the left by a rock it is pulling in for just before, and could not get across this one in time, it pulls in
+  let pinL=l,pinT=t+.25;
+  for(const q of plans.values())if(typeof q==='object'&&q.choice==='in'&&q!==p&&q.tA<p.tA&&q.tA>t){pinL=Math.min(pinL,q.ex-q.eh-SEAL_HALF-q.margin-SEAL_GAP);pinT=Math.max(pinT,q.tA);}
+  if((out+.015-pinL)/SWIM_SPEED+.3>p.tA-pinT)return'in';
   // the fish it can see on each side of the rock decide it (owner, 7 Dec: 3 fish one side and 1 the other, it goes for the 3); room for more only breaks a tie
   const fIn=fishIn(t,p.tA,Math.max(BANK,l-.12),inn),fOut=fishIn(t,p.tA,out,right);
   p.fIn=fIn;p.fOut=fOut;
@@ -167,7 +186,8 @@ function partner(seed){
  }
  return {target,mood,log,plans};
 }
-PN.FishNetSim={round,tick,move,swim,rockHits,SEAL_HALF,SEAL_GAP,BANK,ROOM,SWIM_SPEED,eventsAt,eventList,LENGTH,ROCKS,FISH,MAX_FISH,partner};
+PN.FishNetSim={round,tick,move,swim,rockHits,SEAL_HALF,SEAL_GAP,BANK,ROOM,SWIM_SPEED,eventsAt,LENGTH,partner,layout};
+layout(riverSeed);
 if(typeof THREE==='undefined'||!PN.Games)return;
 const T=THREE,G=PN.Games,K=G.kit,W=PN.World,U=PN.U,A=PN.Audio,tr=PN.L||((x)=>x);
 const LINE_Z=3.2, TOP_Z=-5.25, WATER=0x2f93b4, SKY=0xbfe3f0;
@@ -460,7 +480,9 @@ G.ext.fishnet={
  label:'label|Fish',label2:'Time',hint:help,
  view:()=>view,
  start(){
-  if(!view)build();g=round();const vs=G.versusInfo();
+  if(!view)build();const vs=G.versusInfo();
+  PN.FishNetSim.layout(vs&&vs.seed?vs.seed>>>0:(Math.random()*4294967296)>>>0);   // a new river each round; online both phones get the shared seed
+  g=round();
   net=vs?.coop?{side:vs.me?1:0,ready:true,x:.71}:null;
   alone=!!G.fishnetSolo;G.fishnetSolo=false;buddy=null;G.lastCo=null;going=false;didEnd=false;
   gl=document.getElementById('gl');life=new AbortController();keys=new Set();drags=new Map();sendTimer=0;displayT=0;lastHint='';wait=null;
