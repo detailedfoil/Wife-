@@ -6,10 +6,123 @@ const { execFileSync } = require('child_process');
 const fs = require('fs'), path = require('path'), os = require('os');
 const URL = process.env.NORPPA_URL || 'http://127.0.0.1:8123/norppa/index.html?pr=0.4';
 const OUT = path.resolve(__dirname, '../../norppa/art/previews');
-const W = 390, H = 844, LEN = 5, LEAD = 2.8;   // seconds of clip, and seconds of 3-2-1 to skip
-const QUIET = ['piano', 'coffee', 'sled'];
+const W = 390, H = 844, LEN = +(process.env.LEN || 5), LEAD = 2.8;   // seconds of clip, and seconds of 3-2-1 to skip
 const ALL = ['swim', 'stack', 'puff', 'toss', 'piano', 'coffee', 'curl', 'type', 'sled', 'bj'];
 const ids = process.argv.slice(2).length ? process.argv.slice(2) : ALL;
+
+/* A bot plays each clip, so the seal in it really scores (or, for the games without a score, does the right things). Each bot runs until `until`. */
+const SCORED = ['swim', 'stack', 'toss', 'curl', 'piano', 'sled', 'type', 'coffee', 'puff'];
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const inPage = (page, fn, arg, until) => page.evaluate(({ src, arg, until }) => new Promise((done) => {   // run a bot inside the page, once per frame
+  const step = eval(src)(arg);
+  const tick = () => { if (Date.now() >= until) return done(); try { step(); } catch (e) {} requestAnimationFrame(tick); };
+  tick();
+}), { src: '(' + fn.toString() + ')', arg, until });
+const BOTS = {
+  swim: (page, until) => inPage(page, () => { let last = 0, py = null, pt = 0; return () => {   // fly through the middle of the next gap
+    const s = PN.Games.live().snap; if (!s || s.d) return;
+    const o = s.o.find((q) => q[0] > s.s - 0.06);
+    const want = o ? (o[1] + o[2]) / 2 - 0.03 : 0.5, now = performance.now();
+    if (s.y < want && now - last > 230) { PN.Games.ext.swim.pointer('down'); last = now; }
+  }; }, null, until),
+  stack: (page, until) => inPage(page, () => () => { const p = PN.Games.ext.stack.peek(); if (p != null && Math.abs(p) < 0.07) PN.Games.ext.stack.pointer('down'); }, null, until),
+  piano: (page, until) => inPage(page, () => () => {   // the next tile's key, as soon as it is in reach
+    const g = PN.Games.ext.piano, p = g.peek(), s = PN.Games.live().snap;
+    if (!p || p.lane < 0 || !s) return;
+    const t = s.t[p.next > 0 ? 1 : 0];
+    if (p.mode === 'ready' || (p.mode === 'play' && t && t[1] <= 0.7)) g.key(String(p.lane + 1));
+  }, null, until),
+  sled: (page, until) => inPage(page, () => () => {   // steer to the clear lane with the most fish
+    const g = PN.Games.ext.sled, s = PN.Games.live().snap; if (!s || s.d) return;
+    let best = 0, bestScore = -1e9;
+    for (let c = -0.9; c <= 0.9; c += 0.1) {
+      let sc = -Math.abs(c - s.x) * 2;
+      s.it.forEach((q) => { const dz = -q[2]; if (dz < -1.5 || dz > 12) return; const d = Math.abs(q[1] - c), w = 1 - dz / 12;
+        if (q[0] === 0 || q[0] === 1) { if (d < 0.34) sc -= 60 * w; } else if (q[0] === 2) { if (d < 0.2) sc += 8 * w; } });
+      if (sc > bestScore) { bestScore = sc; best = c; }
+    }
+    g.pointer('move', (best / 1.15 + 1) / 2 * window.innerWidth);
+  }, null, until),
+  async toss(page, until) {
+    while (Date.now() < until) {
+      const info = await page.evaluate(() => { const s = PN.Games.live().snap; return s && s.m === 0 ? { w: s.w, k: s.k } : null; });
+      if (!info) { await sleep(150); continue; }
+      const GRAV = 12, ELEV = 50 * Math.PI / 180, SY = 0.8, SZ = 3.2, ZB = 0.4, RANGE = 5.253, RIM_Y = 0.62, WINDK = 0.855;   // the game's own numbers
+      const v = Math.sqrt(GRAV * RANGE / Math.sin(2 * ELEV)), ch = Math.cos(ELEV) * v, h = 1 / 180;
+      let bestYaw = 0, bestD = Infinity;
+      for (let yaw = -1.25; yaw <= 1.25; yaw += 0.004) {
+        let x = 0, y = SY, z = SZ + ZB, vx = Math.tan(yaw) * ch, vy = Math.sin(ELEV) * v, prev = SY;
+        for (let i = 0; i < 1500; i++) {
+          vx += info.w * WINDK * h; vy -= GRAV * h; x += vx * h; y += vy * h; z -= ch * h;
+          if (prev >= RIM_Y && y < RIM_Y) { const d = Math.hypot(x - info.k[0], z - info.k[1]); if (d < bestD) { bestD = d; bestYaw = yaw; } break; }
+          prev = y;
+        }
+      }
+      const ang = Math.abs(bestYaw) < 0.02 ? 0 : bestYaw + Math.sign(bestYaw) * 0.07, L = 230;
+      const x0 = W / 2 - Math.sin(ang) * L / 2, y0 = H * 0.78;
+      await page.mouse.move(x0, y0); await page.mouse.down();
+      await page.mouse.move(x0 + Math.sin(ang) * L, y0 - Math.cos(ang) * L, { steps: 8 }); await page.mouse.up();
+      await sleep(1500);
+    }
+  },
+  async curl(page, until) {
+    while (Date.now() < until) {
+      const s = await page.evaluate(() => { const q = PN.Games.live().snap; return q && q.m === 0 ? q : null; });
+      if (!s) { await sleep(150); continue; }
+      const dx = s.g[0] - s.p[0], dz = s.p[1] - s.g[1], d = Math.hypot(dx, dz), v = Math.sqrt(2 * 2.4 * d), pw = Math.min(1, Math.max(0.1, (v - 3) / 7));
+      const yaw = Math.atan2(dx, dz) * 2;   // the aim is half the drag's angle (spread 0.5)
+      const x0 = W / 2, y0 = H * 0.3;
+      await page.mouse.move(x0, y0); await page.mouse.down();
+      await page.mouse.move(x0 - yaw / 2 * 0.5 * W * 2 * 0.5, y0 + pw * 0.3 * H, { steps: 8 }); await page.mouse.up();
+      await sleep(2200);
+    }
+  },
+  async puff(page, until) {
+    let first = true;
+    while (Date.now() < until) {
+      const pick = await page.evaluate((first) => {
+        const p = PN.Games.ext.puff.peek(), cells = [...document.querySelectorAll('.pf-c')];
+        let i;
+        if (first || !p.mines) i = Math.floor(cells.length / 2) - 1;
+        else { const ok = cells.map((c, n) => n).filter((n) => !p.mines[n] && !p.open[n] && !p.mark[n]); i = ok.length ? ok[Math.floor(Math.random() * ok.length)] : -1; }
+        if (i < 0) return null; const r = cells[i].getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      }, first);
+      first = false;
+      if (pick) await page.mouse.click(pick.x, pick.y);
+      await sleep(450);
+    }
+  },
+  async type(page, until) {
+    while (Date.now() < until) {
+      const w = await page.evaluate(() => { const p = PN.Games.ext.type.peek(); if (p.mode === 'ready') return 'tap'; if (p.mode !== 'type') return null; const i = document.getElementById('tyIn'); if (i && document.activeElement !== i) i.focus(); return { word: p.word, typed: p.typed }; });
+      if (w === 'tap') await page.mouse.click(W / 2, H * 0.5);
+      else if (w) await page.keyboard.type(w.word[w.typed] === ' ' ? w.word[w.typed + 1] || ' ' : w.word[w.typed]);
+      await sleep(w ? 220 : 100);
+    }
+  },
+  async coffee(page, until) {
+    while (Date.now() < until) {
+      const p = await page.evaluate(() => { const c = PN.Games.ext.coffee.peek(); return { mode: c.mode, step: c.step, slip: c.slip, opts: c.opts, order: c.order }; });
+      if (p.mode === 'read' && p.slip) await page.mouse.click(p.slip.x, p.slip.y);
+      else if (p.mode === 'choose' && p.step) {
+        const want = p.step === 'extras' ? p.order.extras.find((id) => p.opts.some((o) => o.id === id && !o.on)) : p.order.picks[p.step];
+        const o = p.opts.find((q) => q.id === want);
+        if (o) await page.mouse.click(o.x, o.y);
+      } else if (p.mode === 'name') {
+        await page.fill('#coffeeNameIn', p.order.name); await page.click('#coffeeNameOk');
+      }
+      await sleep(250);
+    }
+  },
+  async bj(page, until) {
+    while (Date.now() < until) {
+      const p = await page.evaluate(() => PN.Games.ext.bj.peek());
+      const click = async (a) => { const r = await page.evaluate((a) => { const b = document.querySelector('[data-bj="' + a + '"]'); if (!b || b.disabled) return null; const q = b.getBoundingClientRect(); return { x: q.left + q.width / 2, y: q.top + q.height / 2 }; }, a); if (r) await page.mouse.click(r.x, r.y); };
+      if (p.mode === 'bet') await click('bet'); else if (p.mode === 'play') await click(p.you < 15 ? 'hit' : 'stand');
+      await sleep(700);
+    }
+  },
+};
 fs.mkdirSync(OUT, { recursive: true });
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROME || undefined, args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
@@ -29,17 +142,15 @@ fs.mkdirSync(OUT, { recursive: true });
     await enter(page); await page.waitForTimeout(1000);
     await page.addStyleTag({ content: '#toasts, #floats, #modal { display: none !important; }' });
     await page.evaluate((id) => PN.Games.start(id), id);
+    await page.evaluate(() => { window.__best = 0; setInterval(() => { const l = PN.Games.live(); if (l && l.score > window.__best) window.__best = l.score; }, 100); });
     const start = (Date.now() - t0) / 1000;
     const end = Date.now() + (LEAD + LEN + 0.5) * 1000;
-    let i = 0;
-    while (Date.now() < end) {   // someone having a go: taps and short swipes around the middle of the screen
-      const x = W * (0.25 + 0.5 * Math.random()), y = H * (0.35 + 0.35 * Math.random());
-      if (QUIET.includes(id)) { /* these end at the first wrong tap: let them run on their own */ }
-      else if (id === 'type') { await page.keyboard.type('abcdefghijklmnopqrstuvwxyz'[Math.floor(Math.random() * 26)]); }
-      else if (i % 3 === 2) { await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + (Math.random() - 0.5) * 160, y - 60, { steps: 6 }); await page.mouse.up(); }
-      else { await page.mouse.click(x, y); }
-      i++; await page.waitForTimeout(id === 'type' ? 180 : 260);
-    }
+    const until = Date.now() + (LEAD + LEN + 0.5) * 1000;
+    let got = 0;
+    try { await BOTS[id](page, until); } catch (e) { console.log(id, 'bot error', e.message); }
+    got = await page.evaluate(() => window.__best);
+    console.log(id, 'score at the end:', got);
+    if (SCORED.includes(id) && !(got >= 1)) console.log('  WARNING: ' + id + ' scored nothing in its clip');
     const vid = await page.video().path();
     await ctx.close();
     const out = path.join(OUT, id + '.mp4');
