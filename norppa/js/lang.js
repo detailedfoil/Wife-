@@ -1517,7 +1517,7 @@
   /* {seal} stands for the player's seal name (set by main.js once the save is loaded), so text never has to say she or her. */
   const seal = (s) => (s.indexOf('{seal}') < 0 ? s : s.replace(/\{seal\}/g, String((PN.sealName && PN.sealName()) || 'your seal').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))));
 
-  /* Finnish rewordings from player feedback (29 Nov), developer mode only for now: the seal is 'norppa' or spoken to, never 'hän/hänet'. */
+  /* Finnish rewordings from player feedback (29 Nov), live for everyone since 8 Dec: the seal is 'norppa' or spoken to, never 'hän/hänet'. */
   const FI_DEV = {
     'Hold {seal} by the head. When the bar is on the gold line, drag down out of the sauna and into the ice hole.': 'Pidä norpasta kiinni päästä. Kun palkki on kultaisella viivalla, vedä norppa alas saunasta avantoon.',
     'Down into the ice hole with {seal}!': 'Mene avantoon uimaan!',
@@ -1534,7 +1534,7 @@
   /* The text for this language, with {0}, {1} filled in from the other arguments. */
   PN.L = function (s) {
     const tw = PN.Theme && PN.Theme.geezer && PN.Theme.words[s];   // a theme pack (British DLC) can reword a line: [English, Finnish]
-    let out = tw ? (fi() ? tw[1] : tw[0]) : fi() && PN.isDev && PN.isDev() && FI_DEV[s] != null ? FI_DEV[s] : fi() && FI[s] != null ? FI[s] : bare(s);
+    let out = tw ? (fi() ? tw[1] : tw[0]) : fi() && FI_DEV[s] != null ? FI_DEV[s] : fi() && FI[s] != null ? FI[s] : bare(s);
     if (arguments.length > 1) { const a = arguments; out = out.replace(/\{(\d)\}/g, (m, i) => a[+i + 1]); }
     return seal(out);
   };
