@@ -316,7 +316,7 @@
 
   async function invite(game, mode) {
     if (!friend || race) return;
-    if (mode === 'coop' && (COOP_GAMES[game] !== 1 || !amHost() || !devOk(game))) return;
+    if (mode === 'coop' && (COOP_GAMES[game] !== 1 || !amHost() || !iOwn(game))) return;
     const why = canRace();
     if (why !== true) return;
     const k = uid(), seed = (Math.random() * 4294967296) >>> 0;
@@ -433,7 +433,8 @@
     race.state = 'on';
     if (friend) race.name = friend.p.name;     // kept with the race, in case they leave before it is over
     const coop = race.mode === 'coop';
-    const ok = PN.Game.raceStart(race.game, { seed: race.seed, lang: race.lang, name: friend ? friend.p.name : '', lent: !coop && !iOwn(race.game) && lendable(race.game),
+    const lent = !iOwn(race.game) && (coop ? !amHost() && PN.GAMES[race.game] && !PN.GAMES[race.game].dev : lendable(race.game));
+    const ok = PN.Game.raceStart(race.game, { seed: race.seed, lang: race.lang, name: friend ? friend.p.name : '', lent,
       coop, coopGuest: coop && coopGuestOk(race.game), me: amHost() ? 0 : 1, friend: coop && friend ? friend.p : null, lag: race.lag });
     if (!ok) { send('end', { k: race.k, s: 0, quit: true }); race = null; return; }
     PN.Games.hold(true);

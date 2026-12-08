@@ -15,7 +15,7 @@
   const tr = PN.L, esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const URL = 'https://kmkmtkjjlebqdmhsfewx.supabase.co';
   const KEY = 'sb_publishable_55XiQN6TSodc2KOTab49Yg_g96sKZeC';
-  const SKIP = ['bj', 'coffee'];                 // no board (owner's choice)
+  const SKIP = ['bj', 'coffee', 'canoe'];        // Canoe keeps personal bests; no public board until solo/co-op have separate rules
   const store = {
     get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
     set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* private browsing */ } },
