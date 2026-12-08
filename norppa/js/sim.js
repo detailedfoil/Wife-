@@ -801,12 +801,17 @@
     const value = gameCoinValue(state, game, score, now, payMult);
     return Math.floor(value / T.earnRate * T.earnRate + (state.coinCarry || 0) + 1e-9);
   }
-  function gameReward(state, game, score, fishMap, found, secs, now, payMult) {
+  function gameReward(state, game, score, fishMap, found, secs, now, payMult, completed = true) {
     const s = state.stats, c = state.counters, gm = PN.GAMES[game];
     let coins = 0, best = false;
     const got = [];
     tasteSync(state, now || state.tasteAt);
     const at = now || Date.now(), help = helpers(state, game, at), fam = familyBonus(state);
+    const goal = completed && dailyScored(game) && !(PN.Theme && PN.Theme.geezer)
+      ? dailyEnsure(state, at).goals.find((g) => g.t === 'score' && g.game === game && !g.claimed) : null;
+    if (goal && Number.isFinite(score) && score > 0 && (goal.p || 0) < goal.n) {
+      goal.p = Math.min(goal.n, (goal.p || 0) + score);
+    }
     const taste = tasteOf(state, game), muck = muckCost(state, help), happy = happyBonus(state);   // the bonus goes by how happy she was when the game began
     coins = gameCoinValue(state, game, score, at, payMult);   // payMult: a tune that pays differently per tile (Kantele Tiles), so its score and best stay in tiles
     const key = gm && gm.best;
@@ -838,7 +843,7 @@
     learn(state, 'leikki');
     check(state);
     const helped = help.filter((h) => h.pct || (h.cut && muckLoss(state) > 0)).map((h) => ({ name: h.name, spec: h.spec, pts: h.pts, pct: h.pct || 0, cut: muckLoss(state) > 0 ? h.cut || 0 : 0 }));
-    return { coins, best, fish: got, tired, taste: Math.round(taste), happy, muck: Math.round(muck * 100), joy, dirt, fam, help: helped };
+    return { coins, best, fish: got, tired, taste: Math.round(taste), happy, muck: Math.round(muck * 100), joy, dirt, fam, help: helped, dailyScore: goal ? { progress: dailyProgress(state, goal), target: goal.n } : null };
   }
 
   // Pups keep their own wardrobe, including the outfit they arrived in.
@@ -979,16 +984,16 @@
   }
 
   /* ---------- Daily goals ----------
-     Three small goals a day, picked from what this player can do: a score goal is at or below what they usually reach,
-     with game-specific ceilings so strong players are never asked for leaderboard runs. The third goal is usually care. Finishing all three and claiming them earns a
+     Three small goals a day, picked from what this player can do. Score goals add up across completed rounds,
+     with a target of three times the old single-round goal. The third goal is usually care. Finishing all three and claiming them earns a
      super salmiakki (goes into the pantry, can be kept; eaten, it holds tummy, happiness and cleanliness at 100% for T.salmiHours). A seventh
      day in a row earns a second one. No coins, nothing to buy it with and only one at a time works, so there is nothing to farm: at most one a day.
      state.hist keeps the last scores per game; state.daily keeps today's goals. */
-  // Round down from typical scores in the 8 Dec 2026 aggregate play snapshot. These are ceilings, not default goals.
-  // Only these games can supply score goals; Blackjack can still contribute to generic goals.
-  const DAILY_SCORE_CAP = { ball: 9, shuffle: 1200, catch: 25, swim: 10, stack: 30, toss: 6, piano: 75, curl: 10, type: 15, sled: 250 };
+  const DAILY_SKIP = { bj: 1, coffee: 1, sauna: 1, loyly: 1, puff: 1 };
+  // Preserve the lower targets already promised to players on the previous daily-goals version.
+  const LEGACY_DAILY_CAP = { ball: 9, shuffle: 1200, catch: 25, swim: 10, stack: 30, toss: 6, piano: 75, curl: 10, type: 15, sled: 250 };
   const DAILY_STREAK_BONUS = 7;   // every seventh day in a row pays a second salmiakki
-  const dailyScored = (id) => { const g = PN.GAMES[id]; return !!g && !g.dev && !g.low && !g.coop && Object.hasOwn(DAILY_SCORE_CAP, id); };
+  const dailyScored = (id) => { const g = PN.GAMES[id]; return !!g && !g.dev && !g.low && !g.coop && !DAILY_SKIP[id]; };
   const dailyGames = (state) => PN.GAME_ORDER.filter((id) => dailyScored(id) && gameOwned(state, id));
   const median = (a) => { const b = a.slice().sort((x, y) => x - y), m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; };
   const hashStr = (str) => { let x = 2166136261; for (let i = 0; i < str.length; i++) { x ^= str.charCodeAt(i); x = Math.imul(x, 16777619); } return x >>> 0; };
@@ -998,11 +1003,13 @@
     const h = (state.hist && state.hist[id]) || [], gm = PN.GAMES[id];
     const best = Math.max(0, gm && gm.best ? state.counters[gm.best] || 0 : 0, ...h);
     if (!(best > 0)) return null;
-    return { best, base: h.length ? median(h) : 0.6 * best };   // older saves without recent results: use well below their best
+    return { best, base: h.length ? median(h) : 0.7 * best };   // older saves without recent results: a little under their best
   }
-  // Below a normal run, never a personal-best attempt or above the game's ceiling.
-  function dailyTarget(ab, id) {
-    return Math.max(1, Math.min(Math.floor(ab.base * 0.9), DAILY_SCORE_CAP[id] ?? Infinity));
+  // Same per-round target as the original goals, now spread across as many rounds as needed.
+  function dailyTarget(ab) {
+    let t = Math.ceil(ab.base * 1.08 - 1e-9);
+    if (t <= ab.base) t = Math.floor(ab.base) + 1;
+    return 3 * Math.max(1, Math.min(t, Math.max(Math.floor(ab.best) + 1, Math.ceil(ab.best * 1.1))));
   }
   /* "Reset high scores": forget the recent results too, and swap today's unfinished score goals for plain care goals (finished ones stay as they are). */
   function dailyReset(state) {
@@ -1021,9 +1028,6 @@
     if (!dailyScored(game) || !(score > 0)) return;
     state.hist = state.hist || {};
     const h = state.hist[game] = (state.hist[game] || []).concat(score).slice(-6);
-    const d = state.daily;
-    if (!d || d.day !== dayKey(Date.now())) return;
-    d.goals.forEach((g) => { if (g.t === 'score' && g.game === game) g.p = Math.max(g.p || 0, score); });
     return h;
   }
   /* Games a player can buy: not free, not developer-only. The cheapest one they can afford today (null when none, or none affordable). */
@@ -1034,9 +1038,11 @@
   function dailyEnsure(state, now) {
     const today = dayKey(now), old = state.daily;
     if (old && old.day === today) {
-      // Bring already-issued goals down to the new limits without rerolling or losing earned progress.
+      // Keep already-issued targets and credit the progress players had in the one-round version.
       old.goals.forEach((g) => {
-        if (g.t === 'score' && !g.claimed && Object.hasOwn(DAILY_SCORE_CAP, g.game)) g.n = Math.min(g.n, DAILY_SCORE_CAP[g.game]);
+        if (g.t !== 'score' || g.total || g.claimed) return;
+        g.n = Math.min(g.n, LEGACY_DAILY_CAP[g.game] ?? Infinity);
+        g.total = true;
       });
       return old;
     }
@@ -1046,7 +1052,7 @@
     const fresh = pool.filter((id) => avoid.indexOf(id) < 0);
     if (fresh.length >= 2) pool = fresh;
     const goals = [], games = [];
-    const score = (id) => { const t = dailyTarget(dailyAbility(state, id), id); games.push(id); goals.push({ t: 'score', game: id, n: t, p: 0, claimed: false }); };
+    const score = (id) => { const t = dailyTarget(dailyAbility(state, id)); games.push(id); goals.push({ t: 'score', game: id, n: t, p: 0, total: true, claimed: false }); };
     if (pool.length) { const i = pick % pool.length; score(pool[i]); pool = pool.filter((id) => id !== pool[i]); }
     if (pool.length) score(pool[(pick >>> 5) % pool.length]);
     const plays = () => goals.push({ t: 'plays', n: c.games < 15 ? 2 : 3, base: c.games, claimed: false });

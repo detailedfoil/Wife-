@@ -674,7 +674,7 @@
   UI.dailyCardHtml = function () {
     const st = PN.Game.state, now = Date.now(), S = PN.Sim;
     const d = S.dailyEnsure(st, now), left = S.salmiLeft(st, now), streak = S.dailyStreak(st, now), allDone = d.goals.every((g) => g.claimed);
-    const text = (g) => g.t === 'score' ? tr('Score {0} in {1}', g.n, tr(PN.GAMES[g.game].title)) : g.t === 'plays' ? tr('Play {0} games', g.n) : g.t === 'feed' ? tr('Feed {seal} {0} times', g.n) : g.t === 'unlock' ? tr('Unlock a new game') : tr('Pet {seal} {0} times', g.n);
+    const text = (g) => g.t === 'score' ? tr('Earn {0} total in {1} today', g.n, tr(PN.GAMES[g.game].title)) : g.t === 'plays' ? tr('Play {0} games', g.n) : g.t === 'feed' ? tr('Feed {seal} {0} times', g.n) : g.t === 'unlock' ? tr('Unlock a new game') : tr('Pet {seal} {0} times', g.n);
     return '<div class="daily-card"><b class="daily-head">' + ic('star') + tr('Daily goals') + (streak > 0 ? '<span class="daily-streak">' + tr('Streak: {0} days', streak) + '</span>' : '') + '</b>'
       + d.goals.map((g, i) => {
         const p = S.dailyProgress(st, g), done = p >= g.n;

@@ -1443,6 +1443,7 @@
       : '<div class="bigscore">' + (id === 'bj' ? r.coins : gm.low ? PN.mmss(score) : score) + '</div><p>' + (id === 'bj' ? tr('Coins earned') : unit) + (r.best ? tr('. <b>A new best!</b>') : '.') + '</p>' + coopLines(co) + '<div class="loot">' + (id === 'bj' ? '' : coinChip(r.coins))
       + r.fish.map((f) => itemChip(f.id, f.n)).join('') + '</div>';
     html = '<div class="result-body"><div class="result-summary">' + html + '</div><div class="result-details">';
+    if (r.dailyScore) html += '<p class="note">' + UI.ic('star') + tr(id === 'catch' ? 'Daily goal: {0} / {1} fish' : 'Daily goal: {0} / {1}', r.dailyScore.progress, r.dailyScore.target) + '</p>';
     // why the coins are what they are: how happy she was, and muck; then what this game did to her happiness
     if (!lost && r.happy > 0) html += '<p class="note up">' + UI.ic('heartfull') + tr('Happy seal: +{0}% coins.', r.happy) + '</p>';
     if (!lost && r.fam > 0) html += '<p class="note up">' + UI.ic('star') + tr('Family bonus: +{0}% coins.', r.fam) + '</p>';
