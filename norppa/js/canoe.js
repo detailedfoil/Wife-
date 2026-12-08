@@ -730,7 +730,6 @@
       anim[pad] = { t: 0, entered: false, sync: r.sync };
       idle = 0;
       flash(pad, r.sync);
-      A.play('splash', 0.22 + 0.2 * r.eff);
       if (pad === 0) tut.left++; else tut.right++;
       if (sim.count === 8) K.hint('');              // the controls are clear by now
     }
