@@ -1243,8 +1243,14 @@
     const card = (id, pic, title, text) => '<button class="sauna-pick" data-v="' + id + '"><img src="art/' + pic + '" alt=""><b>' + tr(title) + '</b><span>' + tr(text) + '</span></button>';
     return UI.modal({ title: tr('Which sauna?'), html: '<div class="sauna-picks">' + card('sauna', 'sauna-pull.webp', 'Sauna', 'Pull {seal} out when the heat is just right, then a dip in the ice hole.') + card('loyly', 'sauna-loyly.webp', 'Löyly', 'Hold the ladle to throw water on the stones and keep the heat in the green.') + '</div>',
       actions: [{ label: tr('Cancel'), value: null, cls: 'ghost' }],
-      onOpen(c) { c.querySelectorAll('.sauna-pick').forEach((b) => b.addEventListener('click', () => { const ok = c.querySelector('.actions button, .btn'); c.dataset.pick = b.dataset.v; if (ok) ok.click(); })); },
-      result(v, c) { return c.dataset.pick || null; } });
+      onOpen(c, done) {
+        const openedAt = performance.now();
+        c.querySelectorAll('.sauna-pick').forEach((b) => b.addEventListener('click', () => {
+          if (performance.now() - openedAt < UI.modalDelay) return;
+          A.play('tap');
+          done(b.dataset.v);
+        }));
+      } });
   }
   /* What Löyly is, shown before the first few goes: people tried to swipe the stones, so it says what to press and what to watch. */
   function saunaHowTo(rounds) {
