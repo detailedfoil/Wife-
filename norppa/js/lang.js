@@ -296,7 +296,7 @@
     'Could not send it': 'Lähetys ei onnistunut',
     'The note did not get through. Check your connection and try again later.': 'Viesti ei mennyt perille. Tarkista yhteys ja yritä myöhemmin uudelleen.',
     'Play with a friend': 'Pelaa kaverin kanssa',
-    'Online beta': 'Verkkobeta',
+    'Online': 'Verkossa',
     'Playing with {0} in room {1}': 'Pelaat kaverin {0} kanssa huoneessa {1}',
     'In room {0}. Waiting for a friend.': 'Huoneessa {0}. Odotetaan kaveria.',
     'Make or join a room: both seals on the shore, and games against each other.': 'Tee huone tai liity huoneeseen: molemmat norpat rannalla ja pelejä toisiaan vastaan.',
