@@ -2828,7 +2828,7 @@
       retryRaceWord = false;
       const first = n === 0 || again;   // the first word of a run and a restart after a typo get the 3, 2, 1; other words start as they appear
       typed = 0; typo = false; mode = first ? 'show' : 'type'; t = 0; said = -1;
-      win = PN.typeWindow(n, word.length, mum) * (PN.isDev && PN.isDev() ? 1.35 : 1);   // player feedback (29 Nov): words went too fast; developer mode tries a third more time
+      win = PN.typeWindow(n, word.length, mum) * 1.35;   // player feedback (29 Nov): words went too fast; a third more time, live for everyone since 8 Dec
       cardEl.className = first ? 'ty-card show' : 'ty-card'; countEl.className = 'ty-count'; countEl.textContent = '';
       if (first) { boxEl.classList.add('wait'); boxEl.classList.remove('live'); }   // nothing to type yet: the box stays out of sight (the keyboard stays up)
       barEl.style.width = '100%'; barEl.className = '';
