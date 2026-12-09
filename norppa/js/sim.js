@@ -761,8 +761,8 @@
     return Math.round(T.happyMax * clamp((state.stats.joy - T.happyMid) / (100 - T.happyMid), 0, 1));   // never a penalty: a glum seal just earns the base rate
   };
   /* What a game's coins are multiplied by right now: her happiness, muck, the family bonus and any grown pup visiting who is good at it. */
-  const gameMult = (state, game, now) => {
-    const help = game ? helpers(state, game, now || Date.now()) : [];
+  const gameMult = (state, game, now, includePups = true) => {
+    const help = game && includePups ? helpers(state, game, now || Date.now()) : [];
     const extra = familyBonus(state) + help.reduce((a, h) => a + (h.pct || 0), 0);
     return (1 + happyBonus(state) / 100) * (1 + extra / 100) * (1 - muckCost(state, help));
   };
@@ -800,11 +800,11 @@
     if (!gm || !gm.pay || !(score > 0)) return 0;
     return Math.min(T.gameMax, gm.pay[0] * Math.pow(Math.max(score, gm.quick || 0), gm.pay[1])) * T.gameBoost;
   }
-  const gameCoinValue = (state, game, score, now, payMult) =>
-    gamePay(game, score * (payMult || 1)) * gameMult(state, game, now);
+  const gameCoinValue = (state, game, score, now, payMult, includePups = true) =>
+    gamePay(game, score * (payMult || 1)) * gameMult(state, game, now, includePups);
   // Read the same whole-coin payout without awarding it or changing the carried fraction.
-  function previewGameCoins(state, game, score, now, payMult) {
-    const value = gameCoinValue(state, game, score, now, payMult);
+  function previewGameCoins(state, game, score, now, payMult, includePups = true) {
+    const value = gameCoinValue(state, game, score, now, payMult, includePups);
     return Math.floor(value / T.earnRate * T.earnRate + (state.coinCarry || 0) + 1e-9);
   }
   function gameReward(state, game, score, fishMap, found, secs, now, payMult, completed = true, dailyPoints = score) {
@@ -832,7 +832,11 @@
         got.push({ id, n: 1, isNew: giveFish(state, id, 1) });
       }
     }
+    // Compare the two whole-coin payouts against the same opening fraction.
+    // Family, happiness, dirt, score and song rewards are identical in both.
+    const withoutPups = help.length && coins > 0 ? previewGameCoins(state, game, score, at, payMult, false) : null;
     coins = earn(state, coins / T.earnRate);
+    const pupCoins = withoutPups === null ? null : coins - withoutPups;
     const tired = secs > 0 ? clamp(Math.round(secs * T.playEnergy), T.playEnergyMin, T.playEnergyMax) : T.gameEnergy;
     s.energy = pct(s.energy - tired);
     // Friendship and happiness go by how long she played, a point of friendship per 3 seconds up to the usual 8 (losing on purpose at once
@@ -849,7 +853,7 @@
     learn(state, 'leikki');
     check(state);
     const helped = help.filter((h) => h.pct || (h.cut && muckLoss(state) > 0)).map((h) => ({ name: h.name, spec: h.spec, pts: h.pts, pct: h.pct || 0, cut: muckLoss(state) > 0 ? h.cut || 0 : 0 }));
-    return { coins, best, fish: got, tired, taste: Math.round(taste), happy, muck: Math.round(muck * 100), joy, dirt, fam, help: helped, dailyScore: goal ? { progress: dailyProgress(state, goal), target: goal.n } : null };
+    return { coins, pupCoins, best, fish: got, tired, taste: Math.round(taste), happy, muck: Math.round(muck * 100), joy, dirt, fam, help: helped, dailyScore: goal ? { progress: dailyProgress(state, goal), target: goal.n } : null };
   }
 
   // Pups keep their own wardrobe, including the outfit they arrived in.

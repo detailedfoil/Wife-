@@ -22,7 +22,17 @@
   PN.isDev = () => !!(state && state.dev);
   const chip = (inner) => '<span class="chip">' + inner + '</span>';
   const coinChip = (n) => chip(UI.ic('coin') + '+' + n);
-  const earnedChip = (n) => chip(UI.ic('coin') + tr('Coins earned: {0}', n));
+  const resultCoins = (r, onlineDelta = 0) => {
+    const split = Number.isFinite(r.pupCoins);
+    const num = new Intl.NumberFormat(PN.isFi() ? 'fi-FI' : 'en-GB');
+    const row = (label, value, type = '') => '<div class="result-coins-row ' + type + '"><dt>' + tr(label) + '</dt><dd>' + value + '</dd></div>';
+    const signed = (n) => (n < 0 ? '−' : '+') + num.format(Math.abs(n));
+    const parts = split ? row('Coins earned', num.format(r.coins - onlineDelta - r.pupCoins))
+      + row('Pup bonus', signed(r.pupCoins), 'pup-coins')
+      + (onlineDelta ? row('Online adjustment', signed(onlineDelta)) : '') : '';
+    return '<dl class="result-coins' + (split ? ' has-pup-coins' : '') + '">' + parts
+      + row('Total', UI.ic('coin') + num.format(r.coins), 'total-coins') + '</dl>';
+  };
   const itemChip = (id, n) => chip('<img src="' + PN.Thumbs.get(id) + '" alt="">' + (n > 1 ? n + ' × ' : '') + UI.esc(PN.items[id].fi));
   const buzz = (ms) => { if (state.settings.haptics && navigator.vibrate) { try { navigator.vibrate(ms); } catch (e) { /* not allowed here */ } } };
   const head = (out) => seal.topA.getWorldPosition(out || v1);
@@ -1428,6 +1438,7 @@
     seal.look = null;
     seal.moveTo(W.HOME.x, W.HOME.z, { speed: 2.2, face: W.HOME_HEADING });
     UI.refresh();
+    const roundCoins = r?.coins || 0;
     if (PN.Online) {                              // an online race: who won, before what she earned ("winner takes it all" moves the coins)
       const adj = await PN.Online.verdict(r ? r.coins : 0);
       if (r && adj) r.coins = Math.max(0, r.coins + adj);
@@ -1440,15 +1451,17 @@
     const title = tr(gm.title);
     const unit = tr((id === 'swim' && PN.Theme?.geezer ? 'gaps swum on average' : null) || (state.settings.mumMode && gm.mumUnit) || gm.unit || (id === 'catch' ? 'fish caught' : (score === 1 ? 'bounce' : 'bounces')));
     const co = gm.coop ? PN.Games.lastCo : null; PN.Games.lastCo = null;
-    let html = lost ? '<p>' + tr('You woke a pufferfish. No coins this time.') + '</p><div class="loot">' + earnedChip(r.coins) + '</div>'
-      : '<div class="bigscore">' + (id === 'bj' ? r.coins : gm.low ? PN.mmss(score) : score) + '</div><p>' + (id === 'bj' ? tr('Coins earned') : unit) + (r.best ? tr('. <b>A new best!</b>') : '.') + '</p>' + coopLines(co) + '<div class="loot">' + (id === 'bj' ? '' : earnedChip(r.coins))
-      + r.fish.map((f) => itemChip(f.id, f.n)).join('') + '</div>';
+    let html = lost ? '<p>' + tr('You woke a pufferfish. No coins this time.') + '</p>'
+      : (id === 'bj' ? (r.best ? '<p>' + tr('A new best!') + '</p>' : '')
+        : '<p class="result-game-score"><b>' + (gm.low ? PN.mmss(score) : score) + '</b> ' + unit + (r.best ? tr('. <b>A new best!</b>') : '') + '</p>') + coopLines(co);
+    html += resultCoins(r, r.coins - roundCoins);
+    if (r.fish.length) html += '<div class="loot">' + r.fish.map((f) => itemChip(f.id, f.n)).join('') + '</div>';
     html = '<div class="result-body"><div class="result-summary">' + html + '</div><div class="result-details">';
     if (r.dailyScore) html += '<p class="note">' + UI.ic('star') + tr(id === 'catch' ? 'Daily goal: {0} / {1} fish' : id === 'swim' ? 'Daily goal: {0} / {1} points' : 'Daily goal: {0} / {1}', r.dailyScore.progress, r.dailyScore.target) + '</p>';
     // why the coins are what they are: how happy she was, and muck; then what this game did to her happiness
     if (!lost && r.happy > 0) html += '<p class="note up">' + UI.ic('heartfull') + tr('Happy seal: +{0}% coins.', r.happy) + '</p>';
     if (!lost && r.fam > 0) html += '<p class="note up">' + UI.ic('star') + tr('Family bonus: +{0}% coins.', r.fam) + '</p>';
-    if (!lost) (r.help || []).forEach((h) => { html += '<p class="note up">' + UI.ic('seal') + (h.pct ? tr('{0} ({1}) is visiting: +{2}% coins.', UI.esc(h.name), UI.specName(h.spec), h.pct) : '') + (h.pct && h.cut ? ' ' : '') + (h.cut ? tr('{0} is visiting: muck costs {1}% less.', UI.esc(h.name), h.cut) : '') + '</p>'; });
+    if (!lost) (r.help || []).filter((h) => h.cut).forEach((h) => { html += '<p class="note up">' + UI.ic('seal') + tr('{0} is visiting: muck costs {1}% less.', UI.esc(h.name), h.cut) + '</p>'; });
     if (r.joy > 0) html += '<p class="note up">' + UI.ic('heartup') + tr('{0} loved that: happiness +{1}.', UI.esc(state.name), r.joy) + '</p>';
     else if (r.joy < 0) html += '<p class="note down">' + UI.ic('heartdown') + tr('{0} is tired of this one: happiness −{1}.', UI.esc(state.name), -r.joy) + '</p>';
     if (!lost && r.muck > 0) html += '<p class="note down">' + tr('{seal} is mucky: −{0}% coins. Time for a sauna.', r.muck) + '</p>';
@@ -1472,7 +1485,7 @@
   async function saunaResult(r) {
     seal.gesture(r.rounds ? 'happy' : 'sad'); A.play(r.rounds ? (r.full ? 'award' : 'coin') : 'sad');
     if (r.rounds) { for (let i = 0; i < 7; i++) { v1.copy(seal.g.position); v1.y += 0.5 * seal.size; FX.steam(v1); } syncDirt(); }
-    let html = '<div class="bigscore">' + r.clean + '%</div><p>' + tr('Cleanliness') + '.</p>' + '<div class="loot">' + earnedChip(r.coins) + '</div>';
+    let html = '<p class="result-game-score"><b>' + r.clean + '%</b> ' + tr('Cleanliness') + '</p>' + resultCoins(r);
     html += '<p class="note ' + (r.rounds ? 'up' : 'down') + '">' + (r.full ? tr('Ahh. Warm, clean and happy.') : r.rounds ? tr('Cleaner, but not spotless. Another go will finish the job.') : tr('The heat got away before a single round. No clean this time.')) + '</p>';
     const again = !r.full && S.canSauna(state).ok;
     const v = await UI.modal({ title: tr('Sauna'), layout: 'game-result', html: '<div class="result-body"><div class="result-summary">' + html + '</div></div>', actions: (again ? [{ label: tr('Another go'), value: 1 }] : []).concat([{ label: tr(again ? 'Enough for now' : 'Lovely'), value: 0 }]) });

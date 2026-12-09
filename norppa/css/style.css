@@ -568,6 +568,26 @@ textarea.field { font: 600 12px/1.3 ui-monospace, Menlo, Consolas, monospace; te
 
 /* Game results use the width of a sideways phone, with both actions in view. */
 .result-estimate { font-size: 12px !important; }
+.result-summary .result-game-score { line-height: 1.25; }
+.result-game-score > b:first-child { font-size: 1.2em; font-variant-numeric: tabular-nums; }
+.result-coins {
+  width: min(100%, 286px); margin: 10px auto 2px; padding: 10px 14px;
+  border: 1px solid #eed992; border-radius: 18px;
+  background: linear-gradient(155deg, #fffdf2, #fff4cb); color: #4f3412;
+  text-align: start; font-variant-numeric: tabular-nums;
+}
+.result-coins-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 14px; }
+.result-coins-row + .result-coins-row { margin-top: 3px; }
+.result-coins-row dd { margin: 0; font-weight: 800; white-space: nowrap; }
+.result-coins-row.pup-coins { color: #217353; }
+.result-coins-row.total-coins { align-items: center; font-weight: 800; }
+.has-pup-coins .total-coins { margin-top: 7px; padding-top: 7px; border-top: 1px solid #e8cf83; }
+.total-coins dd { display: flex; align-items: center; gap: 5px; font: 600 clamp(28px, 9vw, 42px)/1 var(--display); letter-spacing: -0.03em; }
+.total-coins .ic { width: 22px; height: 22px; flex: none; }
+@media (orientation: landscape) and (max-height: 400px) {
+  .result-coins { padding-block: 7px; }
+  .total-coins dd { font-size: 32px; }
+}
 @media (orientation: landscape) and (min-width: 480px) {
   .modal:has(.game-result) {
     padding: max(10px, var(--st)) max(14px, var(--sr)) max(10px, var(--sb)) max(14px, var(--sl));
