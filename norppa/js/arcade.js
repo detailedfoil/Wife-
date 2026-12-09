@@ -147,7 +147,7 @@
     /* Gaps are set far enough ahead to start off the right edge, however wide the screen: a wide landscape one needs more of them. */
     const spacing = () => G.mumMode ? 4.75 : 3.55;
     const need = () => U.clamp(Math.ceil((2 * halfW + 3.2 + 5) / spacing()) + 1, 5, N);
-    let halfW = 2.2, sx = -1, y = 0, vy = 0, dead = false, lastGapY = 0, score = 0, live = false, go = 1, goes = 3, scores = [0], avg = 0, wait = 0;
+    let halfW = 2.2, sx = -1, y = 0, vy = 0, dead = false, lastGapY = 0, score = 0, live = false, go = 1, goes = 3, scores = [0], total = 0, wait = 0;
 
     // One folded ribbon per blade. The two sway shapes meet at the same tip,
     // so the kelp can ripple without moving the edge of the playable gap.
@@ -315,15 +315,14 @@
       bubbles.emit(sx - 0.45, y, 0.25, 3, 0.5, 0.07, 0.9, -2.6);
       actor.gesture('boop', true);
     }
-    /* What pays out is the average of the goes so far, rounded, so a lucky go can't carry it. */
+    // Every point counts, including bonus fish. Difficulty still follows this attempt.
     function tally() {
       scores[go - 1] = score;
-      const total = scores.reduce((a, b) => a + b, 0);
-      avg = Math.round(total / scores.length);
-      K.result(avg, total);
+      total = scores.reduce((a, b) => a + b, 0);
+      K.result(total);
     }
     function point() {
-      score++; K.shown(score); tally();
+      score++; tally(); K.shown(total);
     }
     function die() {
       dead = true;
@@ -331,7 +330,7 @@
       actor.gesture('surprise', true);
       bubbles.emit(sx, y, 0.3, 12, 1.6, 0.09, 1.1, -2.6);
       if (go < goes) { K.big(tr(score >= 10 ? 'Wow!' : 'Bonk!')); wait = 0.9; }
-      else K.over(tr(avg >= 10 ? 'Wow!' : 'Bonk!'));
+      else K.over(tr(total >= 10 ? 'Wow!' : 'Bonk!'));
     }
     /* a fresh stretch of water for the next go */
     function reset() {
@@ -344,20 +343,20 @@
     }
     function nextGo() {
       go++; reset(); scores.push(0); tally();
-      K.time(go + '/' + goes); K.shown(0); K.hint(''); K.big('');
+      K.time(go + '/' + goes); K.shown(total); K.hint(''); K.big('');
       live = true; flap();
     }
     const speed0 = () => (dead ? 0 : live ? 2.7 + Math.min(1.5, score * 0.06) : 1.2);
     const tap = () => { if (dead) { if (go < goes && wait <= 0) nextGo(); } else flap(); };
     return {
-      label: 'Gaps', label2: 'Go', hint: 'Tap or press Space to swim up. Three goes, and the average counts.',
+      label: 'Total points', label2: 'Go', hint: 'Tap or press Space to swim up. Points from all three goes add up.',
       view: () => view,
       start() {
         if (!view) build();
         cast(view, 0.37, false);
         actor.g.position.set(0, -0.46, 0);
         face(PI / 2);
-        go = 1; goes = G.mumMode ? 1 : 3; scores = [0]; avg = 0; wait = 0;
+        go = 1; goes = G.mumMode ? 1 : 3; scores = [0]; total = 0; wait = 0;
         reset();
         K.time(go + '/' + goes);
       },
@@ -415,7 +414,7 @@
         });
         bubbles.update(dt, -dx, 0);
         if (live && !dead && rnd() < dt * 2) bubbles.emit(sx + 0.5, y + 0.1, 0.2, 1, 0.2, 0.05, 1, -2.2);
-        if (dead && go < goes && wait > 0 && playing) { wait -= dt; if (wait <= 0) { K.hint(tr('Average so far: {0}. Tap or press Space for go {1} of {2}.', avg, go + 1, goes)); K.beat('again'); } }
+        if (dead && go < goes && wait > 0 && playing) { wait -= dt; if (wait <= 0) { K.hint(tr('Total so far: {0}. Tap or press Space for go {1} of {2}.', total, go + 1, goes)); K.beat('again'); } }
         actor.update(dt, clock, null);
       },
     };
@@ -1356,7 +1355,7 @@
     const betNow = () => Math.min(most(), Math.max(MIN, Math.round(MIN + frac * (most() - MIN))));
     const betLabel = () => tr('Bet {0}', betNow());
     const potentialLabel = () => {
-      if (five) return mode === 'bet' && handNo < FIVE_HANDS ? tr('Win a hand: +{0}. Win all five: +{1} jackpot!', TAKE_WIN, TAKE_JACKPOT) : '';
+      if (five) return mode === 'bet' && handNo < FIVE_HANDS ? tr('Win a hand for extra coins. Win all five for the jackpot!') : '';
       if (mode === 'done' || (mode === 'bet' && stack < MIN)) return '';
       const stake = mode === 'bet' ? betNow() : bet, back = Math.round(stake * PAY);
       return tr('Potential win: +{0} tokens', back - stake);

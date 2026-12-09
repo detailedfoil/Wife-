@@ -135,7 +135,7 @@
 
   const profile = () => {
     const st = PN.Game.state;
-    return { oid, name: String(st.name || '').slice(0, 24), stage: st.stage, appearance: st.appearance, wearing: st.wearing, games: RACE_IDS.filter(iOwn), host, dev: !!st.dev };
+    return { oid, name: String(st.name || '').slice(0, 24), stage: st.stage, appearance: st.appearance, wearing: st.wearing, games: RACE_IDS.filter(iOwn), host, dev: !!st.dev, shoreRules: 1 };
   };
   const send = (kind, extra) => { if (wire) wire.send(Object.assign({ kind, from: me }, extra || {})); };
   const fname = () => UI().esc(friend ? friend.p.name || tr('Your friend') : tr('Your friend'));
@@ -314,8 +314,14 @@
   /* ---------- racing ---------- */
   const canRace = () => PN.Game.raceReady && PN.Game.raceReady();
 
+  const hasRevisedRules = (id) => id === 'swim' || id === 'ball' || id === 'catch';
+
   async function invite(game, mode) {
     if (!friend || race) return;
+    if (hasRevisedRules(game) && friend.p.shoreRules !== 1) {
+      UI().toast(tr('Refresh the game on both devices before starting this race.'), 'globe', 'bad', 4200);
+      return;
+    }
     if (mode === 'coop' && (COOP_GAMES[game] !== 1 || !amHost() || !iOwn(game))) return;
     const why = canRace();
     if (why !== true) return;
@@ -331,6 +337,11 @@
   }
 
   async function gotInvite(m) {
+    if (hasRevisedRules(m.game) && friend?.p.shoreRules !== 1) {
+      send('answer', { k: m.k, yes: false, why: 'cannot' });
+      UI().toast(tr('Refresh the game on both devices before starting this race.'), 'globe', 'bad', 4200);
+      return;
+    }
     const coop = COOP_GAMES[m.game] === 1 && m.mode === 'coop';
     if (!RACE_GAMES[m.game] && !coop) { send('answer', { k: m.k, yes: false, why: 'game' }); return; }
     if (amHost()) { send('answer', { k: m.k, yes: false, why: 'host' }); return; }   // only the host starts races

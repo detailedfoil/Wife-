@@ -154,6 +154,12 @@
     PN.Appearance.ensure(obj);
     (obj.pups || []).concat(obj.family || []).forEach(PN.Appearance.ensure);
     fill(obj, base);
+    if (!obj.swimTotalScore && !PN.Theme?.geezer) {
+      // Older saves stored a rounded average. Keep it intact for older clients.
+      const old = obj.counters.best_swim || 0;
+      if (old > 0 && obj.counters.best_swim_total == null) obj.counters.best_swim_total = old * 3;
+      obj.swimTotalScore = 1;
+    }
     if (obj && !hadProg) obj.pupProg = (!obj.pupSeq && !(obj.family && obj.family.length) && obj.pups && !obj.pups.length) ? obj.xp : 0;   // a seal that has never had a pup counts all her xp; otherwise the count starts afresh
     if (obj.pups && obj.pups.length) obj.pups.forEach((q) => { if (!q.wear) q.wear = pupLook(obj); });   // pups born before outfits get one now
     if (obj.family && obj.family.length) obj.family.forEach((q) => { if (!q.wear) q.wear = pupLook(obj); });   // and so do the ones who have already left
@@ -814,7 +820,7 @@
     }
     const taste = tasteOf(state, game), muck = muckCost(state, help), happy = happyBonus(state);   // the bonus goes by how happy she was when the game began
     coins = gameCoinValue(state, game, score, at, payMult);   // payMult: a tune that pays differently per tile (Kantele Tiles), so its score and best stay in tiles
-    const key = gm && gm.best;
+    const key = gm && (game === 'swim' && PN.Theme?.geezer ? 'best_swim' : gm.best);
     // In a timed game (low) the score is the seconds it took, so the best is the smallest, and 0 means it was lost.
     if (key && (gm.low ? score > 0 && (!c[key] || score < c[key]) : score > (c[key] || 0))) { c[key] = score; best = score > 0; }
     if (game === 'catch') {
@@ -1000,18 +1006,19 @@
   /* The best this player has reached in a game, and what they usually reach (null when nothing is known yet). Only the scores they still have count:
      the counters (zeroed by "Reset high scores") and the last few results. state.lb is the best sent to the leaderboard and survives a reset, so it is left out. */
   function dailyAbility(state, id) {
-    const h = (state.hist && state.hist[id]) || [], gm = PN.GAMES[id];
+    const history = state.hist || {}, gm = PN.GAMES[id];
+    const h = id === 'swim' ? (history.swim_total || (history.swim || []).map((s) => s * DAILY_SWIM_SCALE)) : (history[id] || []);
     const best = Math.max(0, gm && gm.best ? state.counters[gm.best] || 0 : 0, ...h);
     if (!(best > 0)) return null;
     return { best, base: h.length ? median(h) : 0.7 * best };   // older saves without recent results: a little under their best
   }
   // Same per-round target as the original goals, now spread across as many rounds as needed.
-  // Swimmy Seal's regular score is the average of three attempts, but its goal counts individual gaps.
+  // This scale converts saved goal progress and scores from the old averaged Swimmy Seal.
   const DAILY_SWIM_SCALE = 3;
   function dailyTarget(ab, id) {
     let t = Math.ceil(ab.base * 1.08 - 1e-9);
     if (t <= ab.base) t = Math.floor(ab.base) + 1;
-    return (id === 'swim' ? DAILY_SWIM_SCALE : 1) * 3 * Math.max(1, Math.min(t, Math.max(Math.floor(ab.best) + 1, Math.ceil(ab.best * 1.1))));
+    return 3 * Math.max(1, Math.min(t, Math.max(Math.floor(ab.best) + 1, Math.ceil(ab.best * 1.1))));
   }
   /* "Reset high scores": forget the recent results too, and swap today's unfinished score goals for plain care goals (finished ones stay as they are). */
   function dailyReset(state) {
@@ -1029,7 +1036,8 @@
   function dailyNote(state, game, score) {
     if (!dailyScored(game) || !(score > 0)) return;
     state.hist = state.hist || {};
-    const h = state.hist[game] = (state.hist[game] || []).concat(score).slice(-6);
+    const key = game === 'swim' ? 'swim_total' : game;
+    const h = state.hist[key] = (state.hist[key] || []).concat(score).slice(-6);
     return h;
   }
   /* Games a player can buy: not free, not developer-only. The cheapest one they can afford today (null when none, or none affordable). */

@@ -22,6 +22,7 @@
   PN.isDev = () => !!(state && state.dev);
   const chip = (inner) => '<span class="chip">' + inner + '</span>';
   const coinChip = (n) => chip(UI.ic('coin') + '+' + n);
+  const earnedChip = (n) => chip(UI.ic('coin') + tr('Coins earned: {0}', n));
   const itemChip = (id, n) => chip('<img src="' + PN.Thumbs.get(id) + '" alt="">' + (n > 1 ? n + ' × ' : '') + UI.esc(PN.items[id].fi));
   const buzz = (ms) => { if (state.settings.haptics && navigator.vibrate) { try { navigator.vibrate(ms); } catch (e) { /* not allowed here */ } } };
   const head = (out) => seal.topA.getWorldPosition(out || v1);
@@ -1437,13 +1438,13 @@
     const lbNew = !!(PN.Board && PN.Board.played(state, id, score)), boards = PN.Board && PN.Board.has(id) && !(PN.Theme && PN.Theme.geezer);   // leaderboards: developer mode only for now
     seal.gesture(lost ? 'sad' : r.best ? 'happy' : 'clap'); A.play(lost ? 'sad' : r.best ? 'award' : 'coin');
     const title = tr(gm.title);
-    const unit = tr((state.settings.mumMode && gm.mumUnit) || gm.unit || (id === 'catch' ? 'fish caught' : (score === 1 ? 'bounce' : 'bounces')));
+    const unit = tr((id === 'swim' && PN.Theme?.geezer ? 'gaps swum on average' : null) || (state.settings.mumMode && gm.mumUnit) || gm.unit || (id === 'catch' ? 'fish caught' : (score === 1 ? 'bounce' : 'bounces')));
     const co = gm.coop ? PN.Games.lastCo : null; PN.Games.lastCo = null;
-    let html = lost ? '<p>' + tr('You woke a pufferfish. No coins this time.') + '</p>'
-      : '<div class="bigscore">' + (id === 'bj' ? r.coins : gm.low ? PN.mmss(score) : score) + '</div><p>' + (id === 'bj' ? tr('Coins earned') : unit) + (r.best ? tr('. <b>A new best!</b>') : '.') + '</p>' + coopLines(co) + '<div class="loot">' + (id === 'bj' ? '' : coinChip(r.coins))
+    let html = lost ? '<p>' + tr('You woke a pufferfish. No coins this time.') + '</p><div class="loot">' + earnedChip(r.coins) + '</div>'
+      : '<div class="bigscore">' + (id === 'bj' ? r.coins : gm.low ? PN.mmss(score) : score) + '</div><p>' + (id === 'bj' ? tr('Coins earned') : unit) + (r.best ? tr('. <b>A new best!</b>') : '.') + '</p>' + coopLines(co) + '<div class="loot">' + (id === 'bj' ? '' : earnedChip(r.coins))
       + r.fish.map((f) => itemChip(f.id, f.n)).join('') + '</div>';
     html = '<div class="result-body"><div class="result-summary">' + html + '</div><div class="result-details">';
-    if (r.dailyScore) html += '<p class="note">' + UI.ic('star') + tr(id === 'catch' ? 'Daily goal: {0} / {1} fish' : id === 'swim' ? 'Daily goal: {0} / {1} gaps' : 'Daily goal: {0} / {1}', r.dailyScore.progress, r.dailyScore.target) + '</p>';
+    if (r.dailyScore) html += '<p class="note">' + UI.ic('star') + tr(id === 'catch' ? 'Daily goal: {0} / {1} fish' : id === 'swim' ? 'Daily goal: {0} / {1} points' : 'Daily goal: {0} / {1}', r.dailyScore.progress, r.dailyScore.target) + '</p>';
     // why the coins are what they are: how happy she was, and muck; then what this game did to her happiness
     if (!lost && r.happy > 0) html += '<p class="note up">' + UI.ic('heartfull') + tr('Happy seal: +{0}% coins.', r.happy) + '</p>';
     if (!lost && r.fam > 0) html += '<p class="note up">' + UI.ic('star') + tr('Family bonus: +{0}% coins.', r.fam) + '</p>';
@@ -1471,7 +1472,7 @@
   async function saunaResult(r) {
     seal.gesture(r.rounds ? 'happy' : 'sad'); A.play(r.rounds ? (r.full ? 'award' : 'coin') : 'sad');
     if (r.rounds) { for (let i = 0; i < 7; i++) { v1.copy(seal.g.position); v1.y += 0.5 * seal.size; FX.steam(v1); } syncDirt(); }
-    let html = '<div class="bigscore">' + r.clean + '%</div><p>' + tr('Cleanliness') + '.</p>' + (r.coins > 0 ? '<div class="loot">' + coinChip(r.coins) + '</div>' : '');
+    let html = '<div class="bigscore">' + r.clean + '%</div><p>' + tr('Cleanliness') + '.</p>' + '<div class="loot">' + earnedChip(r.coins) + '</div>';
     html += '<p class="note ' + (r.rounds ? 'up' : 'down') + '">' + (r.full ? tr('Ahh. Warm, clean and happy.') : r.rounds ? tr('Cleaner, but not spotless. Another go will finish the job.') : tr('The heat got away before a single round. No clean this time.')) + '</p>';
     const again = !r.full && S.canSauna(state).ok;
     const v = await UI.modal({ title: tr('Sauna'), layout: 'game-result', html: '<div class="result-body"><div class="result-summary">' + html + '</div></div>', actions: (again ? [{ label: tr('Another go'), value: 1 }] : []).concat([{ label: tr(again ? 'Enough for now' : 'Lovely'), value: 0 }]) });

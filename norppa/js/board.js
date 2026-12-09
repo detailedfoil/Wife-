@@ -35,6 +35,7 @@
   const pass = () => store.get('pikkunorppa.lbpass') || '';
 
   const games = () => PN.GAME_ORDER.filter((id) => PN.GAMES[id] && PN.GAMES[id].best && SKIP.indexOf(id) < 0 && !PN.GAMES[id].dev);
+  const boardKey = (id) => id === 'swim' ? 'swim_total' : id;
   const has = (id) => games().indexOf(id) >= 0;
   const low = (id) => !!(PN.GAMES[id] && PN.GAMES[id].low);
   const better = (id, a, b) => (b == null ? a > 0 : low(id) ? a > 0 && a < b : a > b);
@@ -56,7 +57,7 @@
   const Mock = (() => {
     const NAMES = ['Pulla', 'Lumi', 'Nuppu', 'Saimi', 'Hilla', 'Tähti', 'Muikku', 'Pilvi', 'Kuura', 'Onni', 'Lumi', 'Nappi', 'Sisu', 'Viima', 'Pulla', 'Ahti', 'Halla', 'Ruska', 'Pikku', 'Kide', 'Myrsky', 'Usva', 'Täplä', 'Siiri'];
     const T = {};
-    const top = { ball: 160, shuffle: 1800, catch: 66, swim: 160, stack: 200, puff: 40, toss: 13, piano: 1500, curl: 27, type: 23, sled: 680 };
+    const top = { ball: 160, shuffle: 1800, catch: 66, swim_total: 480, stack: 200, puff: 40, toss: 13, piano: 1500, curl: 27, type: 23, sled: 680 };
     let nid = 1;
     function board(g) {
       if (!T[g]) {
@@ -104,7 +105,7 @@
     const s = st.lb && st.lb[id];
     if (!s || sending[id] || !may(st)) return Promise.resolve(null);
     sending[id] = true;
-    return rpc('lb_submit', { p_game: id, p_oid: oid(), p_name: String(st.name || '').slice(0, 20) || '?', p_score: s, p_dev: !!st.dev })
+    return rpc('lb_submit', { p_game: boardKey(id), p_oid: oid(), p_name: String(st.name || '').slice(0, 20) || '?', p_score: s, p_dev: !!st.dev })
       .then((r) => {
         // done with this score: sent, or refused for good (out of range, removed, a developer-mode score from someone else)
         if (r && (r.ok || r.why)) { st.lbSent = st.lbSent || {}; st.lbSent[id] = s; if (PN.Game && PN.Game.save) PN.Game.save(); }
@@ -131,8 +132,15 @@
       const st = getState();
       // the first time: bests from before there were boards count, unless they might be Mum Mode or developer mode scores
       if (st && !st.lb && !dlc()) {
-        st.lb = {};
+        st.lb = {}; st.lbSwimTotal = 1;
         if (!st.dev && !(st.settings && st.settings.mumMode)) games().forEach((id) => { const b = st.counters[PN.GAMES[id].best]; if (b > 0) st.lb[id] = b; });
+      }
+      if (st && st.lb && !st.lbSwimTotal && !dlc()) {
+        if (st.lb.swim > 0) {
+          st.lb.swim *= 3;
+          if (st.lbSent) delete st.lbSent.swim;
+        }
+        st.lbSwimTotal = 1;
       }
       setTimeout(() => sync(), 4000);
       window.addEventListener('online', () => sync());
@@ -140,7 +148,7 @@
     /* A game ended. True when it is a new best for the boards (the board should open on it). */
     played(st, id, score) {
       if (!has(id) || !eligible(st) || !(score > 0)) return false;
-      st.lb = st.lb || {};
+      st.lb = st.lb || {}; st.lbSwimTotal = 1;
       if (!better(id, score, st.lb[id])) return false;
       st.lb[id] = score;
       if (!st.dev) sync();            // outside developer mode: send bests now
@@ -193,7 +201,7 @@
       function load(animate) {
         data = null; paint(false);
         const want = id;
-        rpc('lb_top', { p_game: id, p_oid: oid(), p_friends: friends() }).then((r) => r, () => ({ ok: false })).then((r) => {
+        rpc('lb_top', { p_game: boardKey(id), p_oid: oid(), p_friends: friends() }).then((r) => r, () => ({ ok: false })).then((r) => {
           if (want !== id) return;
           data = r && r.ok ? r : { ok: false };
           paint(animate);

@@ -40,7 +40,7 @@
     swim: {
       start: { do: 'tap', demo: 'tap', at: 'bottom', lines: [PN.Theme?.geezer ? 'Tap to swim up. Stop tapping and you sink.' : 'Tap or press Space to swim up. You sink between strokes.', 'Slip through the gaps between the ice and the kelp.'] },
       fish: { at: 'bottom', lines: ['Yum! A fish in a gap is a bonus point.'] },
-      again: { do: 'tap', demo: 'tap', at: 'bottom', lines: ['Bonk! You get three goes, and the average counts.', PN.Theme?.geezer ? 'Tap to start your next go.' : 'Tap or press Space to start your next go.'] },
+      again: { do: 'tap', demo: 'tap', at: 'bottom', lines: [PN.Theme?.geezer ? 'Bonk! You get three goes, and the average counts.' : 'Bonk! All three goes count towards your total.', PN.Theme?.geezer ? 'Tap to start your next go.' : 'Tap or press Space to start your next go.'] },
     },
     stack: {
       now: { do: 'tap', demo: 'tap', at: 'bottom', get lines() { return [desktopSteering() && !PN.Theme?.geezer ? 'Press Space or tap to drop the scoop!' : 'Tap now to drop the scoop!', 'It is right over the tower, so it lands perfectly.']; } },
@@ -220,6 +220,11 @@
   }
 
   const LANE_Z = 0.6;          // the seal slides along this line, facing the camera
+  // Fixed world-space contacts for the two shore games. Use the mid-stage seal's
+  // scale for the round, while keeping the player's coat, features and clothes.
+  const SHORE_SEAL_SCALE = 0.8;
+  const SHORE_MOUTH = { y: 0.4, z: 1.79 };
+  const SHORE_NOSE = { y: 0.78, z: 1.9 };
   const HALF = 2.5;            // how far it can go either way
   const GAME_LEN = 40;         // seconds of Fish Rain
   const FISH_W = [0, 64, 22, 8, 2.5, 0.7];
@@ -526,7 +531,11 @@
           if (beat('start') && g.paused) $('gBig').textContent = '';
           s.halt(); s.g.position.z = LANE_Z; s.heading = 0;
           g.tx = s.g.position.x;
-          s.mouthA.getWorldPosition(v1); g.z = v1.z;
+          if (!PN.Theme?.geezer) {
+            s.g.scale.setScalar(SHORE_SEAL_SCALE);
+            g.fixedContact = true;
+          }
+          g.z = g.fixedContact ? SHORE_MOUTH.z : s.mouthA.getWorldPosition(v1).z;
           if (g.id === 'ball') {
             g.b = { x: s.g.position.x, y: Math.min(7.5, skyTop() - 1.5), vx: 0, vy: 0 };
             W.ball.visible = true; W.ball.scale.setScalar(1.5);
@@ -536,6 +545,7 @@
       s.look = W.camera.position;
       return;
     }
+    if (g.fixedContact) s.g.scale.setScalar(SHORE_SEAL_SCALE);
     if (g.phase === 'play') {
       if (g.clock > 0.8 && $('gBig').textContent) $('gBig').textContent = '';
       if (g.clock > 6 && $('gHint').textContent) $('gHint').textContent = '';
@@ -619,8 +629,9 @@
   }
   /* Everything in the air keeps falling. quiet: the game is over, so nothing can be caught. */
   function fall(dt, quiet) {
-    const s = g.seal, size = s.size;
-    s.mouthA.getWorldPosition(v1);
+    const s = g.seal, size = g.fixedContact ? SHORE_SEAL_SCALE : s.size;
+    if (g.fixedContact) v1.set(s.g.position.x, W.groundY(s.g.position.x, LANE_Z) + SHORE_MOUTH.y, SHORE_MOUTH.z);
+    else s.mouthA.getWorldPosition(v1);
     const mx = v1.x, my = v1.y;
     let lowest = null;
     for (let i = g.items.length - 1; i >= 0; i--) {
@@ -655,7 +666,6 @@
       if (p.y < floor) {
         FX.puff(v1.set(p.x, floor, p.z), 3, 0xffffff, 0.28);
         drop(i);
-        s.mouthA.getWorldPosition(v1);
         continue;
       }
       if (!it.ball && p.y > my && (!lowest || p.y < lowest.y)) lowest = p;
@@ -691,9 +701,11 @@
     const wall = HALF + 0.35;
     if (b.x > wall) { b.x = wall; b.vx = -Math.abs(b.vx); A.play('tap', 0.1); }
     else if (b.x < -wall) { b.x = -wall; b.vx = Math.abs(b.vx); A.play('tap', 0.1); }
-    s.noseA.getWorldPosition(v1);
-    const top = v1.y + 0.1 * s.size, nx = v1.x, nz = v1.z;
-    if (b.vy < 0 && b.y - R < top && b.y - R > top - 0.6 && Math.abs(b.x - nx) < 0.36 * s.size + (g.mumMode ? 0.64 : 0.3)) {
+    const size = g.fixedContact ? SHORE_SEAL_SCALE : s.size;
+    if (g.fixedContact) v1.set(s.g.position.x, W.groundY(s.g.position.x, LANE_Z) + SHORE_NOSE.y, SHORE_NOSE.z);
+    else s.noseA.getWorldPosition(v1);
+    const top = v1.y + (g.fixedContact ? 0 : 0.1 * size), nx = v1.x, nz = v1.z;
+    if (b.vy < 0 && b.y - R < top && b.y - R > top - 0.6 && Math.abs(b.x - nx) < 0.36 * size + (g.mumMode ? 0.64 : 0.3)) {
       g.score++;
       setScore(g.score);
       b.y = top + R;
@@ -739,6 +751,7 @@
     (g.items || []).forEach((it) => W.scene.remove(it.m));
     if (shoreSets[id]) W.scene.remove(shoreSets[id]);
     if (g.homeBallMaterial) W.ball.material = g.homeBallMaterial;
+    if (g.fixedContact) g.seal.applyScale();
     if (g.ext && g.ext.stop) g.ext.stop();
     const co = (id === 'canoe' || id === 'stackco') && Games.lastCo;   // co-op games: how it was played, for the play stats (set when the game stops)
     if (co) info = (co.online ? (co.solo ? 'online-alone' : 'online') : 'solo') + (id === 'canoe' ? ' d' + co.dist + ' s' + co.syncPct + ' f' + co.fish : ' l' + co.layers);

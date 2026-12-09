@@ -2,7 +2,7 @@
    Fish, food, things to wear, things for the shore, finds, Finnish words, awards. */
 (function (PN) {
   /* When the game was last changed. Stamped by hand each time the game is updated. */
-  PN.UPDATED = '9 Dec 2026, 00:05';
+  PN.UPDATED = '9 Dec 2026, 13:58';
   /* An update stamp as a number that sorts by time. Compared as text, "10 Dec" would come before "18 Nov". */
   PN.stampKey = function (s) {
     const m = /^\s*(\d{1,2}) ([A-Za-z]{3}) (\d{4}),? (\d{1,2}):(\d{2})\s*$/.exec(String(s || ''));
@@ -350,7 +350,7 @@
     shuffle: { len: 55, price: 0, muck: 3, title: 'Seal Seat Shuffle', icon: 'seal', tint: 'sky', text: 'Choose an empty seat as far away from others as possible, be quick.', best: 'best_shuffle', pay: [0.172, 0.7], unit: 'points out of 2,000' },
     ball: { len: 25, joyMul: 1.1, price: 0, muck: 7, title: 'Nose Ball', icon: 'up', tint: 'warm', text: 'Keep the ball in the air for as long as you can.', best: 'bestBall', pay: [0.617, 1.1] },
     catch: { len: 45, joyMul: 1.1, price: 0, muck: 6, title: 'Fish Rain', icon: 'fish', tint: 'sea', text: 'Slide left and right to catch the fish.', best: 'bestCatch', pay: [0.74, 1] },
-    swim: { len: 50, price: 600, muck: 3, title: 'Swimmy Seal', icon: 'drop', tint: 'sea', text: 'Tap to swim. You get 3 goes, and the average of them determines your score.', best: 'best_swim', pay: [1.37, 1.03], unit: 'gaps swum on average', mumUnit: 'gaps swum' },
+    swim: { len: 50, price: 600, muck: 3, title: 'Swimmy Seal', icon: 'drop', tint: 'sea', text: 'Tap to swim. Your points from all three goes add up.', best: 'best_swim_total', pay: [1.37, 1.03], unit: 'total points', mumUnit: 'total points' },
     stack: { len: 40, joyMul: 1.05, price: 750, muck: 6, title: 'Ice Cream Stack', icon: 'stack', tint: 'sea', text: 'Tap to stack each scoop neatly. Overhanging bits tumble off.', best: 'best_stack', pay: [0.741, 0.96], unit: 'scoops stacked' },
     stackco: { len: 70, price: 0, dev: true, coop: true, muck: 6, title: 'Ice Cream Stack Co-op', icon: 'stack', tint: 'rose', text: 'Build one ice cream together, taking turns. Every scoop lands on the last one.', best: 'best_stackco', pay: [0.66, 0.96], unit: 'points' },   // developer mode (5 Dec 2026): two seals take turns on one tower, online with a friend or on one phone. Score = scoops + 1 per perfect, so pay is the solo stack's scaled down by the usual share of perfects (about 1.2 points a scoop); tuned again before release
     puff: { len: 50, joyMul: 1.05, price: 850, muck: 5, title: 'Puffer Sweeper', icon: 'flag', tint: 'warm', text: 'Minesweeper-style game. Find and flag the pufferfish.', best: 'best_puff', pay: [63.5, -0.3], low: true, quick: 10, unit: 'to clear the ice' },

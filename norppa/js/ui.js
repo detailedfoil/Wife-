@@ -397,8 +397,8 @@
       h += '<div class="rows">';
       h += row({ icon: 'dive', tint: 'sea', title: tr('Dive'), text: tr('Send {0} down the ice hole and see what comes back up.', esc(st.name)) + '<em class="risk">' + tr('High risk, high reward. {seal} might come back angry.') + '</em>', act: 'dive', cls: off(dive), side: dive.ok ? tr('ready') : dive.why === 'wait' ? mins(st.dive.readyAt - now) : why(dive) });
       const gameRow = (id) => {
-        const gm = PN.GAMES[id], best = st.counters[gm.best];
-        const text = tr((st.settings.mumMode && PN.MUM_GAME_TEXT?.[id]) || gm.text, esc(st.name));
+        const gm = PN.GAMES[id], daveSwim = id === 'swim' && PN.Theme?.geezer, best = st.counters[daveSwim ? 'best_swim' : gm.best];
+        const text = tr((st.settings.mumMode && PN.MUM_GAME_TEXT?.[id]) || (daveSwim ? 'Tap to swim. You get 3 goes, and the average of them determines your score.' : gm.text), esc(st.name));
         if (!S.gameOwned(st, id)) return row({ icon: 'lock', tint: gm.tint, title: tr(gm.title), text, act: 'unlock', id, cls: st.coins >= S.price(st, gm.price) ? '' : ' off', side: tr('Unlock {0}', gm.price) + (st.dev ? ' · ' + tr('Free') : '') });
         return row({ icon: gm.icon, tint: gm.tint, title: tr(gm.title), text, act: 'game', id, cls: off(can), side: can.ok ? (moods.games[id] ? mood(id) : '') + (best ? '<small>' + tr('best {0}', gm.low ? PN.mmss(best) : best) + '</small>' : '') : why(can) });
       };
@@ -674,7 +674,7 @@
   UI.dailyCardHtml = function () {
     const st = PN.Game.state, now = Date.now(), S = PN.Sim;
     const d = S.dailyEnsure(st, now), left = S.salmiLeft(st, now), streak = S.dailyStreak(st, now), allDone = d.goals.every((g) => g.claimed);
-    const text = (g) => g.t === 'score' ? (g.game === 'swim' ? tr('Swimmy Seal: swim through {0} gaps today', g.n) : tr('Earn {0} total in {1} today', g.n, tr(PN.GAMES[g.game].title))) : g.t === 'plays' ? tr('Play {0} games', g.n) : g.t === 'feed' ? tr('Feed {seal} {0} times', g.n) : g.t === 'unlock' ? tr('Unlock a new game') : tr('Pet {seal} {0} times', g.n);
+    const text = (g) => g.t === 'score' ? (g.game === 'swim' ? tr('Swimmy Seal: earn {0} points today', g.n) : tr('Earn {0} total in {1} today', g.n, tr(PN.GAMES[g.game].title))) : g.t === 'plays' ? tr('Play {0} games', g.n) : g.t === 'feed' ? tr('Feed {seal} {0} times', g.n) : g.t === 'unlock' ? tr('Unlock a new game') : tr('Pet {seal} {0} times', g.n);
     return '<div class="daily-card"><b class="daily-head">' + ic('star') + tr('Daily goals') + (streak > 0 ? '<span class="daily-streak">' + tr('Streak: {0} days', streak) + '</span>' : '') + '</b>'
       + d.goals.map((g, i) => {
         const p = S.dailyProgress(st, g), done = p >= g.n;
