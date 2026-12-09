@@ -131,6 +131,8 @@
     'Score {0} in {1}': 'Saavuta {0} pistettä: {1}',
     'Earn {0} total in {1} today': 'Kerää tänään yhteensä {0}: {1}',
     'Daily goal: {0} / {1} fish': 'Päivän tavoite: {0} / {1} kalaa',
+    'Daily goal: {0} / {1} gaps': 'Päivän tavoite: {0} / {1} aukkoa',
+    'Swimmy Seal: swim through {0} gaps today': 'Uimahylje: ui tänään {0} aukon läpi',
     'Daily goal: {0} / {1}': 'Päivän tavoite: {0} / {1}',
     'Play {0} games': 'Pelaa {0} peliä',
     'Feed {seal} {0} times': 'Ruoki {seal} {0} kertaa',

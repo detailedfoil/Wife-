@@ -318,8 +318,9 @@
     /* What pays out is the average of the goes so far, rounded, so a lucky go can't carry it. */
     function tally() {
       scores[go - 1] = score;
-      avg = Math.round(scores.reduce((a, b) => a + b, 0) / scores.length);
-      K.result(avg);
+      const total = scores.reduce((a, b) => a + b, 0);
+      avg = Math.round(total / scores.length);
+      K.result(avg, total);
     }
     function point() {
       score++; K.shown(score); tally();

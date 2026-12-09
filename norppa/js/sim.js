@@ -801,7 +801,7 @@
     const value = gameCoinValue(state, game, score, now, payMult);
     return Math.floor(value / T.earnRate * T.earnRate + (state.coinCarry || 0) + 1e-9);
   }
-  function gameReward(state, game, score, fishMap, found, secs, now, payMult, completed = true) {
+  function gameReward(state, game, score, fishMap, found, secs, now, payMult, completed = true, dailyPoints = score) {
     const s = state.stats, c = state.counters, gm = PN.GAMES[game];
     let coins = 0, best = false;
     const got = [];
@@ -809,8 +809,8 @@
     const at = now || Date.now(), help = helpers(state, game, at), fam = familyBonus(state);
     const goal = completed && dailyScored(game) && !(PN.Theme && PN.Theme.geezer)
       ? dailyEnsure(state, at).goals.find((g) => g.t === 'score' && g.game === game && !g.claimed) : null;
-    if (goal && Number.isFinite(score) && score > 0 && (goal.p || 0) < goal.n) {
-      goal.p = Math.min(goal.n, (goal.p || 0) + score);
+    if (goal && Number.isFinite(dailyPoints) && dailyPoints > 0 && (goal.p || 0) < goal.n) {
+      goal.p = Math.min(goal.n, (goal.p || 0) + dailyPoints);
     }
     const taste = tasteOf(state, game), muck = muckCost(state, help), happy = happyBonus(state);   // the bonus goes by how happy she was when the game began
     coins = gameCoinValue(state, game, score, at, payMult);   // payMult: a tune that pays differently per tile (Kantele Tiles), so its score and best stay in tiles
@@ -1006,10 +1006,12 @@
     return { best, base: h.length ? median(h) : 0.7 * best };   // older saves without recent results: a little under their best
   }
   // Same per-round target as the original goals, now spread across as many rounds as needed.
-  function dailyTarget(ab) {
+  // Swimmy Seal's regular score is the average of three attempts, but its goal counts individual gaps.
+  const DAILY_SWIM_SCALE = 3;
+  function dailyTarget(ab, id) {
     let t = Math.ceil(ab.base * 1.08 - 1e-9);
     if (t <= ab.base) t = Math.floor(ab.base) + 1;
-    return 3 * Math.max(1, Math.min(t, Math.max(Math.floor(ab.best) + 1, Math.ceil(ab.best * 1.1))));
+    return (id === 'swim' ? DAILY_SWIM_SCALE : 1) * 3 * Math.max(1, Math.min(t, Math.max(Math.floor(ab.best) + 1, Math.ceil(ab.best * 1.1))));
   }
   /* "Reset high scores": forget the recent results too, and swap today's unfinished score goals for plain care goals (finished ones stay as they are). */
   function dailyReset(state) {
@@ -1040,9 +1042,17 @@
     if (old && old.day === today) {
       // Keep already-issued targets and credit the progress players had in the one-round version.
       old.goals.forEach((g) => {
-        if (g.t !== 'score' || g.total || g.claimed) return;
-        g.n = Math.min(g.n, LEGACY_DAILY_CAP[g.game] ?? Infinity);
-        g.total = true;
+        if (g.t !== 'score') return;
+        if (!g.total && !g.claimed) {
+          g.n = Math.min(g.n, LEGACY_DAILY_CAP[g.game] ?? Infinity);
+          g.total = true;
+        }
+        // Change units once. Old rounds only saved their averaged score; keep the fraction already earned.
+        if (g.game === 'swim' && !g.swimGaps) {
+          g.n *= DAILY_SWIM_SCALE;
+          g.p = (g.p || 0) * DAILY_SWIM_SCALE;
+          g.swimGaps = true;
+        }
       });
       return old;
     }
@@ -1052,7 +1062,7 @@
     const fresh = pool.filter((id) => avoid.indexOf(id) < 0);
     if (fresh.length >= 2) pool = fresh;
     const goals = [], games = [];
-    const score = (id) => { const t = dailyTarget(dailyAbility(state, id)); games.push(id); goals.push({ t: 'score', game: id, n: t, p: 0, total: true, claimed: false }); };
+    const score = (id) => { const t = dailyTarget(dailyAbility(state, id), id); games.push(id); goals.push({ t: 'score', game: id, n: t, p: 0, total: true, ...(id === 'swim' ? { swimGaps: true } : {}), claimed: false }); };
     if (pool.length) { const i = pick % pool.length; score(pool[i]); pool = pool.filter((id) => id !== pool[i]); }
     if (pool.length) score(pool[(pick >>> 5) % pool.length]);
     const plays = () => goals.push({ t: 'plays', n: c.games < 15 ? 2 : 3, base: c.games, claimed: false });

@@ -266,7 +266,7 @@
     keys: steering,
     caught(id, n) { if (!g) return; g.caught[id] = (g.caught[id] || 0) + n; if (g.caught[id] <= 0) delete g.caught[id]; },   // what an arcade game caught, for the fish book and the pantry
     shown(n) { setScore(n); },                       // change the number on screen, not the result
-    result(n) { if (g) g.score = n; },              // what the game will pay out for
+    result(n, dailyPoints) { if (g) { g.score = n; g.dailyPoints = dailyPoints; } },   // payout score and optional raw total
     beat,                                            // the first-time tutorial: pause with a card, once
     tutoring: () => !!(g && g.tut),                  // true while the first-time tutorial is running for this game
   };
@@ -730,7 +730,7 @@
 
   /* ---------- the end of any game ---------- */
   function finish(quit) {
-    const id = g.id, score = g.score, caught = g.caught, secs = g.secs, frames = g.frames || 0, mum = !!g.mumMode;
+    const id = g.id, score = g.score, dailyPoints = g.dailyPoints, caught = g.caught, secs = g.secs, frames = g.frames || 0, mum = !!g.mumMode;
     let info = Games.lastInfo || null;
     if (g.versus && PN.Online) PN.Online.myEnd(score, !!quit);
     if (g.tut && (!quit || g.tut.count > 1)) Games.tutorial.mark(g.tutId || id);   // leaving straight away from the first card does not count as having seen it
@@ -748,7 +748,7 @@
     $('gamehud').hidden = true;
     let reward = null;
     if (id === 'sauna' || id === 'loyly') { if (!(quit && score === 0)) reward = S.saunaDone(PN.Game.state, score, (Games.opts && Games.opts.need) || 5); Games.opts = null; }
-    else if (!(quit && score === 0)) { reward = S.gameReward(PN.Game.state, id, score, caught, null, secs, Date.now(), id === 'piano' && Games.opts ? Games.opts.pay : 1, !quit); Games.opts = null; }
+    else if (!(quit && score === 0)) { reward = S.gameReward(PN.Game.state, id, score, caught, null, secs, Date.now(), id === 'piano' && Games.opts ? Games.opts.pay : 1, !quit, dailyPoints); Games.opts = null; }
     else Games.opts = null;
     if (PN.Track) PN.Track.game(id, !!quit && !score, secs, score, reward, secs > 2 ? frames / secs : null, info, mum);   // 'gave up' = stopped with nothing; leaving after a finished game is a normal play
     PN.Game.endGame(id, score, reward);
