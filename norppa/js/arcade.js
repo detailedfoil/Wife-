@@ -60,8 +60,9 @@
   let actor = null;
   function cast(view, norm, shadow) {
     const st = PN.Game.state, main = PN.Game.seal;
-    if (!actor) { actor = new PN.Seal({ stage: st.stage }); actor.freeY = true; }
+    if (!actor) { actor = new PN.Seal({ stage: st.stage, appearance: st.appearance }); actor.freeY = true; }
     actor.setStage(st.stage);
+    actor.setAppearance(st.appearance);
     actor.grow = main.grow; actor.applyScale();
     ['head', 'neck', 'face', 'back'].forEach((slot) => actor.setWear(slot, st.wearing[slot]));
     actor.look = null; actor.move = null; actor.gest = null; actor.gestQ = [];
@@ -3880,7 +3881,7 @@
     }
     if (!templates) templates = [0, 1, 2].map(makeTemplate);
     if (!player) {
-      player = PN.Person ? PN.Avatar({ look: 'dave' }) : new PN.Seal({ stage: PN.Game.state.stage }); player.freeY = true; player.shadow.visible = false;
+      player = PN.Person ? PN.Avatar({ look: 'dave' }) : new PN.Seal({ stage: PN.Game.state.stage, appearance: PN.Game.state.appearance }); player.freeY = true; player.shadow.visible = false;
       playerRig = new T.Group(); playerRig.add(player.g);
     }
     playerRig.visible = false;
@@ -4195,7 +4196,9 @@
     start() {
       build();
       const st = PN.Game.state;
-      player.setStage(st.stage); player.grow = PN.Game.seal.grow; player.applyScale();
+      player.setStage(st.stage);
+      if (!PN.Person) player.setAppearance(st.appearance);
+      player.grow = PN.Game.seal.grow; player.applyScale();
       ['head', 'neck', 'face', 'back'].forEach(slot => player.setWear(slot, st.wearing[slot]));
       round = 0; total = 0; clock = 0; theirPicks = {}; pending = null; tutStep = (PN.Games.seeded() || PN.Games.tutorial.seen('shuffle')) ? 0 : 1; next();
     },
