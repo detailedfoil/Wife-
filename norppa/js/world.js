@@ -578,6 +578,13 @@
     }
     return false;
   };
+  const blanketPoint = new T.Vector3();
+  function onBlanket(x, z) {
+    // The pile is rotated in den space. These extents include its corners and room around the poo.
+    denG.worldToLocal(blanketPoint.set(x, denG.position.y, z));
+    const [bx, , bz] = ON_DEN.peitto;
+    return Math.abs(blanketPoint.x - bx) < 0.68 && Math.abs(blanketPoint.z - bz) < 0.61;
+  }
   W.poopSpot = function (p, out) {
     const ang = (-30 + p.a * 240) * RAD, rad = 1.45 + p.r * 0.85;
     let x = W.HOME.x + Math.cos(ang) * rad, z = W.HOME.z + Math.sin(ang) * rad * 0.8;
@@ -587,6 +594,20 @@
     for (let i = 0; i < AVOID.length; i++) {              // not in the fire, under the ball or inside the snowman
       const o = AVOID[i], dx = x - o[0], dz = z - o[1], d = Math.hypot(dx, dz);
       if (d < o[2]) { const k = o[2] / Math.max(d, 0.05); x = o[0] + dx * k; z = o[1] + dz * k; }
+    }
+    // Reserve the folded blanket's footprint even when the seal is wearing it.
+    // Old saves use the same seeded spots, so this also moves any existing poo out from under it.
+    if (onBlanket(x, z)) {
+      const x0 = x, z0 = z;
+      findClearSpot: for (let d = 0.25; d <= 2; d += 0.25) {
+        for (let i = 0; i < 16; i++) {
+          const a = i * TAU / 16;
+          const xx = x0 + Math.cos(a) * d, zz = z0 + Math.sin(a) * d;
+          if (!W.isLand(xx, zz) || onBlanket(xx, zz)) continue;
+          if (AVOID.some(([ax, az, r]) => Math.hypot(xx - ax, zz - az) < r)) continue;
+          x = xx; z = zz; break findClearSpot;
+        }
+      }
     }
     return out.set(x, W.groundY(x, z), z);
   };
@@ -738,7 +759,15 @@
       let o = hits[i].object;
       if (o.isSprite) continue;
       while (o) {
-        if (o.userData.pick) return { pick: o.userData.pick, point: hits[i].point, object: hits[i].object };
+        if (o.userData.pick) {
+          // Three's raycaster can still hit an invisible folded pile while the blanket is on the seal.
+          if (o.userData.pick.id === 'peitto') {
+            let part = hits[i].object;
+            while (part !== o && part.visible) part = part.parent;
+            if (!part.visible) break;
+          }
+          return { pick: o.userData.pick, point: hits[i].point, object: hits[i].object };
+        }
         if (o.userData.seal) return { pick: { type: 'seal', seal: o.userData.seal }, point: hits[i].point, object: hits[i].object };
         o = o.parent;
       }
