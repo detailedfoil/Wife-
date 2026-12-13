@@ -66,6 +66,30 @@ set search_path = public
 as $fn$
 declare res json;
 begin
+  with first_seen as materialized (
+    select distinct on (player_id) player_id,
+           (created_at at time zone 'Europe/London')::date as d0, age_days
+    from events order by player_id, created_at
+  ), daily_events as (
+    select (created_at at time zone 'Europe/London')::date as day,
+           count(distinct player_id) as players,
+           count(distinct player_id) filter (where coalesce(mum, 0) = 0 and event in ('game_end','game_quit')) as played,
+           count(distinct session_id) as sessions
+    from events
+    where created_at >= (((now() at time zone 'Europe/London')::date - 29)::timestamp at time zone 'Europe/London')
+    group by 1
+  ), daily_new as (
+    select d0 as day, count(*) as new_players from first_seen group by d0
+  ), retention_flags as (
+    select f.player_id, f.d0,
+           coalesce(bool_or((e.created_at at time zone 'Europe/London')::date = f.d0 + 1), false) as r1,
+           count(e.player_id) > 0 as r7
+    from first_seen f left join events e on e.player_id = f.player_id
+      and e.created_at >= ((f.d0 + 1)::timestamp at time zone 'Europe/London')
+      and e.created_at <  ((f.d0 + 8)::timestamp at time zone 'Europe/London')
+    where coalesce(f.age_days, 0) <= 1
+    group by f.player_id, f.d0
+  )
   select json_build_object(
     'generated', now(),
     'players', (select count(distinct player_id) from events),
@@ -137,11 +161,7 @@ begin
     'visits_per_active_day', (select round(avg(c), 1) from (select count(distinct session_id) c from events where event = 'session_start' group by player_id, (created_at at time zone 'Europe/London')::date) x),
     'retention', (select json_build_object('d1_eligible', count(*) filter (where d0 <= t - 1), 'd1', count(*) filter (where d0 <= t - 1 and r1),
                                            'd7_eligible', count(*) filter (where d0 <= t - 7), 'd7', count(*) filter (where d0 <= t - 7 and r7))
-                  from (select f.player_id, f.d0, (now() at time zone 'Europe/London')::date as t,
-                               exists (select 1 from events e where e.player_id = f.player_id and (e.created_at at time zone 'Europe/London')::date = f.d0 + 1) as r1,
-                               exists (select 1 from events e where e.player_id = f.player_id and (e.created_at at time zone 'Europe/London')::date between f.d0 + 1 and f.d0 + 7) as r7
-                        from (select distinct on (player_id) player_id, (created_at at time zone 'Europe/London')::date as d0, age_days from events order by player_id, created_at) f
-                        where coalesce(f.age_days, 0) <= 1) z),
+                  from retention_flags cross join (select (now() at time zone 'Europe/London')::date as t) clock),
     'needs', (select json_build_object('visits', sum(v), 'players', count(*), 'avg_food', round(avg(f)), 'avg_joy', round(avg(j)), 'avg_energy', round(avg(e)), 'avg_clean', round(avg(c)),
                         'pct_hungry', round(100 * avg(hf)), 'pct_sad', round(100 * avg(hj)), 'pct_dirty', round(100 * avg(hc)), 'pct_low_energy', round(100 * avg(he)), 'pct_full_joy', round(100 * avg(hfull)))
               from (select count(*) as v, avg(n_food) as f, avg(n_joy) as j, avg(n_energy) as e, avg(n_clean) as c,
@@ -186,12 +206,12 @@ begin
         'per_100_visits', (select round(100.0 * count(*) filter (where event = 'error') / nullif(count(*) filter (where event = 'session_start'), 0), 1) from events),
         'top', coalesce((select json_agg(e order by e.n desc) from (select info as msg, count(*) as n, count(distinct player_id) as players from events where event = 'error' group by info order by count(*) desc limit 8) e), '[]'::json))),
     'daily', coalesce((select json_agg(d order by d.day) from (
-        select day::text as day,
-               (select count(distinct player_id) from events e where (e.created_at at time zone 'Europe/London')::date = day) as players,
-               (select count(distinct player_id) from events e where coalesce(mum, 0) = 0 and event in ('game_end','game_quit') and (e.created_at at time zone 'Europe/London')::date = day) as played,
-               (select count(*) from (select player_id from events group by player_id having min((created_at at time zone 'Europe/London')::date) = day) f) as new_players,
-               (select count(distinct session_id) from events e where (e.created_at at time zone 'Europe/London')::date = day) as sessions
-        from (select (now() at time zone 'Europe/London')::date - n as day from generate_series(0, 29) n) days) d), '[]'::json),
+        select days.day::text as day, coalesce(e.players, 0) as players,
+               coalesce(e.played, 0) as played, coalesce(n.new_players, 0) as new_players,
+               coalesce(e.sessions, 0) as sessions
+        from (select (now() at time zone 'Europe/London')::date - n as day from generate_series(0, 29) n) days
+        left join daily_events e on e.day = days.day
+        left join daily_new n on n.day = days.day) d), '[]'::json),
     'hours', coalesce((select json_agg(json_build_object('hour', h, 'plays', c) order by h) from (
         select extract(hour from created_at at time zone 'Europe/London')::int as h, count(*) as c from events where coalesce(mum, 0) = 0 and event in ('game_end','game_quit') group by 1) x), '[]'::json),
     'langs', coalesce((select json_agg(json_build_object('lang', lang, 'players', c)) from (
