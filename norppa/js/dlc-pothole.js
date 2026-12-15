@@ -2,9 +2,9 @@
 (function (PN) {
   'use strict';
   const G = PN.Games, game = G.ext.puff, tr = PN.L;
-  if (!PN.Theme?.geezer || !game?.useSkin) return;
+  if (!PN.Theme?.geezer || !game?.useSkin || !PN.potholeStreet) return;
 
-  PN.GAMES.puff.preview = 'pothole';
+  PN.GAMES.puff.preview = 'pothole-3d';
   Object.assign(PN.Theme.words, {
     'Puffer Sweeper': ['Pothole Patrol', 'Kuoppapartio'],
     'Minesweeper-style game. Find and flag the pufferfish.': ['Check the puddles. Cone off the potholes and uncover every safe patch of road.', 'Tutki lätäköt. Merkitse kuopat kartioilla ja avaa kaikki turvalliset ruudut.'],
@@ -31,19 +31,20 @@
   };
 
   const hud = document.getElementById('gamehud'), top = hud.querySelector('.g-top');
+  let street;
   const scene = document.createElement('div');
   scene.className = 'pp-scene';
   scene.setAttribute('aria-hidden', 'true');
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-  // Each droplet follows a different arc. Anchor to the struck cell and to Dave's boot, even on rotation.
-  function splash(parent, boot) {
+  // The board splash stays anchored to the struck cell even on rotation.
+  function splash(parent) {
     if (reduce.matches) return;
     const burst = document.createElement('span');
     burst.className = 'pp-burst';
     burst.setAttribute('aria-hidden', 'true');
     parent.appendChild(burst);
-    const scale = boot ? parent.clientWidth * .11 : parent.clientWidth;
+    const scale = parent.clientWidth;
     for (let n = 0; n < 16; n++) {
       const drop = document.createElement('i');
       burst.appendChild(drop);
@@ -53,26 +54,26 @@
         const t = f / 10;
         frames.push({ transform: 'translate(' + dx * t + 'px,' + (4 * dy * t * (t - 1)) + 'px)', opacity: Math.min(1, 3 - 3 * t) });
       }
-      drop.animate(frames, { duration: 420 + 210 * dy / scale, delay: n * 5 + (boot ? 110 : 0), easing: 'linear' });
+      drop.animate(frames, { duration: 420 + 210 * dy / scale, delay: n * 5, easing: 'linear' });
     }
     setTimeout(() => burst.remove(), 1000);
   }
 
   game.useSkin({
-    // The street is drawn by the HUD. No lake, fish or 3D actor to render behind it.
     view() {
-      const stage = new THREE.Scene();
-      stage.background = new THREE.Color(0x212129);
-      return { scene: stage, camera: new THREE.PerspectiveCamera() };
+      street = PN.potholeStreet(scene, reduce);
+      return street;
     },
     start(board) {
       hud.classList.add('pp');
       hud.prepend(scene);
+      street.start();
       top.appendChild(board.querySelector('.pf-prize'));
       board.querySelector('.pf-tip').setAttribute('role', 'status');
     },
     stop() {
       document.querySelector('#puffBoard .pf-bar').prepend(top.querySelector('.pf-prize'));
+      street.stop();
       scene.remove();
       hud.classList.remove('pp', 'pp-won', 'pp-lost');
     },
@@ -85,6 +86,7 @@
       c.setAttribute('aria-label', c.textContent || tr(label));
     },
     finish(won, tile) {
+      street.finish(won);
       hud.classList.add(won ? 'pp-won' : 'pp-lost');
       if (won) {
         // Run the council's new white line straight across a coned-off pothole.
@@ -96,8 +98,7 @@
       }
       hud.querySelectorAll('.pf-c.puff').forEach(c => c.setAttribute('aria-label', tr('road|Hole')));
       PN.Audio.play('splash');
-      splash(tile, false);
-      splash(scene, true);
+      splash(tile);
     },
   });
 })(window.PN);
