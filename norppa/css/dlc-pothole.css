@@ -15,24 +15,16 @@
   place-content: center;
   padding: var(--st) var(--sr) var(--sb) var(--sl);
   overflow: hidden;
-  background: radial-gradient(ellipse at 25% 35%, #54351844, transparent 60%),
-    linear-gradient(#14141af2, #29292eec 48%, #14141af5), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='170' height='170'%3E%3Cfilter id='a'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.38' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23a)'/%3E%3C/svg%3E"), #101016;
+  background: transparent;
 }
 .pp #puffBoard { display: contents; }
 .pp .pp-scene, .pp .g-top { grid-area: scene; position: relative; }
+/* The street is rendered inside this opening on the existing WebGL canvas. */
 .pp .pp-scene {
-  background: linear-gradient(transparent 92%, #26252a99), url(../art/geezer/pothole-street.webp) center / cover;
   border-radius: min(3vw, 20px) min(3vw, 20px) 0 0;
-  box-shadow: 0 -6px 22px #13121866;
-  overflow: hidden;
+  box-shadow: 0 0 0 200vmax #211f25, inset 0 -8px 16px #100d1f55;
 }
-.pp .pp-scene::before {
-  content: ""; position: absolute; inset: -50px 0 0; opacity: .48;
-  background: repeating-linear-gradient(100deg, transparent 0 24px, #d3e7ff88 25px, transparent 26px 53px);
-  mask-image: repeating-linear-gradient(0deg, transparent, #000 10px, transparent 20px, transparent 50px);
-  animation: pp-rain .5s linear infinite;
-}
-@keyframes pp-rain { to { transform: translate(-9px,50px); } }
+.pp #puffBoard .pf-bar { position: relative; }
 .pp .g-top {
   padding: 0 3% 5% 0;
   justify-content: flex-end;
@@ -106,7 +98,7 @@
   box-shadow: inset 0 2px 1px #ffc475, inset 0 -3px 3px #912e00, 0 0 0 1px #481300, 0 2px 4px #090608;
 }
 .pp #puffBoard .pf-tip, .pp .g-tut {
-  grid-area: help; position: static; align-self: center; justify-self: center; padding: 2px 8px;
+  grid-area: help; position: relative; inset: auto; align-self: center; justify-self: center; padding: 2px 8px;
   margin: 0; width: 100%; max-height: none; transform: none; animation: none; background: transparent; box-shadow: none;
   font: 800 clamp(12px, var(--street) * .035, 18px)/1.17 var(--body); color: var(--cream); text-shadow: 0 2px 3px #0c0a0b;
 }
@@ -130,15 +122,6 @@
 }
 @keyframes pp-paint { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
 .pp-burst { position: absolute; left: 50%; top: 68%; pointer-events: none; z-index: 3; }
-/* The pool rises over the toe of Dave's boot when the asphalt gives way. */
-.pp-lost .pp-scene::after {
-  content: ""; position: absolute; left: 15%; bottom: 3.5%; width: 22%; height: 8%;
-  border-radius: 50%; box-shadow: 0 2px 1px #adbfd288, inset 0 1px 3px #241419;
-  background: repeating-radial-gradient(ellipse, #2a201cea 22%, #695348ec 42%, #d3dded 48%, #3d3334e6 52%);
-  animation: pp-flood .45s ease-out;
-}
-@keyframes pp-flood { from { transform: scale(.05); } }
-.pp-scene .pp-burst { left: 26%; top: 92%; }
 .pp-burst i { position: absolute; width: 4px; height: 7px; background: #d8edff; border-radius: 64% 36% 50% 50%; opacity: 0; box-shadow: inset -1px -2px 2px #8299bacc; }
 @media (min-aspect-ratio: 1/1) and (min-width: 480px) {
   .gamehud.pp {
