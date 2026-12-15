@@ -1,0 +1,164 @@
+/* Pothole Patrol. Keep the board square and the controls still when a tip appears. */
+.gamehud.pp {
+  --w: calc(100vw - var(--sl) - var(--sr));
+  --h: calc(100vh - var(--st) - var(--sb));
+  --tools: clamp(56px, 9vh, 86px);
+  --help: clamp(58px, 8vh, 80px);
+  --street: min(var(--w), (var(--h) - var(--tools) - var(--help)) / 1.6, 820px);
+  --road: var(--street);
+  --cream: #ffebca;
+  --sign: linear-gradient(#46444a, #222229 76%, #171619);
+  --edge: inset 0 1px 1px #fff7, inset 0 -3px 3px #100d12, 0 0 0 2px #221b19, 0 4px 5px #0b090bd9;
+  display: grid;
+  grid-template: "scene" calc(var(--street) * 2 / 3) "road" calc(var(--road) * .93)
+    "tools" var(--tools) "help" var(--help) / var(--street);
+  place-content: center;
+  padding: var(--st) var(--sr) var(--sb) var(--sl);
+  overflow: hidden;
+  background: radial-gradient(ellipse at 25% 35%, #54351844, transparent 60%),
+    linear-gradient(#14141af2, #29292eec 48%, #14141af5), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='170' height='170'%3E%3Cfilter id='a'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.38' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23a)'/%3E%3C/svg%3E"), #101016;
+}
+.pp #puffBoard { display: contents; }
+.pp .pp-scene, .pp .g-top { grid-area: scene; position: relative; }
+.pp .pp-scene {
+  background: linear-gradient(transparent 92%, #26252a99), url(../art/geezer/pothole-street.webp) center / cover;
+  border-radius: min(3vw, 20px) min(3vw, 20px) 0 0;
+  box-shadow: 0 -6px 22px #13121866;
+  overflow: hidden;
+}
+.pp .pp-scene::before {
+  content: ""; position: absolute; inset: -50px 0 0; opacity: .48;
+  background: repeating-linear-gradient(100deg, transparent 0 24px, #d3e7ff88 25px, transparent 26px 53px);
+  mask-image: repeating-linear-gradient(0deg, transparent, #000 10px, transparent 20px, transparent 50px);
+  animation: pp-rain .5s linear infinite;
+}
+@keyframes pp-rain { to { transform: translate(-9px,50px); } }
+.pp .g-top {
+  padding: 0 3% 5% 0;
+  justify-content: flex-end;
+  align-items: flex-end;
+  gap: calc(var(--street) * .014);
+  font: 600 clamp(12px, var(--street) * .04, 25px)/1 var(--display);
+}
+.pp .g-top :is(.g-pill,.pf-prize,#gQuit), .pp .pf-mode {
+  background: var(--sign); box-shadow: var(--edge); color: var(--cream); border: 2px solid #ffe2be; border-radius: 99px;
+}
+.pp .g-top :is(.g-pill,.pf-prize) {
+  font: inherit; height: 2.25em; gap: .34em; padding: 0 .58em; text-shadow: 0 2px 1px #110d11;
+}
+.pp .g-top b { font: inherit; color: inherit; font-variant-numeric: tabular-nums; }
+.pp .g-top #gScoreLabel { font-size: .86em; }
+.pp .g-top #gTimeLabel { font-size: 0; }
+.pp .g-top #gTimeLabel::before {
+  content: ""; display: block; width: 1em; height: 1em; border-radius: 50%; border: .11em solid;
+  font-size: clamp(12px, var(--street) * .04, 25px);
+  background: linear-gradient(currentColor,currentColor) 47% 30% / 11% 38% no-repeat,
+    linear-gradient(35deg,transparent 39%,currentColor 40% 64%,transparent 65%) 74% 68% / 34% 35% no-repeat;
+}
+.pp .g-top .pf-prize .ic { width: 1.15em; height: 1.15em; }
+.pp .g-top #gQuit { position: absolute; right: 2%; top: 3%; width: clamp(38px, var(--street) * .098, 56px); height: auto; aspect-ratio: 1; }
+.pp #gQuit .ic { width: 74%; height: 74%; stroke-width: 3; }
+
+.pp #puffBoard .pf-grid {
+  grid-area: road; align-self: center; justify-self: center;
+  --t: calc(var(--road) * .923 / var(--board-size));
+  position: relative; border-radius: 2%; background: #141013;
+  box-shadow: 0 0 0 2px #141013, 0 5px 10px #08070bd4;
+}
+.pp .pf-grid::before {
+  content: ""; position: absolute; inset: -.2% -3.55%; pointer-events: none;
+  border-inline: calc(.024 * var(--road)) double #ffbd42; opacity: .88; border-radius: 3% / 6%;
+  mask-image: repeating-linear-gradient(155deg,#000 0 6px,#0007 7px,#000 8px 14px,#000b 15px,#000 17px);
+}
+.pp #puffBoard .pf-c {
+  position: relative; margin: 0; border: 0; border-radius: calc(var(--t) * .09);
+  color: var(--cream); font: 600 calc(var(--t) * .6)/1 var(--display); text-shadow: 0 2px 2px #211813;
+  background: #534139 url(../art/geezer/pothole-tiles.webp) 0 0 / 400% 100% no-repeat;
+  box-shadow: inset 0 0 0 .65px #120d0cdd, inset 0 -2px 1px #16141666;
+}
+.pp #puffBoard .pf-c:active { transform: translateY(1px); filter: brightness(1.22); }
+.pp #puffBoard .pf-c svg { display: none; }
+.pp #puffBoard .pf-c.open { background-position: 33.333% 0; background-color: #53535d; }
+.pp #puffBoard .pf-c.flag { background-position: 66.667% 0; background-color: #f56b1c; animation: pp-cone .24s ease-out; }
+.pp #puffBoard .pf-c.puff { background-position: 100% 0; background-color: #140e14; animation: pp-hole .32s ease-out; }
+.pp #puffBoard .pf-c.hit { z-index: 2; box-shadow: inset 0 0 0 3px #ff8145, 0 0 8px #fc5824; }
+.pp #puffBoard .pf-c.wrong::after { content: "×"; position: absolute; color: #ffb494; }
+@keyframes pp-cone { 0% { transform: translateY(-12%) scale(1.07); } 64% { transform: scale(.94); } }
+@keyframes pp-hole { 0% { transform: scale(.65); filter: brightness(1.9); } 70% { transform: scale(1.06); } }
+.pp .pf-c:not(.open,.flag):nth-child(5n+1)::after, .pp .pf-c:not(.open,.flag):nth-child(7n)::after {
+  content: ""; position: absolute; top: 48%; left: 25%; width: 50%; height: 20%; border: 1px solid #e1efff;
+  border-radius: 50%; opacity: 0; animation: pp-ripple 3.4s ease-out infinite;
+}
+.pp .pf-c:nth-child(odd)::after { animation-delay: -.83s !important; }
+.pp .pf-c:nth-child(3n)::after { animation-delay: -1.5s !important; }
+.pp .pf-c:nth-child(4n)::after { animation-delay: -2.4s !important; }
+@keyframes pp-ripple { 0% { opacity: .7; transform: scale(.06); } 30%,100% { opacity: 0; transform: scale(1.2); } }
+
+.pp #puffBoard .pf-bar { grid-area: tools; align-self: end; justify-self: center; padding: 0; }
+.pp .pf-mode { width: min(calc(var(--street) * .72), 380px); padding: 3px; }
+.pp #puffBoard .pf-mode button {
+  min-width: 0; flex: 1; padding: 0; height: clamp(38px, var(--tools) * .64, 56px);
+  color: var(--cream); font: 600 clamp(16px, var(--street) * .05, 25px)/1 var(--display); border-radius: inherit;
+  text-shadow: 0 2px 2px #140e0d;
+}
+.pp #puffBoard .pf-mode button.on {
+  background: linear-gradient(#ff9329, #f95b03 68%, #c54102); color: #fff8e3; text-shadow: 0 2px 1px #a53502;
+  box-shadow: inset 0 2px 1px #ffc475, inset 0 -3px 3px #912e00, 0 0 0 1px #481300, 0 2px 4px #090608;
+}
+.pp #puffBoard .pf-tip, .pp .g-tut {
+  grid-area: help; position: static; align-self: center; justify-self: center; padding: 2px 8px;
+  margin: 0; width: 100%; max-height: none; transform: none; animation: none; background: transparent; box-shadow: none;
+  font: 800 clamp(12px, var(--street) * .035, 18px)/1.17 var(--body); color: var(--cream); text-shadow: 0 2px 3px #0c0a0b;
+}
+.pp .g-tut p { margin: 0; font: inherit; color: inherit; }
+.pp .g-tut p:first-child { color: #ffc26b; }
+.pp .g-tut.tip { animation: tutOut .4s var(--tip-out,999s) forwards; }
+.pp:has(.g-tut.ask:not([hidden])) #pfTip, .pp:has(#pfTip:not(:empty)) .g-tut.tip, .pp-won .g-tut, .pp-lost .g-tut { visibility: hidden; }
+.pp .pf-grid.tut-glow { animation: none !important; }
+.pp:has(.g-big:not(:empty)) .g-top :is(.g-pill,.pf-prize) { visibility: hidden; }
+.pp .g-big:not(:empty) {
+  grid-area: scene; position: relative; inset: auto; place-self: end center; z-index: 3;
+  margin-bottom: 4%; padding: .38em .64em; border-radius: .46em; background: #262328; border: 2px solid #ffbc62;
+  font: 600 clamp(16px, var(--street) * .058, 32px)/1.14 var(--display); color: var(--cream);
+  box-shadow: var(--edge); text-shadow: 0 2px 2px #120d10; pointer-events: none;
+}
+.pp-won .pf-grid::after {
+  content: ""; position: absolute; top: calc(var(--stripe) - 1.5%); left: 0; height: 3%; width: 100%; pointer-events: none;
+  background: repeating-linear-gradient(90deg,#fff7e4 0 calc(var(--t) * .83),transparent calc(var(--t) * .83) var(--t));
+  background-position-x: calc(var(--t) * .085); opacity: .88;
+  animation: pp-paint .85s ease-out both; filter: drop-shadow(0 2px 1px #413535aa);
+}
+@keyframes pp-paint { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+.pp-burst { position: absolute; left: 50%; top: 68%; pointer-events: none; z-index: 3; }
+/* The pool rises over the toe of Dave's boot when the asphalt gives way. */
+.pp-lost .pp-scene::after {
+  content: ""; position: absolute; left: 15%; bottom: 3.5%; width: 22%; height: 8%;
+  border-radius: 50%; box-shadow: 0 2px 1px #adbfd288, inset 0 1px 3px #241419;
+  background: repeating-radial-gradient(ellipse, #2a201cea 22%, #695348ec 42%, #d3dded 48%, #3d3334e6 52%);
+  animation: pp-flood .45s ease-out;
+}
+@keyframes pp-flood { from { transform: scale(.05); } }
+.pp-scene .pp-burst { left: 26%; top: 92%; }
+.pp-burst i { position: absolute; width: 4px; height: 7px; background: #d8edff; border-radius: 64% 36% 50% 50%; opacity: 0; box-shadow: inset -1px -2px 2px #8299bacc; }
+@media (min-aspect-ratio: 1/1) and (min-width: 480px) {
+  .gamehud.pp {
+    --road: min(var(--h), var(--w) * .55, 960px);
+    --street: min(var(--w) - var(--road), (var(--h) - var(--tools) - var(--help)) * 1.48, 780px);
+    grid-template: "scene road" calc(var(--street) * 2 / 3) "tools road" var(--tools)
+      "help road" var(--help) / var(--street) var(--road);
+  }
+  .lefty .gamehud.pp {
+    grid-template-areas: "road scene" "road tools" "road help";
+    grid-template-columns: var(--road) var(--street);
+  }
+  .pp .pp-scene { border-radius: 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gamehud.pp *, .gamehud.pp *::before, .gamehud.pp *::after { animation: none !important; }
+}
+
+/* The unlocked card in Dave's Telly menu. */
+.row[data-do="game"][data-id="puff"] .ic-wrap {
+  background: #48342c url(../art/geezer/pothole-tiles.webp) 66.667% 0 / 400% 100% no-repeat;
+}
+.row[data-do="game"][data-id="puff"] .ic-wrap svg { visibility: hidden; }
