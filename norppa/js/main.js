@@ -1361,13 +1361,13 @@
   G.previewGame = function (id) {
     const g = PN.GAMES[id]; if (!g || !state.dev) return;
     A.play('tap');
-    UI.modal({ title: tr(g.title), html: '<video class="game-peek" src="art/previews/' + id + '.mp4" autoplay muted loop playsinline preload="auto"></video><p>' + tr(g.text, UI.esc(state.name)) + '</p>', actions: [{ label: tr('Close'), value: 0 }] });
+    UI.modal({ title: tr(g.title), html: '<video class="game-peek" src="art/previews/' + (g.preview || id) + '.mp4" autoplay muted loop playsinline preload="auto"></video><p>' + tr(g.text, UI.esc(state.name)) + '</p>', actions: [{ label: tr('Close'), value: 0 }] });
   };
   G.unlockGame = async function (id) {
     const g = PN.GAMES[id], title = tr(g.title), cost = S.price(state, g.price);
     if (state.coins < cost) { A.play('nope'); UI.toast(tr('Not enough coins yet. Games and dives earn more.'), 'coin', 'bad'); return; }
     // Developer mode (player feedback 29 Nov): a few seconds of the game playing, so you can see it before you buy it.
-    const clip = '<video class="game-peek" src="art/previews/' + id + '.mp4" autoplay muted loop playsinline preload="auto" onerror="this.remove()"></video>';
+    const clip = '<video class="game-peek" src="art/previews/' + (g.preview || id) + '.mp4" autoplay muted loop playsinline preload="auto" onerror="this.remove()"></video>';
     const back = '<p class="note">' + tr('Changed your mind? You can lock it again for every coin back within a day, once.') + '</p>';
     const v = await UI.modal({ title, html: clip + '<p>' + tr(g.text, UI.esc(state.name)) + '</p><p><b>' + tr('Unlock {0} for {1} coins?', title, g.price) + (state.dev ? ' · ' + tr('Free') : '') + '</b></p>' + back, actions: [{ label: tr('Unlock'), value: 1 }, { label: tr('Not now'), value: 0 }] });
     if (v !== 1) return;
