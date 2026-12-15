@@ -1,0 +1,49 @@
+// Zamboni Run (developer mode) screenshots and a hands-on run through the first-time tutorial. Serve the repo on 8123 first.
+//   PLAYWRIGHT=playwright node tools/clinic/zamboni_shots.js [WxH] [en|fi] [tut|play]     Screenshots go to $OUT (default /tmp/shots/zb).
+const { launch, enter } = require('../shore-layout/harness');
+const [W, H] = (process.argv[2] || '390x844').split('x').map(Number), LANG = process.argv[3] || 'en', MODE = process.argv[4] || 'tut';
+const OUT = (process.env.OUT || '/tmp/shots/zb') + '/' + W + 'x' + H + '_' + LANG + '_' + MODE + '_';
+require('fs').mkdirSync(require('path').dirname(OUT), { recursive: true });
+(async () => {
+  const save = { stage: 2, xp: 5000, maxLevel: 16, lookChosen: 1, coins: 3000, handAsked: 1, dev: true, tut: 99,
+    settings: { sound: false, music: false, instrument: 'original', sky: 'day', haptics: false, lang: LANG } };
+  const { browser, page, errors } = await launch({ width: W, height: H, save, query: '?pr=1', init: (mode) => { try { const d = new Date(); localStorage.setItem('pikkunorppa.fbask', d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate()); if (mode === 'play') localStorage.setItem('pikkunorppa.tut.zamboni', '1'); } catch (e) {} }, });
+  await enter(page);
+  if (MODE === 'play') await page.evaluate(() => localStorage.setItem('pikkunorppa.tut.zamboni', '1'));
+  const shot = async (name) => { await page.waitForTimeout(350); await page.screenshot({ path: OUT + name + '.png' }); console.log('shot', name); };
+  const pk = () => page.evaluate(() => PN.Games.ext.zamboni.peek());
+  const at = (i) => page.evaluate((i) => PN.Games.ext.zamboni.screenOf(i), i);
+  const route = () => page.evaluate(() => { const Z = PN.Zamboni, p = PN.Games.ext.zamboni.peek(); return Z.solve(Z.parse(p.rows), null).path; });
+  const paused = () => page.evaluate(() => !document.querySelector('.g-tut') || document.querySelector('.g-tut').hidden ? false : true);
+  /* Drag along part of a route with the finger (touch-like mouse drag). Taps anywhere to clear a card that comes up. */
+  async function drive(path, from, to) {
+    let p = await at(path[from]); await page.mouse.move(p.x, p.y); await page.mouse.down();
+    for (let k = from + 1; k <= to; k++) {
+      if (await paused()) { await page.mouse.up(); await shot('card_' + k); await page.mouse.click(5, H / 2); await page.waitForTimeout(200); p = await at(path[k - 1]); await page.mouse.move(p.x, p.y); await page.mouse.down(); }
+      p = await at(path[k]); await page.mouse.move(p.x, p.y, { steps: 3 }); await page.waitForTimeout(40);
+    }
+    await page.mouse.up();
+  }
+  await page.evaluate(() => { PN.UI.closeSheet && PN.UI.closeSheet(); PN.Game.startGame('zamboni'); });
+  await page.waitForTimeout(900);
+  if (MODE === 'tut') {
+    await shot('1_start_card');
+    let path = await route();
+    await drive(path, 0, 4); await shot('2_driving');
+    await drive(path, 4, path.length - 1); await page.waitForTimeout(1500); await shot('3_clean_card');
+    await page.mouse.click(5, H / 2); await page.waitForTimeout(600); await shot('4_rink1');
+    // waste fuel going back and forth to see the out-of-fuel card
+    const s = await pk(); const a = s.at; path = await route();
+    for (let k = 0; k < 12 && (await pk()).mode === 'drive'; k++) { const p = await at(k % 2 ? a : path[1]); await page.mouse.click(p.x, p.y); await page.waitForTimeout(60); }
+    await page.waitForTimeout(1300); await shot('5_out_of_fuel');
+  } else {
+    // clean a few rinks perfectly, then show one half way
+    for (let r = 0; r < 4; r++) { const path = await route(); await drive(path, 0, path.length - 1); await page.waitForTimeout(1400); }
+    const path = await route(); await drive(path, 0, Math.floor(path.length / 2)); await shot('rink5_half');
+    console.log(JSON.stringify(await pk(), (k, v) => (k === 'route' || k === 'lay' ? undefined : v)));
+  }
+  console.log('score', await page.evaluate(() => document.getElementById('gScore').textContent));
+  const errs = errors.filter((e) => !/TUNNEL|supabase|Failed to load resource/i.test(e));
+  console.log(errs.length ? 'page errors: ' + errs.join(' | ') : 'no page errors');
+  await browser.close();
+})();

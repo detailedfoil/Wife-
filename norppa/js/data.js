@@ -354,6 +354,7 @@
     stack: { len: 40, joyMul: 1.05, price: 750, muck: 6, title: 'Ice Cream Stack', icon: 'stack', tint: 'sea', text: 'Tap to stack each scoop neatly. Overhanging bits tumble off.', best: 'best_stack', pay: [0.741, 0.96], unit: 'scoops stacked' },
     stackco: { len: 70, price: 0, dev: true, coop: true, muck: 6, title: 'Ice Cream Stack Co-op', icon: 'stack', tint: 'rose', text: 'Build one ice cream together, taking turns. Every scoop lands on the last one.', best: 'best_stackco', pay: [0.66, 0.96], unit: 'points' },   // developer mode (5 Dec 2026): two seals take turns on one tower, online with a friend or on one phone. Score = scoops + 1 per perfect, so pay is the solo stack's scaled down by the usual share of perfects (about 1.2 points a scoop); tuned again before release
     puff: { len: 50, joyMul: 1.05, price: 850, muck: 5, title: 'Puffer Sweeper', icon: 'flag', tint: 'warm', text: 'Minesweeper-style game. Find and flag the pufferfish.', best: 'best_puff', pay: [63.5, -0.3], low: true, quick: 10, unit: 'to clear the ice' },
+    zamboni: { len: 240, price: 0, dev: true, ext: true, muck: 2, title: 'Zamboni Run', icon: 'snow', tint: 'sky', text: 'Drive the ice machine over every rough square. Fuel is tight, so plan your route.', best: 'best_zamboni', pay: [6.5, 1], unit: 'fuel saved' },   // developer mode (15 Dec 2026): a route puzzle, all in zamboni.js. Pay: a good player saves about 18 fuel over the eight rinks in about four minutes (117 coins, ~30 a minute); a perfect run saves 28 (capped at 150). Not tuned on real plays yet
     piano: { len: 30, joyMul: 1.05, price: 1050, muck: 3, title: 'Kantele Tiles', icon: 'piano', tint: 'sky', text: 'Tap the musical tiles as they slide down the screen.', best: 'best_piano', pay: [0.15, 1], unit: 'tiles played' },
     toss: { len: 40, joyMul: 1.05, price: 950, muck: 10, title: 'Snowball Toss', icon: 'ball', tint: 'rose', text: 'Flick the snowball into the bucket, look out for the wind!', best: 'best_toss', pay: [3.04, 1], unit: 'baskets' },
     fishnet: { len: 45, price: 0, dev: true, coop: true, ext: true, muck: 0, title: "Fish Net Frenzy", icon: "fish", tint: "sea", text: "Work one net together. Catch fish and steer round the rocks.", best: "best_fishnet", pay: [0.24, 1], unit: "fish banked" },
@@ -421,7 +422,7 @@
   PN.TYPE = { lives: 3, mumLives: 5, show: 1.5, base: 0.56, perStart: 0.52, perDecay: 0.965, perFloor: 0.19, mumTime: 1.8 };   // about 30% more forgiving than before (27 Nov, by request)
   PN.typeWindow = (n, len, mum) => (PN.TYPE.base + len * Math.max(PN.TYPE.perFloor, PN.TYPE.perStart * Math.pow(PN.TYPE.perDecay, n))) * (mum ? PN.TYPE.mumTime : 1);
   PN.mmss = (s) => Math.floor(s / 60) + ':' + ('0' + Math.floor(s % 60)).slice(-2);
-  PN.GAME_ORDER = ['ball', 'shuffle', 'catch', 'swim', 'stack', 'stackco', 'canoe', 'fishnet', 'puff', 'toss', 'piano', 'coffee', 'curl', 'type', 'sled', 'bj'];
+  PN.GAME_ORDER = ['ball', 'shuffle', 'catch', 'swim', 'stack', 'stackco', 'canoe', 'fishnet', 'puff', 'zamboni', 'toss', 'piano', 'coffee', 'curl', 'type', 'sled', 'bj'];
   PN.GAMES = GAMES;
   /* Left- or right-handed (4 Dec, for everyone): main.js sets the class from Settings. Games keep their bars and gauges on the side away from
      the playing hand, so the part you touch sits under your thumb. Right-handed is the default: bars on the left, the touch area on the right. */
@@ -455,7 +456,7 @@
   PN.SKILLS = {
     water: { icon: 'drop', tint: 'sea', name: 'Swimming', spec: 'Swimmer', games: ['catch', 'swim', 'canoe', 'fishnet'] },
     sport: { icon: 'ball', tint: 'warm', name: 'Sports', spec: 'Sporty', games: ['ball', 'stack', 'stackco', 'toss', 'curl', 'sled'] },
-    brain: { icon: 'star', tint: 'sky', name: 'Brains', spec: 'Clever', games: ['shuffle', 'puff', 'piano', 'type', 'coffee', 'bj'] },
+    brain: { icon: 'star', tint: 'sky', name: 'Brains', spec: 'Clever', games: ['shuffle', 'puff', 'zamboni', 'piano', 'type', 'coffee', 'bj'] },
     care: { icon: 'heart', tint: 'rose', name: 'Care', spec: 'Cuddler', games: [] },   // cuddles and saunas
   };
   PN.SKILL_ORDER = ['water', 'sport', 'brain', 'care'];
