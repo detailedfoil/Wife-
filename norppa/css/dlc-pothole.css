@@ -113,7 +113,7 @@
 .pp .g-tut p { margin: 0; font: inherit; color: inherit; }
 .pp .g-tut p:first-child { color: #ffc26b; }
 .pp .g-tut.tip { animation: tutOut .4s var(--tip-out,999s) forwards; }
-.pp:has(.g-tut.ask:not([hidden])) #pfTip, .pp:has(#pfTip:not(:empty)) .g-tut.tip, .pp-won .g-tut, .pp-lost .g-tut { visibility: hidden; }
+.pp:has(.g-tut.ask:not([hidden])) #pfTip, .pp:has(#pfTip:not(:empty)) .g-tut.tip, .pp-won .g-tut, .pp-lost .g-tut, .pp-lost #pfTip { visibility: hidden; }
 .pp .pf-grid.tut-glow { animation: none !important; }
 .pp:has(.g-big:not(:empty)) .g-top :is(.g-pill,.pf-prize) { visibility: hidden; }
 .pp .g-big:not(:empty) {
