@@ -2067,6 +2067,8 @@
     let view = null, el = null, cells = [], prizeEl = null, modeEl = null, tipEl = null, fish = [];
     let mines = null, num = null, open = null, mark = null, left = 0, flags = 0, t = 0, mode = 'idle', flagging = false, wait = 0, press = null, shownT = -1, shownP = -1;
 
+    // The DLC can supply the road and its controls. Both boards use the same puzzle, input and scoring.
+    let skin = null;
     let framedWidth = 0, framedHeight = 0, framedLefty = null;
     function frameBoard() {
       const w = window.innerWidth, h = window.innerHeight;
@@ -2108,11 +2110,15 @@
       const tail = U.ball(0.105, gold, 0, 0, -0.327, 0.44, 1.1, 1.2); tail.rotation.x = -0.28; g.add(tail);
       return g;
     }
-    function build() {
+    function buildLake() {
       view = lakeStage(81);
       const sc = view.scene;
       [[-1.42, 0.35, 0.45], [1.45, -0.1, -0.4]].forEach((p, i) => { const g = puffer(); g.position.set(p[0], -0.12, p[1]); g.rotation.y = p[2]; sc.add(g); fish.push({ g, big: 1, y: -0.12, ph: i * 2.1 }); });
       view.camera.position.set(0, 2.5, 7.2);
+    }
+    function build() {
+      if (skin) view = skin.view();
+      else buildLake();
       el = document.getElementById('puffBoard');
       el.innerHTML = '<div class="pf-tip" id="pfTip"></div><div class="pf-grid"></div>'
         + '<div class="pf-bar"><span class="pf-prize" id="pfPrize"></span><span class="pf-mode" id="pfMode" role="group"><button data-pf="dig"></button><button data-pf="flag"></button></span></div>';
@@ -2150,7 +2156,8 @@
     }
     function bar() {
       const b = modeEl.children;
-      b[0].innerHTML = tr('Open'); b[1].innerHTML = FLAG + tr('Flag');
+      if (skin) skin.controls(b);
+      else { b[0].innerHTML = tr('Open'); b[1].innerHTML = FLAG + tr('Flag'); }
       b[0].className = flagging ? '' : 'on'; b[1].className = flagging ? 'on' : '';
       b[0].setAttribute('aria-pressed', String(!flagging)); b[1].setAttribute('aria-pressed', String(flagging));
       el.classList.toggle('flagging', flagging);
@@ -2160,6 +2167,7 @@
       if (open[i]) { c.className = 'pf-c open n' + num[i]; c.textContent = num[i] || ''; }
       else if (mark[i]) { c.className = 'pf-c flag'; c.innerHTML = FLAG; }
       else { c.className = 'pf-c'; c.textContent = ''; }
+      if (skin) skin.tile(c);
     }
     function clockNow() {
       const secs = Math.floor(t), prize = Math.floor(PN.Sim.gamePay('puff', Math.max(1, Math.ceil(t))) * PN.Sim.gameMult(PN.Game.state, 'puff'));
@@ -2227,7 +2235,9 @@
       for (let i = 0; i < cells.length; i++) if (!open[i] && !mark[i]) { mark[i] = 1; paint(i); }
       flags = mineCount; K.shown(0);
       K.result(Math.max(1, Math.ceil(t)));
-      A.play('award'); actor.gesture('happy', true);
+      A.play('award');
+      if (skin) skin.finish(true);
+      else actor.gesture('happy', true);
       K.over(tr('All clear!'));
     }
     function boom(i) {
@@ -2237,7 +2247,9 @@
         else if (!mines[j] && mark[j]) cells[j].classList.add('wrong');
       }
       K.result(0);
-      A.play('thud'); actor.gesture('surprise', true);
+      A.play('thud');
+      if (skin) skin.finish(false, cells[i]);
+      else actor.gesture('surprise', true);
       fish.forEach((f) => { f.big = 1.4; });
     }
     return {
@@ -2245,10 +2257,11 @@
       view: () => view,
       peek: () => ({ mines, open, mark, num, left, flags, t, mode, flagging }),
       tap, hold,
+      useSkin(s) { skin = s; },
       start() {
         if (!view) build();
-        cast(view, 0.85, true);
-        face(0);
+        if (skin) skin.start(el);
+        else { cast(view, 0.85, true); face(0); }
         framedWidth = 0;
         size = G.mumMode ? 6 : 9;
         mineCount = G.mumMode ? 4 : 10;
@@ -2262,20 +2275,22 @@
         tipEl.textContent = tr('Tap any tile to start. Hold a tile to flag it.');
         el.hidden = false;
       },
-      stop() { if (press) { clearTimeout(press.timer); press = null; } el.hidden = true; },
+      stop() { if (press) { clearTimeout(press.timer); press = null; } el.hidden = true; if (skin) skin.stop(); },
       go() { K.shown(mineCount); },
       pointer() {},
       key() {},
       update(dt, playing) {
         clock += dt;
-        lens(view);
-        frameBoard(); lookAtPool(view, 1.2);
-        fish.forEach((f) => {
-          f.g.position.y = f.y + Math.sin(clock * 1.4 + f.ph) * 0.045;
-          f.g.rotation.z = Math.sin(clock * 0.9 + f.ph) * 0.12;
-          f.g.scale.setScalar(U.damp(f.g.scale.x, f.big, 9, dt));
-        });
-        actor.update(dt, clock, null);
+        if (!skin) {
+          lens(view);
+          frameBoard(); lookAtPool(view, 1.2);
+          fish.forEach((f) => {
+            f.g.position.y = f.y + Math.sin(clock * 1.4 + f.ph) * 0.045;
+            f.g.rotation.z = Math.sin(clock * 0.9 + f.ph) * 0.12;
+            f.g.scale.setScalar(U.damp(f.g.scale.x, f.big, 9, dt));
+          });
+          actor.update(dt, clock, null);
+        }
         if (!playing) return;
         if (mode === 'play') { t += dt; clockNow(); }
         else if (mode === 'boom') { wait -= dt; if (wait <= 0) { mode = 'done'; A.play('nope'); K.over(tr('Pufferfish!')); } }
