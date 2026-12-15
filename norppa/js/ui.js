@@ -772,7 +772,7 @@
   /* Send feedback: a kind (bug, idea, other), up to 1000 letters, then a thank-you or a polite failure. */
   UI.feedback = function (o) {
     o = o || {};
-    const kinds = [['bug', 'Bug'], ['idea', 'Idea'], ['found', 'How I found it'], ['other', 'Other']];
+    const kinds = [['bug', 'Bug'], ['idea', 'Idea'], ['other', 'Other']];
     let kind = o.kind || 'idea';
     return UI.modal({
       title: tr('Send feedback'),
