@@ -48,13 +48,12 @@ const paddle = (p, secs, pads, period = 550) => p.evaluate(([secs, pads, period]
   for (let i = 0; i < 12; i++) {   // a gift or news card can pop up first: thank it and ask again
     await a.evaluate(() => { PN.UI.closeSheet(); PN.Game.startGame('canoe'); });
     await a.waitForTimeout(1200);
-    if (await a.evaluate(() => /Paddle on my own|Melon yksin/.test(document.getElementById('modalCard').textContent))) break;
+    if (await a.evaluate(() => PN.Games.active === 'canoe' || document.getElementById('modal').hidden)) break;
     await clickWhen(a, '', 4000); await a.waitForTimeout(900);
   }
   const acts = await a.evaluate(() => [...document.querySelectorAll('#modalCard button')].map((b) => b.textContent.trim()));
-  check('the pick card offers paddling alone, and no online play outside a room', acts.some((t) => /Paddle on my own|Melon yksin/.test(t)) && !acts.some((t) => /online|verkossa/i.test(t)), acts.join(' | '));
+  check('outside a room no pick card: the canoe starts at once', !acts.length || !await a.evaluate(() => !document.getElementById('modal').hidden && /Seal Canoe|Melo/.test(document.getElementById('modalCard').textContent)), acts.join(' | '));
   await shot(a, 'canoe_pick');
-  await clickWhen(a, L('Paddle on my own', 'Melon yksin'));
   check('the game starts', await until(a, () => PN.Games.active === 'canoe', 6000));
   // the handling checks below paddle blind, so clear the first 300 m of obstacles (the river shape stays)
   await a.evaluate(() => { const s = PN.Games.ext.canoe.peek(); for (let i = 0; i < 25; i++) s.river.seg(i).obs.length = 0; });

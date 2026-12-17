@@ -1408,7 +1408,7 @@
     if (boat) acts.push({ label: tr('Paddle on my own'), value: 'one', cls: 'ghost' });
     if (fishnet) acts.push({ label: tr('Two players on this device'), value: 'one', cls: 'ghost' }, { label: tr('Solo practice'), value: 'solo', cls: 'ghost' });
     acts.push({ label: tr('Not now'), value: 0 });
-    const v = await UI.modal({ title: tr(PN.GAMES[id].title), html, actions: acts });
+    const v = boat && !lobby ? 'one' : await UI.modal({ title: tr(PN.GAMES[id].title), html, actions: acts });   // owner 17 Dec: alone, the canoe starts straight away
     if (v === 'online') {
       if (PN.Online) { await PN.Online.open(); if (PN.Online.room && !PN.Online.friend) UI.toast(tr('When your friend is in the room, tap {0} again to start.', tr(PN.GAMES[id].title)), 'globe', '', 5200); }
       return;
