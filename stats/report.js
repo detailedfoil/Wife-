@@ -19,10 +19,23 @@
   }
   /* The mix: each player's own overall rate (all their games together), averaged across players. */
   function mixRates(d) { return d && d.mix && d.mix.joy_per_min != null ? { joy: d.mix.joy_per_min, energy: d.mix.energy_per_min } : null; }
+  /* Coins a minute counting only plays since the game's last pay change. bal is tools/balance-state.json, which keeps the
+     all-time plays (n0) and rate (m0) at the moment of each change, so those old plays are taken out (the same sum the weekly
+     balancer uses). Returns { v, fresh, at } with at = null when the pay has never changed (then v is the all-time rate). */
+  function sinceChange(x, bal) {
+    var m = bal && bal.games && bal.games[x.game] && bal.games[x.game].pay;
+    if (x.coins_per_min == null) return { v: null, fresh: 0, at: null };
+    if (!m || !m.n0) return { v: x.coins_per_min, fresh: x.plays, at: null };
+    var fresh = x.plays - m.n0;
+    if (fresh < 1) return { v: null, fresh: 0, at: m.at || null };
+    return { v: Math.round(10 * (x.coins_per_min * x.plays - m.m0 * m.n0) / fresh) / 10, fresh: fresh, at: m.at || null };
+  }
+  var dayText = function (at) { if (!at) return 'the last change'; var d = new Date(at + 'T12:00:00Z'); return d.getUTCDate() + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getUTCMonth()]; };
   var minsText = function (f) { return !f ? '-' : f.mins == null ? 'never' : (f.mins < 10 ? f.mins.toFixed(1) : Math.round(f.mins)) + ' min'; };
 
   /* One block of text to paste into a chat: the headline numbers, a line per game, and the raw per-game numbers. */
   function summary(d) {
+    var bal = d.balance;
     var devGames = (d.per_game || []).filter(function (x) { return isDev(x.game); });
     d = Object.assign({}, d, { per_game: (d.per_game || []).filter(function (x) { return !isDev(x.game); }) });
     var v = function (x, suf) { return x == null ? '-' : x + (suf || ''); };
@@ -30,7 +43,7 @@
     var L = ['PIKKU NORPPA PLAY STATS (' + d.generated + ')',
       'Players: ' + d.players + ' total, ' + d.players_24h + ' in 24h, ' + d.players_7d + ' in 7 days, ' + d.returning_players + ' came back on another day. Visits: ' + d.sessions + '. Average visit ' + v(d.avg_session_secs, 's') + '. Game time per player ' + v(d.avg_play_secs_per_player, 's') + '.',
       'Coins: ' + v(d.avg_earned_per_player) + ' earned in games per player on average. Purse now: average ' + v(d.coins && d.coins.avg) + ', median ' + v(d.coins && d.coins.median) + ', top ' + v(d.coins && d.coins.max) + '. All games together: ' + v(d.coins_per_min_all) + ' coins a minute.',
-      'Design aim: about 16 (beginner) to 37 (expert) coins a minute. Averages count each player once, rates use finished plays only; coins include the happy bonus and muck penalty.',
+      'Design aim: about 16 (beginner) to 37 (expert) coins a minute. The coins/min figure is all time; where a game\'s pay has changed, the line ends with the rate since that change, which is what the weekly balancer judges. Averages count each player once, rates use finished plays only; coins include the happy bonus and muck penalty.',
       '', 'PER GAME (most players first; every player counts once in the averages):'];
     var gameLine = function (x) {
       return '- ' + name(x.game) + ': ' + x.plays + ' plays (' + x.completed + ' finished, ' + v(x.quit_pct, '%') + ' given up with nothing per player), ' + x.players + ' players' + (x.players < 5 ? ' (SMALL SAMPLE)' : '') + ' | length middle player ' + v(x.median_secs, 's') + ' (10-90%: ' + v(x.p10_secs, 's') + ' to ' + v(x.p90_secs, 's') + ', avg ' + v(x.avg_secs, 's') + ') | ' + v(x.coins_per_min) + ' coins/min, ' + v(x.avg_coins) + ' coins/play | happiness ' + sg(x.avg_joy) + '/play (' + sg(x.joy_per_min) + '/min) | energy ' + v(x.avg_energy) + '/play (' + v(x.energy_per_min) + '/min) | score avg ' + v(x.avg_score) + ', best ' + v(x.best_score) + ' | taste avg ' + sg(x.avg_taste) + ' | happy bonus ' + v(x.avg_bonus, '%') + ', muck ' + v(x.avg_muck, '%');
@@ -52,6 +65,6 @@
     L.push('', 'RAW per_game JSON:', JSON.stringify((d.per_game || []).concat(devGames)));
     return L.join('\n');
   }
-  var api = { NAMES: NAMES, name: name, isDev: isDev, DRAIN: DRAIN, fillOf: fillOf, mixRates: mixRates, minsText: minsText, summary: summary };
+  var api = { NAMES: NAMES, name: name, isDev: isDev, DRAIN: DRAIN, fillOf: fillOf, mixRates: mixRates, minsText: minsText, summary: summary, sinceChange: sinceChange, dayText: dayText };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.NorppaReport = api;
 })(typeof window !== 'undefined' ? window : globalThis);
