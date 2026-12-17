@@ -419,6 +419,16 @@
       float direction=floor((m.g*255.+.5)/16.);
       float along=direction<1.5?q.x:direction<2.5?-q.x:direction<3.5?q.y:-q.y;
       float wet=step(.8,m.r)*smoothstep(.0,.09,m.a*1.1-(.50+along));
+      // Blocked cells use blue for four edge flags instead of a move hint.
+      // Each side owns the wedge from its edge to the centre.
+      if(blocked>.5){
+        float sides=floor(m.b*255.+.5);
+        float across=has(sides,q.x<0.?1.:2.);
+        float down=has(sides,q.y<0.?4.:8.);
+        wet=mix(down,across,smoothstep(-.014,.014,a.x-a.y));
+        m.b=0.;
+        m.a=1.;
+      }
       vec3 clearIce=mix(vec3(.09,.606,.744),vec3(.354,.869,.895),
         .45+.3*sin(.95*p.y+p.x*.71)+.19*cos(p.x*2.1-p.y));
       clearIce+=detail*.62;
@@ -472,11 +482,21 @@
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`
     })));
     plane.rotation.x=-PI/2;
+    const obstacles=[];
     let last=null, length=0, status='', since=[], indices=[], active=false;
     function reset(lay,r,where) {
       plane.scale.set(lay.cols,lay.nrows,1); plane.position.set(lay.cols/2,0,lay.nrows/2);
       uniforms.size.value.set(lay.cols,lay.nrows);
       indices=r.open.map((_,i)=>{ const p=where(i); return Math.floor(p.z)*9+Math.floor(p.x); });
+      // Resolve directions in display space, including the transposed rink.
+      obstacles.length=0;
+      for(let i=0;i<indices.length;i++) if(!r.open[i]){
+        const edges=PN.Zamboni.next(r,i).map(j=>{
+          const d=indices[j]-indices[i];
+          return {cell:j,bit:d===-1?1:d===1?2:d===-9?4:8};
+        });
+        obstacles.push({offset:indices[i]*4+2,edges});
+      }
       last=null;
     }
     function update(st,mode,x,z,time,low) {
@@ -488,6 +508,16 @@
         for(let i=0;i<indices.length;i++) {
           const j=indices[i]*4;
           data[j]=!st.r.open[i]?128:st.clean[i]?255:0;
+        }
+        for(const {offset,edges} of obstacles){
+          let sides=0, remaining=0;
+          for(const {cell,bit} of edges){
+            if(st.clean[cell]) sides|=bit;
+            else remaining++;
+          }
+          // Walls and neighbouring obstacles never require a pass. A fully
+          // enclosed square has no accessible edge, so finish it with the rink.
+          data[offset]=!remaining && (edges.length || !st.rough) ? 15 : sides;
         }
         if(mode==='drive') for(const i of PN.Zamboni.next(st.r,st.at)) data[indices[i]*4+2]=255;
         for(let k=0;k<st.route.length;k++){
