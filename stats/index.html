@@ -105,6 +105,12 @@
     <div class="alltoggle"><button class="ghost" id="openall">Open all</button>&nbsp;<button class="ghost" id="closeall">Close all</button></div>
     <div id="cards"></div>
 
+    <div id="devwrap" hidden>
+      <h2>Developer test plays</h2>
+      <p class="sub">Unreleased games played in Developer Mode. They are left out of every number above and the weekly balancer never touches them. "Keep all stats full" plays have her happiness at the top, so their coins include the full happy bonus (about +8%, where most players get +0 to +8%).</p>
+      <div id="devcards"></div>
+    </div>
+
     <h2>Progress</h2>
     <div class="tiles" id="prog"></div>
     <div class="card bars" id="levels" style="margin-top:10px"></div>
@@ -201,7 +207,7 @@
       tile(dur(d.avg_session_secs), 'average visit length') + tile(dur(d.avg_play_secs_per_player), 'playing games per player') +
       tile(num(d.avg_earned_per_player), 'coins earned in games per player') + tile(d.coins && d.coins.avg != null ? num(d.coins.avg) : '0', 'average coins in the purse' + (d.coins && d.coins.max ? ' (top ' + num(d.coins.max) + ')' : ''));
 
-    var g = d.per_game || [];
+    var all = d.per_game || [], g = all.filter(function (x) { return !R.isDev(x.game); }), devg = all.filter(function (x) { return R.isDev(x.game); });
     barRows('favs', g.slice().sort(function (a, b) { return b.players - a.players || b.plays - a.plays; }).map(function (x) { return { label: name(x.game), v: x.players, text: num(x.players) + (x.players === 1 ? ' player' : ' players') + ' (' + num(x.plays) + ' plays)' }; }), d.players || 1, 'No games played yet.');
 
     var cp = g.filter(function (x) { return x.coins_per_min != null; }).sort(function (a, b) { return b.coins_per_min - a.coins_per_min; });
@@ -223,7 +229,7 @@
 
     var sgn = function (v) { return v == null ? '-' : (v > 0 ? '+' : '') + v; };
     var cell = function (v, label, neg) { return '<div' + (neg ? ' class="neg"' : '') + '><b>' + v + '</b><span>' + label + '</span></div>'; };
-    $('cards').innerHTML = g.length ? g.map(function (x) {
+    var card = function (x) {
       var range = x.p10_secs != null && x.p90_secs != null ? dur(x.p10_secs) + ' to ' + dur(x.p90_secs) : '-';
       return '<details class="gcard" data-game="' + esc(x.game) + '"' + (OPEN[x.game] ? ' open' : '') + '><summary><span class="t"><b>' + esc(name(x.game)) + '</b><small>' + num(x.players) + (x.players === 1 ? ' player, ' : ' players, ') + num(x.plays) + (x.plays === 1 ? ' play' : ' plays') + (x.players < 5 ? ' (small sample)' : '') + '</small></span><span class="k">' + (x.coins_per_min == null ? '-' : x.coins_per_min) + ' coins/min<span>' + (x.median_secs != null ? dur(x.median_secs) : '-') + ' median</span></span></summary><div class="grid">' +
         cell(x.median_secs != null ? dur(x.median_secs) : '-', 'length for the middle player (average ' + (x.avg_secs != null ? dur(x.avg_secs) : '-') + ')') +
@@ -241,12 +247,15 @@
         cell(sgn(x.avg_taste), 'her taste for it (average)', x.avg_taste < 0) +
         cell((x.avg_bonus == null ? '-' : '+' + x.avg_bonus + '%') + ' / ' + (x.avg_muck == null ? '-' : '-' + x.avg_muck + '%'), 'happy bonus / muck penalty') +
         '</div></details>';
-    }).join('') : '<span class="sub">No games played yet.</span>';
+    };
+    $('cards').innerHTML = g.length ? g.map(card).join('') : '<span class="sub">No games played yet.</span>';
+    $('devwrap').hidden = !devg.length;
+    $('devcards').innerHTML = devg.map(card).join('');
     var unplayed = Object.keys(NAMES).filter(function (id) { return id !== 'sauna' && !g.some(function (x) { return x.game === id; }); });
     if (unplayed.length) $('cards').innerHTML += unplayed.map(function (id) {
       return '<div class="gcard" style="padding:12px 14px;display:flex;justify-content:space-between;opacity:.7"><b>' + esc(name(id)) + '</b><small>no plays yet</small></div>';
     }).join('');
-    Array.prototype.forEach.call(document.querySelectorAll('#cards details'), function (el) { el.addEventListener('toggle', function () { OPEN[el.getAttribute('data-game')] = el.open; }); });
+    Array.prototype.forEach.call(document.querySelectorAll('#cards details, #devcards details'), function (el) { el.addEventListener('toggle', function () { OPEN[el.getAttribute('data-game')] = el.open; }); });
 
     var days = d.daily || [], dmax = days.reduce(function (m, x) { return Math.max(m, x.players); }, 1);
     $('daily').innerHTML = days.map(function (x) {
@@ -331,7 +340,7 @@
     });
   }
 
-  function setAll(on) { Array.prototype.forEach.call(document.querySelectorAll('#cards details'), function (el) { el.open = on; }); }
+  function setAll(on) { Array.prototype.forEach.call(document.querySelectorAll('#cards details, #devcards details'), function (el) { el.open = on; }); }
   $('openall').addEventListener('click', function () { setAll(true); });
   $('closeall').addEventListener('click', function () { setAll(false); });
   $('copy').addEventListener('click', function () { if (last) copyText(summary(last)); });
