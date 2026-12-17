@@ -92,6 +92,9 @@ console.log('PASS: atomic purchases, level/coin gates, monotonic prices, paid re
 require('./zamboni_check.cjs');
 // Play stats: a developer's plays of unreleased games are recorded apart as 'dev-<id>'.
 require('./track_dev_check.cjs');
+// Claude games (developer mode): rules, bots and pay for each (full checks in tools/clinic/<game>_check.cjs).
+require('./hop_check.cjs');
+require('./sort_check.cjs');
 // Pup levels and skill points: xp from everything the family does, a point per level up to 10, locked once spent, perks scaled by points, old saves.
 {
  const J=(o)=>JSON.stringify(PN_KEYS.map(k=>o[k])), PN_KEYS=['water','sport','brain','care'];
