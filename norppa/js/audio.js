@@ -103,6 +103,18 @@
   const bell = (f, at, vol) => { tone(f, 0.32, { at, vol: vol || 0.16 }); tone(f * 2.01, 0.2, { at, vol: (vol || 0.16) * 0.35 }); };
 
   const S = {
+    resurface() {
+      tone(96, .34, { type: 'triangle', to: 68, vol: .078, attack: .045 });
+      noise(.24, { freq: 2350, to: 850, q: .6, vol: .06, attack: .03 });
+    },
+    rinkWin() {
+      for (const f of [349, 440]) {
+        tone(f, .17, { type: 'triangle', vol: .115, attack: .035 });
+        tone(f * 1.5, .42, { type: 'triangle', vol: .105, attack: .04, at: .14 });
+      }
+      noise(.96, { freq: 790, to: 1240, q: .85, vol: .18, attack: .25 });
+      for (let i = 0; i < 10; i++) noise(.074, { freq: 1250 + 530 * Math.sin(i), at: .13 + i * .064, vol: .076 });
+    },
     tap() { tone(420, 0.05, { type: 'triangle', vol: 0.12 }); },
     pop() { tone(520, 0.08, { to: 880, vol: 0.2 }); },
     open() { tone(440, 0.09, { to: 660, vol: 0.12 }); },

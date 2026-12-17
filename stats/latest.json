@@ -1,24 +1,24 @@
 {
- "generated": "2026-12-16T17:12:35.338954+00:00",
- "players": 434,
- "players_played": 313,
- "players_24h": 28,
- "players_7d": 88,
- "sessions": 3186,
- "avg_session_secs": 446,
+ "generated": "2026-12-17T12:59:31.486094+00:00",
+ "players": 435,
+ "players_played": 314,
+ "players_24h": 30,
+ "players_7d": 86,
+ "sessions": 3258,
+ "avg_session_secs": 444,
  "returning_players": 98,
- "games_played": 11923,
+ "games_played": 12143,
  "mum_plays": 150,
- "avg_play_secs_per_player": 1464,
- "avg_earned_per_player": 842,
+ "avg_play_secs_per_player": 1489,
+ "avg_earned_per_player": 858,
  "coins": {
-  "avg": 359,
+  "avg": 364,
   "median": 161,
-  "max": 11959
+  "max": 12044
  },
  "coins_per_min_all": 26.5,
  "mix": {
-  "players": 264,
+  "players": 265,
   "coins_per_min": 26.5,
   "joy_per_min": 11.2,
   "energy_per_min": 9.4
@@ -26,8 +26,8 @@
  "per_game": [
   {
    "game": "ball",
-   "plays": 2049,
-   "completed": 2037,
+   "plays": 2058,
+   "completed": 2046,
    "quits": 12,
    "players": 222,
    "quit_pct": 3,
@@ -56,8 +56,8 @@
   },
   {
    "game": "sauna",
-   "plays": 1597,
-   "completed": 1567,
+   "plays": 1621,
+   "completed": 1591,
    "quits": 30,
    "players": 200,
    "quit_pct": 3,
@@ -66,7 +66,7 @@
    "p10_secs": 9,
    "p90_secs": 36,
    "coins_per_min": 5.7,
-   "avg_coins": 2.7,
+   "avg_coins": 2.8,
    "avg_joy": null,
    "joy_per_min": null,
    "avg_energy": null,
@@ -78,7 +78,7 @@
    "avg_muck": null,
    "score_p10": 0.4,
    "score_p50": 1,
-   "score_p90": 3.8,
+   "score_p90": 3.9,
    "cpm_p10": 0,
    "cpm_p50": 0,
    "cpm_p90": 15.8,
@@ -86,8 +86,8 @@
   },
   {
    "game": "catch",
-   "plays": 1526,
-   "completed": 1516,
+   "plays": 1544,
+   "completed": 1534,
    "quits": 10,
    "players": 171,
    "quit_pct": 2,
@@ -95,8 +95,8 @@
    "median_secs": 43,
    "p10_secs": 43,
    "p90_secs": 43,
-   "coins_per_min": 35.4,
-   "avg_coins": 25.2,
+   "coins_per_min": 35.3,
+   "avg_coins": 25.1,
    "avg_joy": 7.8,
    "joy_per_min": 11.1,
    "avg_energy": 6,
@@ -110,19 +110,19 @@
    "score_p50": 29,
    "score_p90": 45,
    "cpm_p10": 15.1,
-   "cpm_p50": 36.4,
+   "cpm_p50": 36.3,
    "cpm_p90": 54.6,
    "avg_fps": 67
   },
   {
    "game": "shuffle",
-   "plays": 1859,
-   "completed": 1846,
+   "plays": 1886,
+   "completed": 1873,
    "quits": 13,
-   "players": 157,
+   "players": 158,
    "quit_pct": 5,
    "avg_secs": 55,
-   "median_secs": 51,
+   "median_secs": 52,
    "p10_secs": 46,
    "p90_secs": 69,
    "coins_per_min": 31.7,
@@ -131,31 +131,31 @@
    "joy_per_min": 11.5,
    "avg_energy": 7.7,
    "energy_per_min": 8.4,
-   "avg_score": 1199.8,
+   "avg_score": 1200.9,
    "best_score": 1847,
    "avg_taste": 5,
    "avg_bonus": 3,
    "avg_muck": 0.1,
-   "score_p10": 938.2,
-   "score_p50": 1253.4,
-   "score_p90": 1446.9,
+   "score_p10": 940.7,
+   "score_p50": 1255.7,
+   "score_p90": 1446.6,
    "cpm_p10": 20.6,
-   "cpm_p50": 33.3,
+   "cpm_p50": 33.1,
    "cpm_p90": 40.5,
    "avg_fps": 67
   },
   {
    "game": "loyly",
-   "plays": 270,
-   "completed": 260,
+   "plays": 279,
+   "completed": 269,
    "quits": 10,
    "players": 48,
    "quit_pct": 4,
-   "avg_secs": 30,
+   "avg_secs": 31,
    "median_secs": 24,
    "p10_secs": 8,
-   "p90_secs": 85,
-   "coins_per_min": 6,
+   "p90_secs": 84,
+   "coins_per_min": 5.8,
    "avg_coins": 3.7,
    "avg_joy": null,
    "joy_per_min": null,
@@ -171,13 +171,13 @@
    "score_p90": 4,
    "cpm_p10": 0,
    "cpm_p50": 4.9,
-   "cpm_p90": 13.7,
+   "cpm_p90": 13.5,
    "avg_fps": 68
   },
   {
    "game": "swim",
-   "plays": 754,
-   "completed": 749,
+   "plays": 768,
+   "completed": 763,
    "quits": 5,
    "players": 46,
    "quit_pct": 0,
@@ -185,29 +185,29 @@
    "median_secs": 40,
    "p10_secs": 27,
    "p90_secs": 65,
-   "coins_per_min": 32.2,
-   "avg_coins": 28,
+   "coins_per_min": 32.8,
+   "avg_coins": 28.5,
    "avg_joy": 8.1,
    "joy_per_min": 11.1,
    "avg_energy": 6.4,
    "energy_per_min": 8.2,
-   "avg_score": 18.5,
+   "avg_score": 18.8,
    "best_score": 166,
    "avg_taste": 4.6,
    "avg_bonus": 2.8,
    "avg_muck": 0.2,
    "score_p10": 4.7,
-   "score_p50": 12.9,
+   "score_p50": 13,
    "score_p90": 31.9,
    "cpm_p10": 14.6,
    "cpm_p50": 28.9,
-   "cpm_p90": 53.5,
+   "cpm_p90": 55.1,
    "avg_fps": 67
   },
   {
    "game": "stack",
-   "plays": 1046,
-   "completed": 1039,
+   "plays": 1065,
+   "completed": 1058,
    "quits": 7,
    "players": 43,
    "quit_pct": 1,
@@ -215,30 +215,60 @@
    "median_secs": 41,
    "p10_secs": 33,
    "p90_secs": 49,
-   "coins_per_min": 36.5,
+   "coins_per_min": 36.6,
    "avg_coins": 25.7,
-   "avg_joy": 8.3,
-   "joy_per_min": 11.8,
+   "avg_joy": 8.1,
+   "joy_per_min": 11.5,
    "avg_energy": 5.9,
    "energy_per_min": 8.5,
-   "avg_score": 34.8,
+   "avg_score": 34.9,
    "best_score": 206,
-   "avg_taste": 4.8,
-   "avg_bonus": 2.9,
+   "avg_taste": 4.6,
+   "avg_bonus": 2.8,
    "avg_muck": 0.1,
-   "score_p10": 23.3,
-   "score_p50": 34.8,
+   "score_p10": 23.7,
+   "score_p50": 34.6,
    "score_p90": 46.2,
    "cpm_p10": 31.3,
-   "cpm_p50": 36.7,
+   "cpm_p50": 36.9,
    "cpm_p90": 40.6,
    "avg_fps": 72
   },
   {
+   "game": "canoe",
+   "plays": 146,
+   "completed": 146,
+   "quits": 0,
+   "players": 23,
+   "quit_pct": 0,
+   "avg_secs": 57,
+   "median_secs": 56,
+   "p10_secs": 32,
+   "p90_secs": 72,
+   "coins_per_min": 23.2,
+   "avg_coins": 22.4,
+   "avg_joy": 10.8,
+   "joy_per_min": 10.4,
+   "avg_energy": 7.9,
+   "energy_per_min": 8.3,
+   "avg_score": 534.7,
+   "best_score": 2837,
+   "avg_taste": 4.6,
+   "avg_bonus": 4,
+   "avg_muck": 0.7,
+   "score_p10": 250.2,
+   "score_p50": 453.5,
+   "score_p90": 995.8,
+   "cpm_p10": 15.4,
+   "cpm_p50": 24.5,
+   "cpm_p90": 30.7,
+   "avg_fps": 68
+  },
+  {
    "game": "puff",
-   "plays": 716,
-   "completed": 705,
-   "quits": 11,
+   "plays": 737,
+   "completed": 724,
+   "quits": 13,
    "players": 22,
    "quit_pct": 11,
    "avg_secs": 48,
@@ -251,24 +281,24 @@
    "joy_per_min": 11.4,
    "avg_energy": 6,
    "energy_per_min": 8.6,
-   "avg_score": 26.8,
+   "avg_score": 27,
    "best_score": 394,
    "avg_taste": 4.8,
    "avg_bonus": 2.8,
    "avg_muck": 0.2,
    "score_p10": 0,
-   "score_p50": 18.8,
+   "score_p50": 20.9,
    "score_p90": 78,
    "cpm_p10": 0,
-   "cpm_p50": 6.6,
-   "cpm_p90": 52.8,
+   "cpm_p50": 6.8,
+   "cpm_p90": 53.3,
    "avg_fps": 73
   },
   {
    "game": "toss",
-   "plays": 297,
-   "completed": 293,
-   "quits": 4,
+   "plays": 308,
+   "completed": 303,
+   "quits": 5,
    "players": 22,
    "quit_pct": 1,
    "avg_secs": 53,
@@ -276,79 +306,49 @@
    "p10_secs": 30,
    "p90_secs": 65,
    "coins_per_min": 39.3,
-   "avg_coins": 30.6,
-   "avg_joy": 6.3,
-   "joy_per_min": 9.8,
-   "avg_energy": 5.9,
+   "avg_coins": 30.5,
+   "avg_joy": 6.1,
+   "joy_per_min": 9.5,
+   "avg_energy": 5.8,
    "energy_per_min": 8.1,
    "avg_score": 10.9,
    "best_score": 137,
-   "avg_taste": 3.6,
+   "avg_taste": 3.3,
    "avg_bonus": 3.5,
    "avg_muck": 0,
    "score_p10": 4.3,
-   "score_p50": 7,
+   "score_p50": 7.1,
    "score_p90": 14.3,
    "cpm_p10": 27.6,
-   "cpm_p50": 39.7,
+   "cpm_p50": 40.3,
    "cpm_p90": 49.1,
-   "avg_fps": 69
-  },
-  {
-   "game": "canoe",
-   "plays": 137,
-   "completed": 137,
-   "quits": 0,
-   "players": 22,
-   "quit_pct": 0,
-   "avg_secs": 57,
-   "median_secs": 56,
-   "p10_secs": 31,
-   "p90_secs": 72,
-   "coins_per_min": 22.6,
-   "avg_coins": 21.4,
-   "avg_joy": 11,
-   "joy_per_min": 10.6,
-   "avg_energy": 7.8,
-   "energy_per_min": 8.3,
-   "avg_score": 512.3,
-   "best_score": 1778,
-   "avg_taste": 4.8,
-   "avg_bonus": 3.8,
-   "avg_muck": 0.8,
-   "score_p10": 248.1,
-   "score_p50": 443.5,
-   "score_p90": 919.3,
-   "cpm_p10": 15,
-   "cpm_p50": 23.3,
-   "cpm_p90": 28.9,
-   "avg_fps": 68
+   "avg_fps": 70
   },
   {
    "game": "piano",
-   "plays": 576,
-   "completed": 564,
-   "quits": 12,
+   "plays": 590,
+   "completed": 577,
+   "quits": 13,
    "players": 21,
    "quit_pct": 3,
    "avg_secs": 36,
    "median_secs": 33,
    "p10_secs": 7,
-   "p90_secs": 66,
-   "coins_per_min": 37,
-   "avg_coins": 25.4,
+   "p90_secs": 69,
+   "coins_per_min": 37.1,
+   "avg_coins": 25.7,
    "avg_joy": 4.3,
-   "joy_per_min": 8.6,
+   "joy_per_min": 8.3,
    "avg_energy": 5.1,
-   "energy_per_min": 10.6,
-   "avg_score": 129,
+   "energy_per_min": 10.8,
+   "avg_score": 130.8,
    "best_score": 1650,
-   "avg_taste": 2.1,
+   "avg_taste": 1.9,
    "avg_bonus": 4,
    "avg_muck": 0.3,
    "score_p10": 7.4,
    "score_p50": 113.3,
-   "score_p90": 284.8,
+   "score_p90": 287.4,
    "cpm_p10": 13.4,
    "cpm_p50": 42.1,
    "cpm_p90": 52.8,
@@ -356,8 +356,8 @@
   },
   {
    "game": "coffee",
-   "plays": 252,
-   "completed": 248,
+   "plays": 258,
+   "completed": 254,
    "quits": 4,
    "players": 18,
    "quit_pct": 1,
@@ -365,54 +365,54 @@
    "median_secs": 107,
    "p10_secs": 69,
    "p90_secs": 156,
-   "coins_per_min": 27.1,
-   "avg_coins": 48.9,
-   "avg_joy": 21.6,
-   "joy_per_min": 12.1,
-   "avg_energy": 13,
+   "coins_per_min": 26.7,
+   "avg_coins": 48,
+   "avg_joy": 21.7,
+   "joy_per_min": 12.2,
+   "avg_energy": 12.9,
    "energy_per_min": 7.4,
-   "avg_score": 8.3,
+   "avg_score": 8.2,
    "best_score": 25,
-   "avg_taste": 8.2,
-   "avg_bonus": 3.4,
+   "avg_taste": 8.3,
+   "avg_bonus": 3.5,
    "avg_muck": 0,
    "score_p10": 5.7,
-   "score_p50": 8.5,
+   "score_p50": 8.2,
    "score_p90": 10,
    "cpm_p10": 21.5,
-   "cpm_p50": 26.3,
+   "cpm_p50": 25.5,
    "cpm_p90": 34.2,
    "avg_fps": 73
   },
   {
    "game": "type",
-   "plays": 170,
-   "completed": 165,
+   "plays": 182,
+   "completed": 177,
    "quits": 5,
    "players": 17,
    "quit_pct": 3,
-   "avg_secs": 62,
+   "avg_secs": 63,
    "median_secs": 63,
    "p10_secs": 37,
    "p90_secs": 100,
    "coins_per_min": 40.8,
-   "avg_coins": 43.2,
-   "avg_joy": 8.5,
-   "joy_per_min": 7.9,
-   "avg_energy": 8.5,
+   "avg_coins": 43.7,
+   "avg_joy": 8.4,
+   "joy_per_min": 7.6,
+   "avg_energy": 8.6,
    "energy_per_min": 8.3,
-   "avg_score": 21.4,
+   "avg_score": 21.6,
    "best_score": 113,
-   "avg_taste": 2.9,
-   "avg_bonus": 4.3,
+   "avg_taste": 2.7,
+   "avg_bonus": 4.4,
    "avg_muck": 0.3,
    "score_p10": 11.9,
-   "score_p50": 21.7,
+   "score_p50": 22.7,
    "score_p90": 30.7,
-   "cpm_p10": 34.4,
+   "cpm_p10": 33.6,
    "cpm_p50": 42.4,
-   "cpm_p90": 48.2,
-   "avg_fps": 67
+   "cpm_p90": 48.3,
+   "avg_fps": 68
   },
   {
    "game": "curl",
@@ -446,79 +446,79 @@
   },
   {
    "game": "sled",
-   "plays": 198,
-   "completed": 197,
+   "plays": 217,
+   "completed": 216,
    "quits": 1,
    "players": 15,
    "quit_pct": 0,
-   "avg_secs": 22,
+   "avg_secs": 23,
    "median_secs": 21,
-   "p10_secs": 16,
+   "p10_secs": 17,
    "p90_secs": 29,
-   "coins_per_min": 32.4,
-   "avg_coins": 12.6,
-   "avg_joy": 4.1,
-   "joy_per_min": 10.9,
-   "avg_energy": 3.2,
-   "energy_per_min": 9,
-   "avg_score": 331.3,
+   "coins_per_min": 33.1,
+   "avg_coins": 13.2,
+   "avg_joy": 4,
+   "joy_per_min": 10.4,
+   "avg_energy": 3.3,
+   "energy_per_min": 8.9,
+   "avg_score": 345.7,
    "best_score": 983,
-   "avg_taste": 3.7,
-   "avg_bonus": 4,
+   "avg_taste": 3.4,
+   "avg_bonus": 3.9,
    "avg_muck": 0.2,
-   "score_p10": 202,
+   "score_p10": 222.2,
    "score_p50": 307.3,
-   "score_p90": 474.1,
-   "cpm_p10": 25.5,
-   "cpm_p50": 32.7,
+   "score_p90": 474.8,
+   "cpm_p10": 26,
+   "cpm_p50": 32.6,
    "cpm_p90": 41.6,
    "avg_fps": 71
   },
   {
    "game": "bj",
-   "plays": 309,
-   "completed": 256,
+   "plays": 317,
+   "completed": 264,
    "quits": 53,
    "players": 9,
    "quit_pct": 3,
-   "avg_secs": 44,
+   "avg_secs": 43,
    "median_secs": 45,
    "p10_secs": 37,
    "p90_secs": 49,
-   "coins_per_min": 26.3,
-   "avg_coins": 19.1,
-   "avg_joy": 6.9,
-   "joy_per_min": 9.4,
-   "avg_energy": 6.1,
+   "coins_per_min": 27.1,
+   "avg_coins": 19.6,
+   "avg_joy": 6.4,
+   "joy_per_min": 8.9,
+   "avg_energy": 6,
    "energy_per_min": 8.4,
-   "avg_score": 33.2,
+   "avg_score": 34,
    "best_score": 225,
-   "avg_taste": 3.4,
-   "avg_bonus": 4.3,
+   "avg_taste": 3,
+   "avg_bonus": 4.2,
    "avg_muck": 0,
-   "score_p10": 25.8,
+   "score_p10": 28.1,
    "score_p50": 34.8,
    "score_p90": 40.2,
-   "cpm_p10": 22.2,
-   "cpm_p50": 25.9,
+   "cpm_p10": 24.1,
+   "cpm_p50": 26.2,
    "cpm_p90": 31.6,
    "avg_fps": 61
   }
  ],
  "visits_per_active_day": 2.3,
  "retention": {
-  "d1_eligible": 426,
+  "d1_eligible": 429,
   "d1": 79,
-  "d7_eligible": 378,
+  "d7_eligible": 380,
   "d7": 86
  },
  "needs": {
-  "visits": 2057,
-  "players": 433,
+  "visits": 2098,
+  "players": 434,
   "avg_food": 58,
   "avg_joy": 63,
   "avg_energy": 84,
-  "avg_clean": 83,
+  "avg_clean": 82,
   "pct_hungry": 7,
   "pct_sad": 10,
   "pct_dirty": 7,
@@ -567,10 +567,10 @@
   },
   {
    "game": "puff",
-   "n": 22,
-   "players": 22,
+   "n": 23,
+   "players": 23,
    "median_age_days": 3,
-   "price": 677
+   "price": 685
   },
   {
    "game": "type",
@@ -602,10 +602,10 @@
   },
   {
    "game": "curl",
-   "n": 14,
-   "players": 14,
-   "median_age_days": 5.5,
-   "price": 1075
+   "n": 16,
+   "players": 16,
+   "median_age_days": 6.5,
+   "price": 1109
   },
   {
    "game": "sled",
@@ -626,79 +626,79 @@
   {
    "item": "muikku",
    "kind": "fish",
-   "n": 2474,
+   "n": 2512,
    "players": 64,
-   "total": 19792
+   "total": 20096
   },
   {
    "item": "ahven",
    "kind": "fish",
-   "n": 1230,
+   "n": 1261,
    "players": 69,
-   "total": 15990
+   "total": 16393
   },
   {
    "item": "siika",
    "kind": "fish",
-   "n": 857,
+   "n": 880,
    "players": 83,
-   "total": 19711
+   "total": 20240
   },
   {
    "item": "kalakukko",
    "kind": "food",
-   "n": 562,
-   "players": 80,
-   "total": 25290
+   "n": 572,
+   "players": 81,
+   "total": 25740
   },
   {
    "item": "katkarapu",
    "kind": "food",
-   "n": 550,
+   "n": 562,
    "players": 79,
-   "total": 5500
+   "total": 5620
   },
   {
    "item": "lohikeitto",
    "kind": "food",
-   "n": 436,
+   "n": 448,
    "players": 73,
-   "total": 26160
+   "total": 26880
   },
   {
    "item": "lakkamehu",
    "kind": "med",
-   "n": 235,
+   "n": 242,
    "players": 68,
-   "total": 11750
+   "total": 12100
   },
   {
    "item": "redseal",
    "kind": "food",
-   "n": 209,
-   "players": 44,
-   "total": 6270
+   "n": 211,
+   "players": 45,
+   "total": 6330
   },
   {
    "item": "kahvi",
    "kind": "food",
-   "n": 123,
-   "players": 19,
-   "total": 49200
+   "n": 129,
+   "players": 20,
+   "total": 51600
   },
   {
    "item": "kraken",
    "kind": "food",
-   "n": 121,
+   "n": 125,
    "players": 41,
-   "total": 10285
+   "total": 10625
   },
   {
    "item": "sealsius",
    "kind": "food",
-   "n": 120,
+   "n": 121,
    "players": 33,
-   "total": 6000
+   "total": 6050
   },
   {
    "item": "pipo_red",
@@ -729,8 +729,8 @@
    "total": 8400
   }
  ],
- "coins_spent": 548823,
- "coins_earned_games": 257691,
+ "coins_spent": 562199,
+ "coins_earned_games": 263551,
  "levels": [
   {
    "level": 3,
@@ -755,15 +755,15 @@
   },
   {
    "level": 2,
-   "players": 133
+   "players": 134
   },
   {
    "level": 3,
-   "players": 29
+   "players": 28
   },
   {
    "level": 4,
-   "players": 11
+   "players": 12
   },
   {
    "level": 5,
@@ -779,11 +779,11 @@
   },
   {
    "level": 8,
-   "players": 4
+   "players": 2
   },
   {
    "level": 9,
-   "players": 3
+   "players": 5
   },
   {
    "level": 11,
@@ -823,11 +823,11 @@
   },
   {
    "level": 23,
-   "players": 4
+   "players": 3
   },
   {
    "level": 24,
-   "players": 2
+   "players": 3
   },
   {
    "level": 25,
@@ -835,11 +835,11 @@
   },
   {
    "level": 26,
-   "players": 2
+   "players": 1
   },
   {
    "level": 27,
-   "players": 2
+   "players": 3
   },
   {
    "level": 28,
@@ -854,9 +854,9 @@
   {
    "step": "unknown",
    "players": 18,
-   "n": 246,
+   "n": 252,
    "share": 100,
-   "avg_served": 8.2
+   "avg_served": 8.1
   }
  ],
  "devices": {
@@ -868,7 +868,7 @@
    },
    {
     "bucket": 2,
-    "players": 118
+    "players": 119
    },
    {
     "bucket": 3,
@@ -888,7 +888,7 @@
  },
  "errors": {
   "total": 26,
-  "per_100_visits": 1.3,
+  "per_100_visits": 1.2,
   "top": [
    {
     "msg": "promise Failed to start the audio device",
@@ -913,13 +913,6 @@
   ]
  },
  "daily": [
-  {
-   "day": "2026-11-17",
-   "players": 0,
-   "played": 0,
-   "new_players": 0,
-   "sessions": 0
-  },
   {
    "day": "2026-11-18",
    "players": 29,
@@ -1118,64 +1111,71 @@
   },
   {
    "day": "2026-12-16",
-   "players": 23,
-   "played": 18,
+   "players": 28,
+   "played": 23,
    "new_players": 3,
-   "sessions": 69
+   "sessions": 97
+  },
+  {
+   "day": "2026-12-17",
+   "players": 21,
+   "played": 19,
+   "new_players": 1,
+   "sessions": 45
   }
  ],
  "hours": [
   {
    "hour": 0,
-   "plays": 383
+   "plays": 387
   },
   {
    "hour": 1,
-   "plays": 403
+   "plays": 412
   },
   {
    "hour": 2,
-   "plays": 341
+   "plays": 348
   },
   {
    "hour": 3,
-   "plays": 241
+   "plays": 245
   },
   {
    "hour": 4,
-   "plays": 197
+   "plays": 203
   },
   {
    "hour": 5,
-   "plays": 298
+   "plays": 301
   },
   {
    "hour": 6,
-   "plays": 385
+   "plays": 396
   },
   {
    "hour": 7,
-   "plays": 456
+   "plays": 461
   },
   {
    "hour": 8,
-   "plays": 596
+   "plays": 610
   },
   {
    "hour": 9,
-   "plays": 502
+   "plays": 518
   },
   {
    "hour": 10,
-   "plays": 404
+   "plays": 419
   },
   {
    "hour": 11,
-   "plays": 472
+   "plays": 482
   },
   {
    "hour": 12,
-   "plays": 477
+   "plays": 483
   },
   {
    "hour": 13,
@@ -1195,31 +1195,31 @@
   },
   {
    "hour": 17,
-   "plays": 722
+   "plays": 723
   },
   {
    "hour": 18,
-   "plays": 724
+   "plays": 742
   },
   {
    "hour": 19,
-   "plays": 761
+   "plays": 765
   },
   {
    "hour": 20,
-   "plays": 646
+   "plays": 654
   },
   {
    "hour": 21,
-   "plays": 675
+   "plays": 696
   },
   {
    "hour": 22,
-   "plays": 649
+   "plays": 699
   },
   {
    "hour": 23,
-   "plays": 477
+   "plays": 485
   }
  ],
  "langs": [
@@ -1229,7 +1229,7 @@
   },
   {
    "lang": "fi",
-   "players": 114
+   "players": 115
   }
  ]
 }
