@@ -71,6 +71,7 @@ function recent(m, n, mem) {
 function main() {
   const snap = JSON.parse(fs.readFileSync(snapPath, 'utf8'));
   const age = (Date.now() - new Date(snap.generated).getTime()) / 864e5;
+  const today = new Date().toISOString().slice(0, 10);   // the day a change is made, shown on the stats page
   const notes = [];
   if (!(age <= RULE.maxAgeDays)) {
     console.log('Stats are ' + (isFinite(age) ? age.toFixed(1) + ' days old' : 'undated') + ', nothing changed.');
@@ -103,7 +104,7 @@ function main() {
       const gap = AIM.coinsPerMin / rc.value - 1;
       if (Math.abs(gap) > RULE.deadband) {
         const a = sig(clamp(cur.a * (1 + clamp(gap, -RULE.step, RULE.step)), base.a * (1 - RULE.drift), base.a * (1 + RULE.drift)));
-        if (a !== cur.a) { next.a = a; mem.pay = { n0: g.plays, m0: g.coins_per_min }; }
+        if (a !== cur.a) { next.a = a; mem.pay = { n0: g.plays, m0: g.coins_per_min, at: today }; }
         else row.notes.push('pay is at its 30% limit from the start');
       }
     }
@@ -118,7 +119,7 @@ function main() {
         const gap = AIM.joyPerMin / rj.value - 1;
         if (Math.abs(gap) > RULE.deadband) {
           const m = sig(clamp(cur.joyMul * (1 + clamp(gap, -RULE.step, RULE.step)), base.joyMul * (1 - RULE.drift), base.joyMul * (1 + RULE.drift)));
-          if (m !== cur.joyMul) { next.joyMul = m; mem.joy = { n0: g.plays, m0: g.joy_per_min }; }
+          if (m !== cur.joyMul) { next.joyMul = m; mem.joy = { n0: g.plays, m0: g.joy_per_min, at: today }; }
           else row.notes.push('happiness is at its 30% limit from the start');
         }
       } else row.notes.push('happiness is not positive for the average player, left alone');
@@ -136,15 +137,16 @@ function main() {
 
   // ---- report
   const f = (v, d = 1) => (v == null ? '-' : Number(v).toFixed(d));
+  const both = (recent, all) => (recent == null ? '- (' + f(all) + ')' : f(recent) + ' (' + f(all) + ')');
   const lines = [];
   lines.push('# Balance run (' + String(snap.generated).slice(0, 10) + ')', '');
   lines.push('Aim: ' + AIM.coinsPerMin + ' coins a minute and ' + AIM.joyPerMin + ' happiness a minute in every game, for the average player. Each number moves at most ' + RULE.step * 100 + '% a run and never more than ' + RULE.drift * 100 + '% from where it started. Mum Mode plays are not counted.', '');
-  lines.push('| Game | Players | Plays | Coins/min now | Aim | Pay a | Happiness/min now | Aim | Happiness x | Usual length |');
+  lines.push('| Game | Players | Plays | Coins/min since last change (all time) | Aim | Pay a | Happiness/min since last change (all time) | Aim | Happiness x | Usual length |');
   lines.push('| --- | ---: | ---: | ---: | ---: | --- | ---: | ---: | --- | --- |');
   rows.forEach((r) => {
     const n = r.next || {}, c = r.cur || {};
     const ch = (k, d) => (c[k] == null ? '-' : n[k] != null && n[k] !== c[k] ? c[k] + ' → ' + n[k] : String(c[k]));
-    lines.push('| ' + [r.title, r.players, r.plays, f(r.cpm), AIM.coinsPerMin, ch('a'), f(r.joy), AIM.joyPerMin, ch('joyMul'), ch('len')].join(' | ') + ' |');
+    lines.push('| ' + [r.title, r.players, r.plays, both(r.cpmRecent, r.cpm), AIM.coinsPerMin, ch('a'), both(r.joyRecent, r.joy), AIM.joyPerMin, ch('joyMul'), ch('len')].join(' | ') + ' |');
   });
   const idle = rows.filter((r) => r.notes.length || !Object.keys(r.next || {}).length);
   lines.push('');
