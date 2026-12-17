@@ -912,8 +912,11 @@ html:not(.lefty) .sg-pad { left: auto; right: calc(16px + var(--sr)); }
 .zb { position: absolute; inset: 0; pointer-events: none; }
 .zb canvas { position: absolute; pointer-events: auto; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .zb-bar { position: absolute; left: 0; right: 0; bottom: calc(14px + var(--sb)); display: flex; align-items: center; justify-content: center; gap: 12px; padding: 0 14px; }
-.zb-hearts { display: flex; gap: 2px; }
-.zb-hearts .ic { width: 26px; height: 26px; color: #ff6f86; filter: drop-shadow(0 2px 0 rgba(13, 24, 60, .4)); transition: transform .2s, opacity .2s; }
-.zb-hearts .ic.lost { color: #bdc9b8; opacity: .65; transform: scale(.82); filter: none; }
+.zb-cans { display: flex; gap: 3px; }
+.zb-can { display: block; width: 28px; height: 28px; color: #d8432f; filter: drop-shadow(0 2px 0 rgba(13, 24, 60, .4)); transition: transform .2s, opacity .2s; }
+.zb-can svg { width: 100%; height: 100%; display: block; }
+.zb-can.lost { color: #bdc9b8; opacity: .6; transform: scale(.82); filter: none; }
+.zb-gauge { display: block; width: 58px; height: 10px; border-radius: 5px; background: rgba(23, 46, 66, .18); overflow: hidden; margin-left: 2px; }
+.zb-gauge i { display: block; height: 100%; border-radius: 5px; transition: width .15s, background .3s; }
 .zb-level { font: 600 16px var(--display); color: #fff; background: rgba(23, 46, 66, .82); padding: 7px 13px; border-radius: 15px; white-space: nowrap; }
 .zb-retry { pointer-events: auto; height: 42px; padding: 0 16px; border-radius: 21px; background: #fff; color: #17264d; font: 600 16px var(--display); box-shadow: 0 3px 0 #9fbfe8; }

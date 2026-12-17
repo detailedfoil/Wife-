@@ -22,16 +22,16 @@ for (const rows of all) {
   n++;
 }
 console.log('PASS: ' + n + ' rinks each have a perfect route, and it leaves exactly the spare fuel.');
-{ // going back and forth burns fuel until the tank cannot finish, and that ends the try straight away
+{ // going back and forth burns fuel until the tank is empty, and only that ends the try
   const rows = Z.TIERS[0][0].split('/'), run = Z.run(rows, false), r = run.r, a = r.start, b = Z.next(r, a)[0];
   let k = 0; while (run.state === 'drive') { assert.ok(run.drive(k++ % 2 ? a : b)); assert.ok(k < 100); }
   assert.equal(run.state, 'empty'); assert.equal(run.left(), 0);
-  assert.ok(run.fuel < run.rough, 'it stops as soon as the fuel left cannot clean what is left');
+  assert.equal(run.fuel, 0, 'only an empty tank ends a try'); assert.ok(run.rough > 0);
   assert.equal(run.drive(b), false, 'no driving after that');
   const far = Z.run(rows, false); assert.equal(far.drive(far.r.start - 2 * far.r.w), false, 'only to a square next to it');
   assert.equal(Z.run(rows, true).tank - Z.run(rows, false).tank, 3, 'Mum Mode has three more fuel');
 }
-console.log('PASS: doubling back runs the tank dry and ends the try; moves are one square at a time.');
+console.log('PASS: doubling back runs the tank dry, and only an empty tank ends the try; moves are one square at a time.');
 { // every line on screen has its Finnish
   const src = fs.readFileSync(path.join(root, 'zamboni.js'), 'utf8'), data = fs.readFileSync(path.join(root, 'data.js'), 'utf8');
   const keys = new Set();

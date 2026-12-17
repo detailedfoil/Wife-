@@ -88,6 +88,8 @@ assert.equal(A.quote(state,{...fancy,decalColor:'pink'}).lines[0].cost,2500,'twe
 for(let i=0;i<200;i++){const kid=A.natural(now+i,state.birthAppearance);for(const k of ['decal','gradient','mask','flippers','tail','finish','eyeRight','eyeStar','cheeks','freckles'])assert.equal(kid[k],A.defaults[k]);}
 console.log('PASS: creator is free and natural-only, the free choice is once, clinic extras are priced and never inherited.');
 console.log('PASS: atomic purchases, level/coin gates, monotonic prices, paid restoration, 2,000 natural births, inheritance, family transitions, legacy migration and save/import round trip.');
+// Zamboni Run: every rink can be won within its tank (the full check is tools/clinic/zamboni_check.cjs).
+require('./zamboni_check.cjs');
 // Pup levels and skill points: xp from everything the family does, a point per level up to 10, locked once spent, perks scaled by points, old saves.
 {
  const J=(o)=>JSON.stringify(PN_KEYS.map(k=>o[k])), PN_KEYS=['water','sport','brain','care'];
