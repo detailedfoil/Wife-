@@ -4,7 +4,7 @@
    Drag from the machine to drive it one square at a time. Every square it drives onto uses one fuel, clean or not, so going over
    the same ice twice wastes fuel. Every rink can be cleaned in one go without driving over any square twice (tools/zamboni/levels.cjs
    finds that route before a rink is kept, and tools/clinic/zamboni_check.cjs checks it again), and the tank holds only a little more
-   than that route needs. Clean every square to pass: a point for the rink and one for every drop of fuel left. The run is endless. Run the tank dry (or tap Retry) and a jerry can is lost; nothing else costs one.
+   than that route needs. Clean every square to pass: a point for the rink and one for every drop of fuel left. The run is endless. Run the tank dry (or tap Retry) and a jerry can is lost; nothing else costs one. Retry is hidden on the last can.
    Pay (data.js): a good player saves about 18 fuel over the eight rinks in about four minutes. */
 (function (PN) {
   'use strict';
@@ -221,7 +221,7 @@
       end();
     });
     bar = box.querySelector('.zb-bar'); cansEl = box.querySelector('.zb-cans'); levelEl = box.querySelector('.zb-level'); retryEl = box.querySelector('.zb-retry');
-    retryEl.addEventListener('click', () => { if (mode === 'drive' && st && st.route.length > 1) { A.play('tap'); lose(tr('Try again!')); } });
+    retryEl.addEventListener('click', () => { if (mode === 'drive' && st && st.route.length > 1 && cans > 1) { A.play('tap'); lose(tr('Try again!')); } });
     cv.addEventListener('pointerdown', (e) => { drag = true; try { cv.setPointerCapture(e.pointerId); } catch (er) { /* fine without it */ } toward(e.clientX, e.clientY, true); });
     cv.addEventListener('pointermove', (e) => { if (drag) toward(e.clientX, e.clientY, false); });
     const up = () => { drag = false; };
@@ -328,6 +328,7 @@
     cansEl.innerHTML = h;
     levelEl.textContent = rows === TUTORIAL ? tr('Practice rink') : tr('Rink {0} · spare fuel {1}', tier, st ? st.tank - st.r.rough : spare(tier - 1, G.mumMode));
     retryEl.textContent = tr('Retry');
+    retryEl.hidden = cans <= 1;   // on the last jerry can Retry would just end the run, so it goes away (owner, 17 Dec)
     retryEl.setAttribute('aria-label', tr('Start this rink again (costs a jerry can)'));
   }
 

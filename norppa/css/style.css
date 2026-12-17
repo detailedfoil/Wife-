@@ -938,6 +938,7 @@ html:not(.lefty) .sg-pad { left: auto; right: calc(16px + var(--sr)); }
 .zb-gauge::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(to right,transparent 0 calc(20% - 2px),#08234677 calc(20% - 2px) 20%); }
 .zb-level { font: 600 clamp(13px,3.65vw,18px)/1.16 var(--display); color: #fff; text-align: center; text-wrap: balance; }
 .zb-retry { pointer-events: auto; min-height: 38px; padding: 0 13px; border-radius: 20px; background: linear-gradient(#fff,#c8e6ff); color: #102c59; font: 600 15px var(--display); box-shadow: 0 2px 0 #6992c2; }
+.zb-retry[hidden] { display: none; }
 .zb-retry:active { transform: translateY(2px); }
 .zb-note { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(78px + var(--sb)); width: max-content; max-width: calc(100% - 28px); padding: 6px 13px; border-radius: 14px; font: 600 14px var(--display); text-align: center; pointer-events: none; }
 @media(max-width: 374px) {
