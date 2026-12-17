@@ -1,5 +1,6 @@
 // Records the short preview clips shown when a locked game is tapped (developer mode try-before-you-buy).
 // Serve the repo root on 8123 first, then: node tools/clinic/preview_clips.js [id ...]   (ffmpeg needed; writes norppa/art/previews/<id>.mp4)
+// Seal Canoe and Zamboni Run play until their first points (up to WAIT seconds) and the clip ends just after them.
 const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
 const { enter } = require('../shore-layout/harness');
 const { execFileSync } = require('child_process');
@@ -7,18 +8,40 @@ const fs = require('fs'), path = require('path'), os = require('os');
 const URL = process.env.NORPPA_URL || 'http://127.0.0.1:8123/norppa/index.html?pr=0.4';
 const OUT = path.resolve(__dirname, '../../norppa/art/previews');
 const W = 390, H = 844, LEN = +(process.env.LEN || 5), LEAD = 2.8;   // seconds of clip, and seconds of 3-2-1 to skip
-const ALL = ['swim', 'stack', 'puff', 'toss', 'piano', 'coffee', 'curl', 'type', 'sled', 'bj'];
+const ALL = ['swim', 'stack', 'puff', 'toss', 'piano', 'coffee', 'curl', 'type', 'sled', 'bj', 'canoe', 'zamboni'];
+const PN_DEV = ['zamboni'];
+const LEADS = { zamboni: 1 }, LENS = { canoe: 6, zamboni: 7 };   // games without the 3-2-1, and ones that need longer to score
+const WAIT = { canoe: 25, zamboni: 25 };   // slow scorers: play up to this many seconds and cut the clip so it ends just after the first points
 const ids = process.argv.slice(2).length ? process.argv.slice(2) : ALL;
 
 /* A bot plays each clip, so the seal in it really scores (or, for the games without a score, does the right things). Each bot runs until `until`. */
-const SCORED = ['swim', 'stack', 'toss', 'curl', 'piano', 'sled', 'type', 'coffee', 'puff'];
+const SCORED = ['swim', 'stack', 'toss', 'curl', 'piano', 'sled', 'type', 'coffee', 'puff', 'canoe', 'zamboni'];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const inPage = (page, fn, arg, until) => page.evaluate(({ src, arg, until }) => new Promise((done) => {   // run a bot inside the page, once per frame
   const step = eval(src)(arg);
-  const tick = () => { if (Date.now() >= until) return done(); try { step(); } catch (e) {} requestAnimationFrame(tick); };
+  const tick = () => { if (Date.now() >= until) return done(); try { step(); } catch (e) { window.__err = String(e); } requestAnimationFrame(tick); };
   tick();
 }), { src: '(' + fn.toString() + ')', arg, until });
 const BOTS = {
+  zamboni: (page, until) => inPage(page, () => { const b = window.__zb || (window.__zb = { path: null, i: 0, next: 0 }); return () => {   // drive a perfect route over each rink, a square at a time
+    const g = PN.Games.ext.zamboni, p = g.peek();
+    if (p.mode !== 'drive' || !p.rows) { b.path = null; return; }
+    if (!b.path) { const s = PN.Zamboni.solve(PN.Zamboni.parse(p.rows), null); b.path = s.ok ? s.path : null; b.i = 1; }
+    const now = performance.now(); if (!b.path || now < b.next || b.i >= b.path.length) return; b.next = now + 230;
+    if (p.at === b.path[b.i - 1]) g.drive(b.path[b.i++]);
+  }; }, null, until),
+  canoe: (page, until) => inPage(page, () => { let next = 0; return () => {   // steer along the safe line, or over a fish just ahead of it
+    const g = PN.Games.ext.canoe, s = g.peek(); if (!s || s.over) return;
+    const now = performance.now(); if (now < next) return; next = now + 520;
+    const v = Math.hypot(s.vx, s.vy), ahead = s.y + 5 + v * 0.6;
+    let tx = s.river.safe(ahead), ty = ahead;
+    for (let i = Math.floor(s.y / s.river.SEG); i <= Math.floor((s.y + 22) / s.river.SEG) + 1; i++) {
+      const f = s.river.seg(i).fish.find((q) => !q.got && q.y > s.y + 4 && q.y < s.y + 22 && Math.abs(q.x - s.river.safe(q.y)) < 1.2);
+      if (f) { tx = f.x; ty = f.y; break; }
+    }
+    const want = Math.atan2(tx - s.x, ty - s.y), err = Math.atan2(Math.sin(want - s.h), Math.cos(want - s.h)) - s.w * 0.35;
+    if (err > 0.1) g.key('a'); else if (err < -0.1) g.key('d'); else { g.key('a'); g.key('d'); }
+  }; }, null, until),
   swim: (page, until) => inPage(page, () => { let last = 0, py = null, pt = 0; return () => {   // fly through the middle of the next gap
     const s = PN.Games.live().snap; if (!s || s.d) return;
     const o = s.o.find((q) => q[0] > s.s - 0.06);
@@ -131,30 +154,40 @@ fs.mkdirSync(OUT, { recursive: true });
     const ctx = await browser.newContext({ viewport: { width: W, height: H }, isMobile: true, hasTouch: true, serviceWorkers: 'block', recordVideo: { dir, size: { width: W, height: H } } });
     const t0 = Date.now();
     const page = await ctx.newPage();
-    await page.addInitScript((games) => {
+    await page.addInitScript(({ games, dev }) => {
       const now = Date.now(), owned = { lantern: true, sauna: true };
       games.forEach((g) => { owned['game_' + g] = true; localStorage.setItem('pikkunorppa.tut.' + g, '1'); });
-      localStorage.setItem('pikkunorppa.save.v1', JSON.stringify({ name: 'Pip', createdAt: now - 20 * 864e5, lastSeen: now, stage: 1, ageMs: 3 * 864e5, xp: 300, maxLevel: 16, lookChosen: 1, pupMet: null,
+      localStorage.setItem('pikkunorppa.save.v1', JSON.stringify({ name: 'Pip', createdAt: now - 20 * 864e5, lastSeen: now, dev, stage: 1, ageMs: 3 * 864e5, xp: 300, maxLevel: 16, lookChosen: 1, pupMet: null,
         stats: { food: 95, joy: 90, energy: 100, clean: 95 }, coins: 5000, tut: 9, owned, settings: { sound: false, music: false, instrument: 'original', sky: 'day', haptics: false, lang: 'en' } }));
-    }, ALL);
+    }, { games: ALL, dev: !!(PN_DEV.includes(id)) });   // dev-only games need developer mode on
     await page.goto(URL);
     await page.waitForSelector('#titleGo:not([hidden])', { timeout: 30000 });
     await enter(page); await page.waitForTimeout(1000);
     await page.addStyleTag({ content: '#toasts, #floats, #modal { display: none !important; }' });
     await page.evaluate((id) => PN.Games.start(id), id);
-    await page.evaluate(() => { window.__best = 0; setInterval(() => { const l = PN.Games.live(); if (l && l.score > window.__best) window.__best = l.score; }, 100); });
+    await page.evaluate(() => { window.__best = 0; window.__first = 0; setInterval(() => { const l = PN.Games.live(); if (l && l.score > window.__best) { window.__best = l.score; if (!window.__first) window.__first = Date.now(); } }, 100); });
     const start = (Date.now() - t0) / 1000;
-    const end = Date.now() + (LEAD + LEN + 0.5) * 1000;
-    const until = Date.now() + (LEAD + LEN + 0.5) * 1000;
-    let got = 0;
-    try { await BOTS[id](page, until); } catch (e) { console.log(id, 'bot error', e.message); }
+    const lead = LEADS[id] != null ? LEADS[id] : LEAD, len = LENS[id] || LEN;
+    const goAt = Date.now();
+    let until = goAt + (lead + len + 0.5) * 1000, got = 0, cut = start + lead;
+    if (WAIT[id]) {   // keep playing in short bursts until the first points, then two more seconds
+      const last = goAt + (lead + WAIT[id]) * 1000;
+      for (;;) {
+        const first = await page.evaluate(() => window.__first);
+        if (first) { until = Math.max(first + 2000, goAt + (lead + len) * 1000); try { await BOTS[id](page, until); } catch (e) {} cut = start + (until - goAt) / 1000 - len; break; }
+        if (Date.now() > last) break;
+        try { await BOTS[id](page, Date.now() + 1000); } catch (e) { console.log(id, 'bot error', e.message); }
+      }
+    } else {
+      try { await BOTS[id](page, until); } catch (e) { console.log(id, 'bot error', e.message); }
+    }
     got = await page.evaluate(() => window.__best);
-    console.log(id, 'score at the end:', got);
+    console.log(id, 'score at the end:', got, await page.evaluate(() => window.__err || ''));
     if (SCORED.includes(id) && !(got >= 1)) console.log('  WARNING: ' + id + ' scored nothing in its clip');
     const vid = await page.video().path();
     await ctx.close();
     const out = path.join(OUT, id + '.mp4');
-    execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-ss', String(start + LEAD), '-i', vid, '-t', String(LEN), '-vf', 'scale=240:-2,fps=24', '-c:v', 'libx264', '-profile:v', 'baseline', '-pix_fmt', 'yuv420p', '-crf', '30', '-an', '-movflags', '+faststart', out]);
+    execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-ss', String(cut), '-i', vid, '-t', String(len), '-vf', 'scale=240:-2,fps=24', '-c:v', 'libx264', '-profile:v', 'baseline', '-pix_fmt', 'yuv420p', '-crf', '30', '-an', '-movflags', '+faststart', out]);
     console.log(id, Math.round(fs.statSync(out).size / 1024) + ' KB');
     fs.rmSync(dir, { recursive: true, force: true });
   }
