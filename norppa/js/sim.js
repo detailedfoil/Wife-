@@ -102,7 +102,7 @@
   function newState(now) {
     const s = {
       v: 1, createdAt: now, lastSeen: now, seed: (now % 2147483647) | 0,
-      angyCleared: 1, shufflePaid: 1, angyDiveOnly: 1, shuffleScore2: 1, tuckXp: 0, tuckAt: 0, visitDay: '', visitN: 0,   // the one-time changes in migrate() are for older saves: a new one starts with them done, or it would lose Seal Seat Shuffle (and an angry spell) the second time it is opened
+      angyCleared: 1, shufflePaid: 1, angyDiveOnly: 1, shuffleScore2: 1, canoeFish: 1, tuckXp: 0, tuckAt: 0, visitDay: '', visitN: 0,   // the one-time changes in migrate() are for older saves: a new one starts with them done, or it would lose Seal Seat Shuffle (and an angry spell) the second time it is opened
       name: '', stage: 0, ageMs: 0, xp: 0, maxLevel: 1,
       stats: { food: 62, joy: 70, energy: 88, clean: 90 },
       asleep: false, sleepKind: null, wakeAt: 100,
@@ -149,6 +149,7 @@
     if (obj && !obj.med) obj.med = { day: '', photoDay: '', since: medDayKey(Date.now()), n: 0 };   // for an old save the medicine routine starts tomorrow
     if (obj && !obj.angyCleared) { obj.grudge = 0; obj.sulkWant = null; obj.angyCleared = 1; }
     if (obj && !obj.shuffleScore2) { obj.shuffleScore2 = 1; if (obj.counters) obj.counters.best_shuffle = 0; }   // one time only: Seal Seat Shuffle scores seats differently now, so the old best is cleared
+    if (obj && !obj.canoeFish) { obj.canoeFish = 1; if (obj.counters) obj.counters.best_canoe = 0; if (obj.lb) delete obj.lb.canoe; if (obj.lbSent) delete obj.lbSent.canoe; }   // one time only (owner 17 Dec): Seal Canoe scores fish only now, so the old best is cleared
     if (obj && !obj.shufflePaid) { obj.shufflePaid = 1; if (obj.owned) delete obj.owned.game_shuffle; }   // one time only: Seal Seat Shuffle was free and now costs coins, so everyone buys it afresh
     if (obj && !obj.angyDiveOnly) { obj.angyDiveOnly = 1; if (!obj.medLate) { obj.grudge = 0; obj.sulkWant = null; } }   // one time only: being left alone no longer makes her angry, so neglect sulks already on a save end   // one time only: the angry rules changed, so everyone starts clean
     PN.Appearance.ensure(obj);
