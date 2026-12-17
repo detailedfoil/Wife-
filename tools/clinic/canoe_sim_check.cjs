@@ -15,7 +15,7 @@ function run(s, secs, plan) {
   return s;
 }
 const every = (period, pads, offset = 0) => { let next = offset; return (t) => { if (t + 1e-9 >= next) { next += period; return pads; } return []; }; };
-const fresh = (seed = 7) => Sim.make(seed);
+const fresh = (seed = 7) => { const s = Sim.make(seed); for (let i = 0; i < 40; i++) s.river.seg(i).obs.length = 0; return s; };   // handling checks on open water: the lake has obstacles now (owner 17 Dec), so clear them
 const speed = (s) => Math.hypot(s.vx, s.vy);
 
 // 1. both paddles in sync go straight and fast
@@ -167,7 +167,7 @@ function pilot(s, secs, slack = 0) {
   ok(fish.every((n) => n >= 8), 'and catches fish on the way', fish.join(' '));
   console.log('     lives lost by the pilot: ' + lost.join(' '));
   // the real game has one life: the same pilot still gets well into the obstacles before its one crash
-  const one = []; for (let k = 1; k <= 12; k++) one.push(Math.round(pilot(Sim.make(k * 7777 >>> 0), 200).dist));
+  const one = []; for (let k = 1; k <= 12; k++) one.push(Math.round(pilot(Sim.make(k * 7777 >>> 0, { lives: 1 }), 200).dist));
   ok(one.every((d) => d > 300), 'with one life the steady pilot still gets past the start of the obstacles every time', one.join(' '));
 }
 // 14. hitting things: a life each, a safe moment after, and the end
@@ -190,10 +190,10 @@ function pilot(s, secs, slack = 0) {
     ok(rock.sunk && hitIds.length === 1 && hitIds[0] === 77777 && c.lives === 2 && c.y > 306, 'a rock the canoe crashes into sinks, so the canoe paddles on over it', 'hits ' + hitIds.join(',') + ', at ' + c.y.toFixed(1) + ' m');
   }
   const fishBefore = Sim.make(4242);
-  ok(fishBefore.lives === 1 && fishBefore.fish === 0, 'a new run has one life (one crash ends it) and no fish');
+  ok(fishBefore.lives === 3 && fishBefore.fish === 0, 'a new run has 3 lives and no fish');
   const b = Sim.make(4242); let crashes = 0;
   for (let i = 0; i < 60 * 240 && !b.over; i++) { if (i % 33 === 0) { Sim.stroke(b, 0); Sim.stroke(b, 1); } Sim.step(b); b.events.forEach((e) => { if (e.type === 'hit') crashes++; }); b.events.length = 0; }
-  ok(b.over && crashes === 1, 'paddling straight ahead blind: the first crash ends the trip', Math.round(b.dist) + ' m');
+  ok(b.over && crashes === 3, 'paddling straight ahead blind: the third crash ends the trip', Math.round(b.dist) + ' m');
 }
 // 15. pay: simulated players of different skill earn about 30 coins a minute (data.js pay, before the shared game boost)
 {
