@@ -449,6 +449,7 @@
     }
     state.lastSeen = now;
     medSync(state, now);
+    if (state.dev && state.settings && state.settings.statsFull) { const st = state.stats; st.food = st.joy = st.energy = st.clean = 100; }   // developer mode: "Keep all stats full"
     sum.xpLost = Math.round(sum.xpLost);
     return sum;
   }
