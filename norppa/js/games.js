@@ -59,7 +59,7 @@
       drift: { at: 'top', lines: ['Stop paddling and the river carries you along.'] },
       bank: { at: 'top', lines: ['Bumping the bank slows you down. Paddle on one side to steer away.'] },
       fish: { at: 'top', lines: ['Fish! Each one you paddle over is worth 10 points. Fish are the only way to score.'] },
-      rocks: { at: 'top', lines: ['Logs, rocks and ice ahead! One crash and the trip is over, so steer round them.'] },
+      rocks: { at: 'top', lines: ['Logs, rocks and ice ahead! You have 3 lives, so steer round them.'] },
     },
     fishnet: {   // Fish Net Frenzy, solo or two on one device (online games have no tutorial). Hands-on: drag a seal first
       start: { do: 'tap', demo: 'swipe', at: 'top', get lines() { return [desktopSteering() ? 'Touch the water, or press A or D, then drag to move a seal. Both seals hold one net.' : 'Touch the water and drag to move a seal. Both seals hold one net.', 'Spread the net wide under a shoal of fish to catch the lot.']; } },
