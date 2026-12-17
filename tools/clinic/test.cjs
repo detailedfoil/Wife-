@@ -90,6 +90,8 @@ console.log('PASS: creator is free and natural-only, the free choice is once, cl
 console.log('PASS: atomic purchases, level/coin gates, monotonic prices, paid restoration, 2,000 natural births, inheritance, family transitions, legacy migration and save/import round trip.');
 // Zamboni Run: every rink can be won within its tank (the full check is tools/clinic/zamboni_check.cjs).
 require('./zamboni_check.cjs');
+// Play stats: a developer's plays of unreleased games are recorded apart as 'dev-<id>'.
+require('./track_dev_check.cjs');
 // Pup levels and skill points: xp from everything the family does, a point per level up to 10, locked once spent, perks scaled by points, old saves.
 {
  const J=(o)=>JSON.stringify(PN_KEYS.map(k=>o[k])), PN_KEYS=['water','sport','brain','care'];
