@@ -1,8 +1,11 @@
 /* Pikku Norppa stats: the plain-text report (the same one the stats page copies), shared by the page and the daily snapshot script. */
 (function (root) {
   'use strict';
+  var DEV_NAMES = { zamboni: 'Zamboni Run', fishnet: 'Fish Net Frenzy' };
   var NAMES = { ball: 'Nose Ball', shuffle: 'Seal Seat Shuffle', catch: 'Fish Rain', swim: 'Swimmy Seal', stack: 'Ice Cream Stack', puff: 'Puffer Sweeper', toss: 'Snowball Toss', piano: 'Kantele Tiles', type: 'Typing Seal', coffee: 'Coffee Memory', curl: 'Curling Seal', sled: 'Sled Run', bj: 'Blackjack', sauna: 'Sauna (Löyly)', canoe: 'Seal Canoe', stackco: 'Ice Cream Stack Co-op' };
-  var name = function (id) { return NAMES[id] || id; };
+  /* A developer's test plays of an unreleased game come in as 'dev-<id>' (track.js): listed apart, never balanced. */
+  var isDev = function (id) { return /^dev-/.test(String(id)); };
+  var name = function (id) { return isDev(id) ? (NAMES[id.slice(4)] || DEV_NAMES[id.slice(4)] || id.slice(4)) + ' (dev test)' : NAMES[id] || id; };
 
   var last = null, OPEN = {};                // which game cards are open (kept when the page refreshes)
   var DRAIN = 27 / 60;                      // happiness lost a minute while awake (T.joyAwake in sim.js is 27 an hour)
@@ -20,6 +23,8 @@
 
   /* One block of text to paste into a chat: the headline numbers, a line per game, and the raw per-game numbers. */
   function summary(d) {
+    var devGames = (d.per_game || []).filter(function (x) { return isDev(x.game); });
+    d = Object.assign({}, d, { per_game: (d.per_game || []).filter(function (x) { return !isDev(x.game); }) });
     var v = function (x, suf) { return x == null ? '-' : x + (suf || ''); };
     var sg = function (x) { return x == null ? '-' : (x > 0 ? '+' : '') + x; };
     var L = ['PIKKU NORPPA PLAY STATS (' + d.generated + ')',
@@ -27,9 +32,10 @@
       'Coins: ' + v(d.avg_earned_per_player) + ' earned in games per player on average. Purse now: average ' + v(d.coins && d.coins.avg) + ', median ' + v(d.coins && d.coins.median) + ', top ' + v(d.coins && d.coins.max) + '. All games together: ' + v(d.coins_per_min_all) + ' coins a minute.',
       'Design aim: about 16 (beginner) to 37 (expert) coins a minute. Averages count each player once, rates use finished plays only; coins include the happy bonus and muck penalty.',
       '', 'PER GAME (most players first; every player counts once in the averages):'];
-    (d.per_game || []).forEach(function (x) {
-      L.push('- ' + name(x.game) + ': ' + x.plays + ' plays (' + x.completed + ' finished, ' + v(x.quit_pct, '%') + ' given up with nothing per player), ' + x.players + ' players' + (x.players < 5 ? ' (SMALL SAMPLE)' : '') + ' | length middle player ' + v(x.median_secs, 's') + ' (10-90%: ' + v(x.p10_secs, 's') + ' to ' + v(x.p90_secs, 's') + ', avg ' + v(x.avg_secs, 's') + ') | ' + v(x.coins_per_min) + ' coins/min, ' + v(x.avg_coins) + ' coins/play | happiness ' + sg(x.avg_joy) + '/play (' + sg(x.joy_per_min) + '/min) | energy ' + v(x.avg_energy) + '/play (' + v(x.energy_per_min) + '/min) | score avg ' + v(x.avg_score) + ', best ' + v(x.best_score) + ' | taste avg ' + sg(x.avg_taste) + ' | happy bonus ' + v(x.avg_bonus, '%') + ', muck ' + v(x.avg_muck, '%'));
-    });
+    var gameLine = function (x) {
+      return '- ' + name(x.game) + ': ' + x.plays + ' plays (' + x.completed + ' finished, ' + v(x.quit_pct, '%') + ' given up with nothing per player), ' + x.players + ' players' + (x.players < 5 ? ' (SMALL SAMPLE)' : '') + ' | length middle player ' + v(x.median_secs, 's') + ' (10-90%: ' + v(x.p10_secs, 's') + ' to ' + v(x.p90_secs, 's') + ', avg ' + v(x.avg_secs, 's') + ') | ' + v(x.coins_per_min) + ' coins/min, ' + v(x.avg_coins) + ' coins/play | happiness ' + sg(x.avg_joy) + '/play (' + sg(x.joy_per_min) + '/min) | energy ' + v(x.avg_energy) + '/play (' + v(x.energy_per_min) + '/min) | score avg ' + v(x.avg_score) + ', best ' + v(x.best_score) + ' | taste avg ' + sg(x.avg_taste) + ' | happy bonus ' + v(x.avg_bonus, '%') + ', muck ' + v(x.avg_muck, '%');
+    };
+    d.per_game.forEach(function (x) { L.push(gameLine(x)); });
     var mx = mixRates(d), mfl = mx ? fillOf(mx.joy, mx.energy) : null;
     L.splice(4, 0, 'Minutes of play from empty to full happiness (games only, minus 27/hour awake drain): players\' actual mix ' + (mfl ? minsText(mfl) + (mfl.energy ? ' (about ' + Math.round(mfl.energy) + ' energy)' : '') : '-') + '. Per game: ' + (d.per_game || []).filter(function (x) { return x.game !== 'sauna' && x.joy_per_min != null; }).map(function (x) { var f = fillOf(x.joy_per_min, x.energy_per_min); return name(x.game) + ' ' + minsText(f) + (f && f.energy ? ' (' + Math.round(f.energy) + ' energy)' : ''); }).join(', ') + '.');
     var R = d.retention || {}, N = d.needs || {}, D = d.devices || {}, E = d.errors || {};
@@ -39,9 +45,13 @@
     L.push('COFFEE MEMORY failures by step (share of each player\'s failures, averaged): ' + ((d.coffee_fails || []).map(function (x) { return x.step + ' ' + x.share + '% (~' + v(x.avg_served) + ' drinks served)'; }).join(', ') || 'none') + '.');
     L.push('DEVICES: installed as app ' + v(D.installed_pct, '%') + ', fps average ' + v(D.fps_avg) + ' (slowest 10% ' + v(D.fps_p10) + '). Screen widths (<360,360-399,400-479,480-767,768+): ' + [1, 2, 3, 4, 5].map(function (b) { var f = (D.screens || []).filter(function (x) { return x.bucket === b; })[0]; return f ? f.players : 0; }).join('/') + '. Errors: ' + v(E.total) + ' (' + v(E.per_100_visits) + ' per 100 visits)' + ((E.top || []).length ? ', top: ' + E.top.slice(0, 3).map(function (x) { return x.msg + ' x' + x.n; }).join(' | ') : '') + '.');
     if (d.mum_plays) L.push('Mum Mode plays, left out of every game number above: ' + d.mum_plays);
-    L.push('', 'RAW per_game JSON:', JSON.stringify(d.per_game || []));
+    if (devGames.length) {
+      L.push('', 'DEVELOPER TEST PLAYS of unreleased games (left out of everything above and never balanced; "full" in info = Keep all stats full was on, so the happy bonus was at its top):');
+      devGames.forEach(function (x) { L.push(gameLine(x)); });
+    }
+    L.push('', 'RAW per_game JSON:', JSON.stringify((d.per_game || []).concat(devGames)));
     return L.join('\n');
   }
-  var api = { NAMES: NAMES, name: name, DRAIN: DRAIN, fillOf: fillOf, mixRates: mixRates, minsText: minsText, summary: summary };
+  var api = { NAMES: NAMES, name: name, isDev: isDev, DRAIN: DRAIN, fillOf: fillOf, mixRates: mixRates, minsText: minsText, summary: summary };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.NorppaReport = api;
 })(typeof window !== 'undefined' ? window : globalThis);
