@@ -1,6 +1,6 @@
 // Zamboni Run (developer mode) screenshots and a hands-on run through the first-time tutorial. Serve the repo on 8123 first.
 //   PLAYWRIGHT=playwright node tools/clinic/zamboni_shots.js [WxH] [en|fi] [tut|play]     Screenshots go to $OUT (default /tmp/shots/zb).
-const { launch, enter } = require('../shore-layout/harness');
+const { launch, enter, speed } = require('../shore-layout/harness');
 const [W, H] = (process.argv[2] || '390x844').split('x').map(Number), LANG = process.argv[3] || 'en', MODE = process.argv[4] || 'tut';
 const OUT = (process.env.OUT || '/tmp/shots/zb') + '/' + W + 'x' + H + '_' + LANG + '_' + MODE + '_';
 require('fs').mkdirSync(require('path').dirname(OUT), { recursive: true });
@@ -9,6 +9,7 @@ require('fs').mkdirSync(require('path').dirname(OUT), { recursive: true });
     settings: { sound: false, music: false, instrument: 'original', sky: 'day', haptics: false, lang: LANG } };
   const { browser, page, errors } = await launch({ width: W, height: H, save, query: '?pr=1', init: (mode) => { try { const d = new Date(); localStorage.setItem('pikkunorppa.fbask', d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate()); if (mode === 'play') localStorage.setItem('pikkunorppa.tut.zamboni', '1'); } catch (e) {} }, });
   await enter(page);
+  await speed(page, 5);
   if (MODE === 'play') await page.evaluate(() => localStorage.setItem('pikkunorppa.tut.zamboni', '1'));
   const shot = async (name) => { await page.waitForTimeout(350); await page.screenshot({ path: OUT + name + '.png' }); console.log('shot', name); };
   const pk = () => page.evaluate(() => PN.Games.ext.zamboni.peek());
@@ -25,7 +26,7 @@ require('fs').mkdirSync(require('path').dirname(OUT), { recursive: true });
     await page.mouse.up();
   }
   await page.evaluate(() => { PN.UI.closeSheet && PN.UI.closeSheet(); PN.Game.startGame('zamboni'); });
-  await page.waitForTimeout(900);
+  await page.waitForFunction(() => PN.Games.live()?.phase === 'play');
   if (MODE === 'tut') {
     await shot('1_start_card');
     let path = await route();
@@ -48,7 +49,7 @@ require('fs').mkdirSync(require('path').dirname(OUT), { recursive: true });
     // clean a few rinks perfectly, then show one half way
     // the run is endless: clean RINKS rinks perfectly (straight through the game, quicker than dragging), then drive half of the next one by finger
     const n = +(process.env.RINKS || 13);
-    for (let r = 0; r < n; r++) { await page.evaluate(() => { const Z = PN.Zamboni, e = PN.Games.ext.zamboni; Z.solve(Z.parse(e.peek().rows), null).path.slice(1).forEach((j) => e.drive(j)); }); await page.waitForTimeout(1400); }
+    for (let r = 0; r < n; r++) { await page.evaluate(() => { const Z = PN.Zamboni, e = PN.Games.ext.zamboni; Z.solve(Z.parse(e.peek().rows), null).path.slice(1).forEach((j) => e.drive(j)); }); await page.waitForFunction(() => PN.Games.ext.zamboni.peek().mode === 'drive'); }
     const path = await route(); await drive(path, 0, Math.floor(path.length / 2)); await shot('rink' + (n + 1) + '_half');
     console.log(JSON.stringify(await pk(), (k, v) => (k === 'route' || k === 'lay' ? undefined : v)));
   }

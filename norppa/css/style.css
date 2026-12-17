@@ -908,22 +908,48 @@ html:not(.lefty) .sg-pad { left: auto; right: calc(16px + var(--sr)); }
   .daily-reward .actions .btn:first-child { flex: 1.6; }
 }
 
-/* Zamboni Run (developer mode): the rink is drawn on the canvas; the bar under it holds the hearts, the rink number and Retry. */
+/* Zamboni Run. Keep the scoreboard skin local to this game. */
+.zb-on {
+  --zb-panel: linear-gradient(#254577,#142a51 48%,#0c1e3f);
+  --zb-rim: inset 0 1px 2px #b5e6ff80, inset 0 -3px 3px #06163380, 0 3px 0 #0b1939, 0 5px 10px #04163766;
+}
+.zb-on .g-top { justify-content: center; gap: 6px; padding: calc(9px + var(--st)) 5px 0; }
+.zb-on .g-pill, .zb-on .g-top .round, .zb-bar, .zb-note {
+  color: #eefaff; background: var(--zb-panel); box-shadow: var(--zb-rim);
+  border: 2px solid #97c5e9; text-shadow: 0 2px #091832;
+}
+.zb-on .g-top .round { margin: 0; height: 42px; width: 42px; color: white; }
+.zb-on .g-pill { gap: 6px; padding: 0 12px; font-size: 13px; height: 42px; }
+.zb-on .g-pill b { color: white; font-size: 19px; }
+.zb-on .g-big { font-size: clamp(28px,8vw,62px); z-index: 1; color: #fff; text-shadow: 0 3px 0 #173468,0 0 12px #132752; }
 .zb { position: absolute; inset: 0; pointer-events: none; }
-.zb canvas { position: absolute; pointer-events: auto; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-.zb-bar { position: absolute; left: 0; right: 0; bottom: calc(14px + var(--sb)); display: flex; align-items: center; justify-content: center; gap: 12px; padding: 0 14px; }
-.zb-cans { display: flex; gap: 3px; }
-.zb-can { display: block; width: 28px; height: 28px; color: #d8432f; filter: drop-shadow(0 2px 0 rgba(13, 24, 60, .4)); transition: transform .2s, opacity .2s; }
+.zb canvas { position: absolute; pointer-events: auto; touch-action: none; user-select: none; -webkit-touch-callout: none; }
+.zb-bar {
+  position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(12px + var(--sb));
+  display: flex; align-items: center; justify-content: center; width: max-content; max-width: calc(100% - 12px);
+  gap: clamp(6px,2vw,15px); padding: 5px 6px 5px 10px; border-radius: 28px;
+}
+.zb-cans { display: flex; gap: 1px; }
+.zb-can { display: block; width: clamp(20px,6.3vw,30px); aspect-ratio: 1; color: #ff503b; filter: drop-shadow(0 2px 0 #071532); transition: transform .2s, opacity .2s; }
 .zb-can svg { width: 100%; height: 100%; display: block; }
-.zb-can.lost { color: #bdc9b8; opacity: .6; transform: scale(.82); filter: none; }
-.zb-gauge { display: block; width: 58px; height: 10px; border-radius: 5px; background: rgba(23, 46, 66, .18); overflow: hidden; margin-left: 2px; }
-.zb-gauge i { display: block; height: 100%; border-radius: 5px; transition: width .15s, background .3s; }
-.zb-level { font: 600 16px var(--display); color: #fff; background: rgba(23, 46, 66, .82); padding: 7px 13px; border-radius: 15px; white-space: nowrap; }
-.zb-retry { pointer-events: auto; height: 42px; padding: 0 16px; border-radius: 21px; background: #fff; color: #17264d; font: 600 16px var(--display); box-shadow: 0 3px 0 #9fbfe8; }
-.zb-note { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(70px + var(--sb)); width: max-content; max-width: calc(100% - 28px); padding: 6px 13px; border-radius: 14px; background: rgba(23, 46, 66, .85); color: #fff; font: 600 15px var(--display); text-align: center; pointer-events: none; }
-@media (max-width: 420px) {   /* narrow phones: Finnish labels are long, so the bar tightens up */
-  .zb-bar { gap: 7px; padding: 0 8px; }
-  .zb-can { width: 23px; height: 23px; }
-  .zb-level { font-size: 14px; padding: 6px 10px; }
-  .zb-retry { padding: 0 12px; font-size: 15px; }
+.zb-can.lost { color: #809ab0; opacity: .6; transform: scale(.82); filter: none; }
+.zb-gauge { display: block; position: relative; width: clamp(45px,18vw,118px); height: 17px; border: 2px solid #b0cded; border-radius: 10px; background: #071932; overflow: hidden; }
+.zb-gauge i { display: block; height: 100%; border-radius: 7px; transition: width .15s, background .3s; box-shadow: inset 0 4px 2px #ffffff55,inset 0 -3px 3px #07502566; }
+.zb-gauge::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(to right,transparent 0 calc(20% - 2px),#08234677 calc(20% - 2px) 20%); }
+.zb-level { font: 600 clamp(13px,3.65vw,18px)/1.16 var(--display); color: #fff; text-align: center; text-wrap: balance; }
+.zb-retry { pointer-events: auto; min-height: 38px; padding: 0 13px; border-radius: 20px; background: linear-gradient(#fff,#c8e6ff); color: #102c59; font: 600 15px var(--display); box-shadow: 0 2px 0 #6992c2; }
+.zb-retry:active { transform: translateY(2px); }
+.zb-note { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(78px + var(--sb)); width: max-content; max-width: calc(100% - 28px); padding: 6px 13px; border-radius: 14px; font: 600 14px var(--display); text-align: center; pointer-events: none; }
+@media(max-width: 374px) {
+  .zb-on .g-pill { gap: 4px; font-size: 12px; padding: 0 7px; }
+  .zb-on .g-pill b { font-size: 16px; }
+  .zb-gauge { width: 13vw; }
+  .zb-retry { padding: 0 9px; font-size: 13px; }
+}
+@media(max-height: 520px) {
+  .zb-on .g-top { padding-top: calc(3px + var(--st)); }
+  .zb-on .g-pill, .zb-on .g-top .round { height: 34px; }
+  .zb-bar { bottom: calc(6px + var(--sb)); padding-block: 2px; }
+  .zb-retry { min-height: 32px; }
+  .zb-level { font-size: 15px; }
 }

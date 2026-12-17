@@ -518,6 +518,8 @@
       if (g.ext && (!g.drawn || g.pw !== window.innerWidth || g.ph !== window.innerHeight)) { g.drawn = true; g.pw = window.innerWidth; g.ph = window.innerHeight; g.ext.update(0.001, false); }
       return;
     }
+    // Optional skippable camera intro, before tutorial prompts and energy accounting.
+    if (g.phase === 'count' && g.ext?.opening?.(dt)) return;
     g.clock += dt; g.secs += dt; g.frames = (g.frames || 0) + 1;          // how long the game has lasted: what it costs in energy (frames: for the stats, a measure of how smoothly it ran)
     if (g.ext) { updateExt(dt); return; }
     if (g.phase === 'count') {

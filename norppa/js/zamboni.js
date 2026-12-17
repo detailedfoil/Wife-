@@ -183,10 +183,10 @@
 
   /* ================= the board ================= */
   if (typeof document === 'undefined' || !PN.Games || !PN.Games.kit || !PN.Games.kit3d) return;
-  const G = PN.Games, K = G.kit, A = PN.Audio, tr = PN.L, Z = PN.Zamboni;
-  let view = null, box = null, cv = null, cx = null, bar = null, cansEl = null, levelEl = null, retryEl = null;
+  const G = PN.Games, K = G.kit, A = PN.Audio, tr = PN.L;
+  let view = null, box = null, cv = null, opening = false, bar = null, cansEl = null, levelEl = null, retryEl = null;
   let st = null, tier = 0, played = 0, cans = HEARTS, score = 0, mode = 'idle', wait = 0, rows = null, tut = false;
-  let sol = null, replay = null, shown = 0, noteEl = null, lay = null, drag = false, mx = 0, my = 0, face = 0, clock = 0, firstMove = false, sawClean = false;
+  let sol = null, replay = null, shown = 0, noteEl = null, lay = null, drag = false, firstMove = false, sawClean = false;
   /* A jerry can: a life. */
   const CAN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2.5h6.5l1.6 2H18a2 2 0 0 1 2 2V20a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7.8L7 4.5z" fill="currentColor" stroke="#4a1f1a" stroke-width="1.2" stroke-linejoin="round"/>'
     + '<path d="M8.5 4.5h4" stroke="#4a1f1a" stroke-width="1.6" stroke-linecap="round"/><path d="M7.5 10.5l9 8m0-8l-9 8" stroke="rgba(0,0,0,.28)" stroke-width="1.6"/><rect x="16" y="1.5" width="3" height="3.5" rx=".8" fill="#f3d36b" stroke="#4a1f1a" stroke-width=".9"/></svg>';
@@ -198,15 +198,22 @@
     gaugeFill.style.width = (k * 100) + '%';
     gaugeFill.style.background = st.fuel < st.rough ? '#e2503a' : st.fuel === st.rough ? '#f0a43c' : '#4cc27a';   // red: not enough left to finish; amber: no spare left
   }
-  const SMOOTH = '#cfeeff', ROUGH = '#e9eef3', LINE = 'rgba(255,255,255,.95)';
 
   function build() {
-    view = G.kit3d.stage('#9fcbe4', '#eef5f8', { ground: 0xcfe0ea, hemi: 2.0, key: 1.35 });
-    view.camera.position.set(0, 2, 8); view.camera.lookAt(0, 0, 0);
+    view = PN.makeZamboniView();
+    // The transparent canvas only receives input and the tutorial highlight.
+    // The whole scene renders through the game's existing WebGL context.
+    window.addEventListener('pointerdown', (e) => {
+      if (!opening || e.target.closest?.('.g-top')) return;
+      e.stopPropagation(); opening = false;
+    }, true);
+    window.addEventListener('keydown', (e) => {
+      if (opening && /^(Arrow(Up|Down|Left|Right)|[wasd ]|Enter)$/i.test(e.key)) opening = false;
+    }, true);
     box = document.createElement('div'); box.className = 'zb'; box.id = 'zbBoard'; box.hidden = true;
     box.innerHTML = '<canvas></canvas><div class="zb-bar"><span class="zb-cans"></span><span class="zb-level"></span><button type="button" class="zb-retry"></button></div><div class="zb-note" hidden></div>';
     document.getElementById('gamehud').appendChild(box);
-    cv = box.querySelector('canvas'); cx = cv.getContext('2d'); noteEl = box.querySelector('.zb-note');
+    cv = box.querySelector('canvas'); noteEl = box.querySelector('.zb-note');
     // a tap anywhere (but the top bar) skips the replay of the green route
     window.addEventListener('pointerdown', (e) => {
       if (mode !== 'replay' || shown < 0.4 || (e.target && e.target.closest && e.target.closest('.g-top'))) return;
@@ -223,18 +230,23 @@
   }
   /* Where the rink sits on the screen, and which way round. The rinks are taller than wide; on a landscape screen the board is turned sideways (its rows become columns). */
   function layout() {
-    const w = window.innerWidth, h = window.innerHeight, dpr = Math.min(2, window.devicePixelRatio || 1);
-    const top = document.querySelector('#gamehud .g-top').getBoundingClientRect().bottom + 8;
-    const bot = h - bar.getBoundingClientRect().height - 18;
-    const r = st.r, side = (w > h) !== (r.w > r.h),   // turned when the rink's long side does not match the screen's
+    const w = window.innerWidth, h = window.innerHeight;
+    if (lay && lay.w === w && lay.h === h) return;
+    const top = document.querySelector('#gamehud .g-top').getBoundingClientRect().bottom;
+    const bot = bar.getBoundingClientRect().top;
+    const r = st.r, side = (w > h) !== (r.w > r.h),
       cols = side ? r.h : r.w, nrows = side ? r.w : r.h;
-    const t = Math.floor(Math.min((w - 44) / cols, (bot - top - 12) / nrows, 96));
+    const t = Math.max(1, Math.floor(Math.min(w / (cols + .62), (bot - top) / (nrows + .78))));
     const bw = t * cols, bh = t * nrows, ox = Math.round((w - bw) / 2), oy = Math.round(top + (bot - top - bh) / 2);
-    if (!lay || lay.w !== w || lay.h !== h || lay.t !== t || lay.cols !== cols) {
-      cv.style.left = (ox - 10) + 'px'; cv.style.top = (oy - 10) + 'px'; cv.style.width = (bw + 20) + 'px'; cv.style.height = (bh + 20) + 'px';
-      cv.width = Math.round((bw + 20) * dpr); cv.height = Math.round((bh + 20) * dpr);
+    cv.style.left = (ox - 10) + 'px'; cv.style.top = (oy - 10) + 'px';
+    cv.style.width = (bw + 20) + 'px'; cv.style.height = (bh + 20) + 'px';
+    lay = { w, h, side, t, cols, nrows, ox, oy, bw, bh };
+    const finger = box.parentElement.querySelector('.tut-spot');
+    if (finger) {
+      const p = spot(st.at);
+      finger.style.left = (ox + p.x - 10 + t / 2) + 'px';
+      finger.style.top = (oy + p.y - 10 + t / 2) + 'px';
     }
-    lay = { w, h, dpr, side, t, cols, nrows, ox, oy, bw, bh };
   }
   /* A square of the rink -> its top-left corner on the canvas (in CSS pixels, canvas space), and back. */
   function spot(i) {
@@ -264,17 +276,14 @@
     while (mode === 'drive' && st.at !== j) if (!step(st.at + d)) break;
   }
   function step(j) {
-    const from = st.at;
     if (!st.drive(j)) return false;
-    const w = st.r.w, dx = (j % w) - (from % w), dy = Math.floor(j / w) - Math.floor(from / w);
-    face = lay && lay.side ? Math.atan2(dx, dy) : Math.atan2(dy, dx);
-    A.play(st.clean[j] && st.route.indexOf(j) < st.route.length - 1 ? 'tick' : 'tap', 0.6);
+    A.play('resurface', 0.095);
     K.time(st.fuel); paintGauge();
     if (!firstMove) { firstMove = true; K.beat('fuel'); }
     if (st.state === 'done') {
       score += 1 + st.fuel; K.score(score);   // a point for the rink, and one for every drop of fuel left
       mode = 'won'; wait = 1.1; played++;
-      A.play('award'); K.big(st.fuel ? tr('Clean! +{0}', st.fuel) : tr('Clean!'), 1);
+      A.play('rinkWin'); K.big(st.fuel ? tr('Clean! +{0}', st.fuel) : tr('Clean!'), 1);
     } else if (st.state === 'empty') lose(tr('Out of fuel!'));
     return true;
   }
@@ -298,10 +307,8 @@
   function end() { mode = 'over'; K.result(score); K.over(tr('Out of jerry cans')); }
   /* One step of the replay: the machine drives the next square of the green route. Quiet, and it scores nothing. */
   function replayStep() {
-    const from = st.at, j = sol[++replay.i];
+    const j = sol[++replay.i];
     st.drive(j); K.time(st.fuel); paintGauge();
-    const w = st.r.w, dx = (j % w) - (from % w), dy = Math.floor(j / w) - Math.floor(from / w);
-    face = lay && lay.side ? Math.atan2(dx, dy) : Math.atan2(dy, dx);
   }
   function begin(again) {
     if (again !== true) {
@@ -312,9 +319,7 @@
       }
     }
     st = run(rows, G.mumMode, rows === TUTORIAL ? 0 : tier - 1); mode = 'drive'; lay = null; drag = false; sol = null; replay = null; note('');
-    face = -Math.PI / 2;
     K.time(st.fuel); paintGauge(); paintBar(); layout();
-    const p = spot(st.at); mx = p.x; my = p.y;
   }
   function note(text) { if (!noteEl) return; noteEl.textContent = text; noteEl.hidden = !text; }
   function paintBar() {
@@ -324,82 +329,6 @@
     levelEl.textContent = rows === TUTORIAL ? tr('Practice rink') : tr('Rink {0} · spare fuel {1}', tier, st ? st.tank - st.r.rough : spare(tier - 1, G.mumMode));
     retryEl.textContent = tr('Retry');
     retryEl.setAttribute('aria-label', tr('Start this rink again (costs a jerry can)'));
-  }
-
-  /* ---------- drawing ---------- */
-  const hash = (i) => { let h = (i + 1) * 2654435761 >>> 0; h ^= h >>> 15; return (h >>> 0) / 4294967296; };
-  function draw() {
-    const c = cx, t = lay.t, r = st.r;
-    c.setTransform(lay.dpr, 0, 0, lay.dpr, 0, 0);
-    c.clearRect(0, 0, lay.bw + 20, lay.bh + 20);
-    // the boards round the rink
-    c.fillStyle = '#ffffff'; round(c, 2, 2, lay.bw + 16, lay.bh + 16, 16); c.fill();
-    c.strokeStyle = '#2f6db3'; c.lineWidth = 3; c.stroke();
-    for (let i = 0; i < r.w * r.h; i++) {
-      const p = spot(i);
-      if (!r.open[i]) continue;
-      if (st.clean[i]) {
-        c.fillStyle = SMOOTH; c.fillRect(p.x, p.y, t, t);
-        c.fillStyle = 'rgba(255,255,255,.55)'; c.fillRect(p.x + t * 0.15, p.y + t * 0.18, t * 0.4, t * 0.07);
-      } else {
-        c.fillStyle = ROUGH; c.fillRect(p.x, p.y, t, t);
-        c.strokeStyle = 'rgba(120,140,165,.45)'; c.lineWidth = 1.2;   // skate scratches
-        for (let k = 0; k < 4; k++) {
-          const a = hash(i * 7 + k), b = hash(i * 13 + k + 3);
-          c.beginPath(); c.moveTo(p.x + t * (0.1 + a * 0.5), p.y + t * (0.15 + b * 0.7)); c.lineTo(p.x + t * (0.45 + a * 0.45), p.y + t * (0.1 + hash(i + k * 5) * 0.75)); c.stroke();
-        }
-      }
-    }
-    // grid lines and the red centre line, like a real rink
-    c.strokeStyle = 'rgba(47,109,179,.18)'; c.lineWidth = 1;
-    for (let k = 1; k < lay.cols; k++) { c.beginPath(); c.moveTo(10 + k * t, 10); c.lineTo(10 + k * t, 10 + lay.bh); c.stroke(); }
-    for (let k = 1; k < lay.nrows; k++) { c.beginPath(); c.moveTo(10, 10 + k * t); c.lineTo(10 + lay.bw, 10 + k * t); c.stroke(); }
-    // posts and benches
-    for (let i = 0; i < r.w * r.h; i++) {
-      if (r.open[i]) continue;
-      const p = spot(i);
-      c.fillStyle = '#dfe7ef'; c.fillRect(p.x, p.y, t, t);
-      if (hash(i * 3) < 0.5) {   // a post with a cone on top
-        c.fillStyle = '#1f3552'; c.beginPath(); c.arc(p.x + t / 2, p.y + t / 2, t * 0.3, 0, 7); c.fill();
-        c.fillStyle = '#f08a3c'; c.beginPath(); c.moveTo(p.x + t / 2, p.y + t * 0.24); c.lineTo(p.x + t * 0.68, p.y + t * 0.66); c.lineTo(p.x + t * 0.32, p.y + t * 0.66); c.closePath(); c.fill();
-      } else {                   // a bench
-        c.fillStyle = '#9a6134'; round(c, p.x + t * 0.12, p.y + t * 0.3, t * 0.76, t * 0.4, t * 0.08); c.fill();
-        c.fillStyle = '#c7945b'; c.fillRect(p.x + t * 0.16, p.y + t * 0.36, t * 0.68, t * 0.1);
-      }
-    }
-    // where the machine has been
-    c.strokeStyle = LINE; c.lineWidth = Math.max(2, t * 0.1); c.lineCap = 'round'; c.lineJoin = 'round';
-    c.beginPath();
-    st.route.forEach((i, k) => { const p = spot(i); if (k) c.lineTo(p.x + t / 2, p.y + t / 2); else c.moveTo(p.x + t / 2, p.y + t / 2); });
-    c.stroke();
-    // the run is over on an empty tank: the route that works, in green, as far as the replay has driven it
-    if (sol && replay) {
-      c.strokeStyle = 'rgba(40,190,95,.85)'; c.lineWidth = Math.max(4, t * 0.2);
-      c.beginPath();
-      sol.slice(0, replay.i + 1).forEach((i, k) => { const p = spot(i); if (k) c.lineTo(p.x + t / 2, p.y + t / 2); else c.moveTo(p.x + t / 2, p.y + t / 2); });
-      c.lineTo(mx + t / 2, my + t / 2);
-      c.stroke();
-    }
-    // the squares it can drive onto next
-    if (mode === 'drive') {
-      c.strokeStyle = 'rgba(232,121,86,.7)'; c.lineWidth = 2; c.setLineDash([5, 4]);
-      next(r, st.at).forEach((j) => { const p = spot(j); round(c, p.x + 4, p.y + 4, t - 8, t - 8, 8); c.stroke(); });
-      c.setLineDash([]);
-    }
-    // the machine, with the seal driving it
-    c.save(); c.translate(mx + t / 2, my + t / 2); c.rotate(face);
-    c.fillStyle = 'rgba(20,40,70,.2)'; round(c, -t * 0.36, -t * 0.3, t * 0.78, t * 0.66, t * 0.12); c.fill();
-    c.fillStyle = '#e87956'; round(c, -t * 0.4, -t * 0.34, t * 0.78, t * 0.66, t * 0.12); c.fill();
-    c.fillStyle = '#b65a48'; c.fillRect(-t * 0.46, -t * 0.3, t * 0.1, t * 0.6);   // the squeegee at the back
-    c.fillStyle = '#ffe3a4'; c.fillRect(t * 0.3, -t * 0.22, t * 0.06, t * 0.1); c.fillRect(t * 0.3, t * 0.12, t * 0.06, t * 0.1);   // lights
-    c.rotate(-face);
-    c.fillStyle = '#8c9aa6'; c.beginPath(); c.arc(0, -t * 0.02, t * 0.2, 0, 7); c.fill();   // the seal's head, always upright
-    c.fillStyle = '#243447'; c.beginPath(); c.arc(-t * 0.07, -t * 0.05, t * 0.035, 0, 7); c.arc(t * 0.07, -t * 0.05, t * 0.035, 0, 7); c.fill();
-    c.beginPath(); c.arc(0, t * 0.04, t * 0.03, 0, 7); c.fill();
-    c.restore();
-  }
-  function round(c, x, y, w, h, rad) {
-    c.beginPath(); c.moveTo(x + rad, y); c.arcTo(x + w, y, x + w, y + h, rad); c.arcTo(x + w, y + h, x, y + h, rad); c.arcTo(x, y + h, x, y, rad); c.arcTo(x, y, x + w, y, rad); c.closePath();
   }
 
   const game = {
@@ -414,9 +343,21 @@
       tut = K.tutoring(); tier = 0; played = 0; cans = HEARTS; score = 0; firstMove = false; sawClean = false; rows = null;
       if (!gauge) { gauge = document.createElement('span'); gauge.className = 'zb-gauge'; gauge.setAttribute('aria-hidden', 'true'); gaugeFill = document.createElement('i'); gauge.appendChild(gaugeFill); }
       document.getElementById('gTimeWrap').appendChild(gauge);
+      document.getElementById('gamehud').classList.add('zb-on');
+      opening = view.start();
       box.hidden = false; begin(false); K.score(0, true); K.hint('');
     },
-    stop() { if (gauge) gauge.remove(); if (box) box.hidden = true; mode = 'idle'; drag = false; },
+    opening(dt) {
+      if (!opening) return false;
+      layout();
+      opening = view.draw(dt, st, mode, lay, true);
+      return opening;
+    },
+    stop() {
+      opening = false; view.stop();
+      document.getElementById('gamehud').classList.remove('zb-on');
+      gauge.remove(); box.hidden = true; mode = 'idle'; drag = false;
+    },
     go() { K.hint(''); },
     pointer() {},
     key(k) {
@@ -429,12 +370,8 @@
       step(st.at + d);
     },
     update(dt, playing) {
-      clock += dt;
-      G.kit3d.lens(view);
       if (!st) return;
       layout();
-      const p = spot(st.at), k = 1 - Math.exp(-dt * 18);
-      mx += (p.x - mx) * k; my += (p.y - my) * k;
       if (playing && mode === 'replay') {
         shown += dt; replay.t += dt;
         while (replay.i < sol.length - 1 && replay.t >= replay.every) { replay.t -= replay.every; replayStep(); }
@@ -443,11 +380,11 @@
       if (playing && (mode === 'won' || mode === 'lost')) {   // not while a tutorial card is up
         wait -= dt;
         if (wait <= 0) {
-          if (mode === 'won' && !sawClean) { sawClean = true; if (K.beat('clean')) { draw(); return; } }
+          if (mode === 'won' && !sawClean) { sawClean = true; if (K.beat('clean')) { view.draw(dt, st, mode, lay, false); return; } }
           begin(mode === 'lost');
         }
       }
-      draw();
+      view.draw(dt, st, mode, lay, false);
     },
   };
   G.ext.zamboni = game;
