@@ -55,8 +55,7 @@
     canoe: {   // Seal Canoe on your own (online games have no tutorial). Hands-on: tap each side once, then tips
       start: { do: 'tap', demo: 'tap', at: 'top', get lines() { return [desktopSteering() ? 'Tap the left side, or press A or ←, to paddle on the left.' : 'Tap the left side of the screen to paddle on the left.', 'A stroke on the left turns the canoe to the right.']; } },
       right: { do: 'tap', demo: 'tap', at: 'top', get lines() { return [desktopSteering() ? 'Now tap the right side, or press D or →.' : 'Now tap the right side to paddle on the right.', 'That turns the canoe back to the left.']; } },
-      both: { at: 'top', lines: ['Paddle on both sides at the same moment to go straight.', 'Strokes in sync push the hardest!'] },
-      sync: { at: 'top', lines: ['In sync! Keep paddling together to go faster.'] },
+      both: { at: 'top', lines: ['Paddle on both sides at the same moment to go straight.'] },
       drift: { at: 'top', lines: ['Stop paddling and the river carries you along.'] },
       bank: { at: 'top', lines: ['Bumping the bank slows you down. Paddle on one side to steer away.'] },
       fish: { at: 'top', lines: ['Fish! Each one you paddle over is worth 10 points. Fish are the only way to score.'] },
