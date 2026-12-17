@@ -921,3 +921,9 @@ html:not(.lefty) .sg-pad { left: auto; right: calc(16px + var(--sr)); }
 .zb-level { font: 600 16px var(--display); color: #fff; background: rgba(23, 46, 66, .82); padding: 7px 13px; border-radius: 15px; white-space: nowrap; }
 .zb-retry { pointer-events: auto; height: 42px; padding: 0 16px; border-radius: 21px; background: #fff; color: #17264d; font: 600 16px var(--display); box-shadow: 0 3px 0 #9fbfe8; }
 .zb-note { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(70px + var(--sb)); width: max-content; max-width: calc(100% - 28px); padding: 6px 13px; border-radius: 14px; background: rgba(23, 46, 66, .85); color: #fff; font: 600 15px var(--display); text-align: center; pointer-events: none; }
+@media (max-width: 420px) {   /* narrow phones: Finnish labels are long, so the bar tightens up */
+  .zb-bar { gap: 7px; padding: 0 8px; }
+  .zb-can { width: 23px; height: 23px; }
+  .zb-level { font-size: 14px; padding: 6px 10px; }
+  .zb-retry { padding: 0 12px; font-size: 15px; }
+}
