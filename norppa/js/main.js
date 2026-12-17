@@ -1400,10 +1400,11 @@
   async function coopPick(id) {
     if (PN.GAMES[id].dev && !state.dev) return;
     UI.closeSheet();
+    const lobby = !!(PN.Online && PN.Online.room);                              // owner 17 Dec: the canoe only offers online play when already in an online room
     const fishnet = id === 'fishnet', boat = id === 'canoe';                  // the canoe can also be paddled alone; Stack Co-op is online only (owner, 6 Dec 2026: no two seals on one phone)
-    const html = fishnet ? '<p>' + tr('Work one net together and catch fish. Steer round every rock: one hit ends the round.') + '</p><p class="note">' + tr('Landscape only: turn your phone sideways. Drag your seal, or use A / D and the arrow keys.') + '</p>' : boat ? '<p>' + tr('Two seals paddle one canoe down the river. Paddle together to go fastest.') + '</p><p class="note">' + tr('Online: each of you holds one paddle on your own phone. On your own: you hold both paddles.') + '</p>'
+    const html = fishnet ? '<p>' + tr('Work one net together and catch fish. Steer round every rock: one hit ends the round.') + '</p><p class="note">' + tr('Landscape only: turn your phone sideways. Drag your seal, or use A / D and the arrow keys.') + '</p>' : boat ? '<p>' + tr('Two seals paddle one canoe down the river. Paddle together to go fastest.') + '</p>' + (lobby ? '<p class="note">' + tr('Online: each of you holds one paddle on your own phone. On your own: you hold both paddles.') + '</p>' : '')
       : '<p>' + tr('Two seals take turns building one ice cream together.') + '</p><p class="note">' + tr('Each of you plays on your own phone. Make a room, or join your friend\u2019s.') + '</p>';
-    const acts = [{ label: tr('Play with a friend online'), value: 'online' }];
+    const acts = boat && !lobby ? [] : [{ label: tr('Play with a friend online'), value: 'online' }];
     if (boat) acts.push({ label: tr('Paddle on my own'), value: 'one', cls: 'ghost' });
     if (fishnet) acts.push({ label: tr('Two players on this device'), value: 'one', cls: 'ghost' }, { label: tr('Solo practice'), value: 'solo', cls: 'ghost' });
     acts.push({ label: tr('Not now'), value: 0 });
@@ -1424,8 +1425,8 @@
     if (!co) return '';
     if (co.kind === 'canoe') {                    // Seal Canoe: what the score is made of, and how well the paddles went together
       const line = (a, b) => '<div class="co-row"><b>' + a + '</b><span>' + b + '</span></div>';
-      return '<div class="co-result cn-result">' + (co.online && co.mate ? '<p class="co-total">' + tr('Paddled together with {0}', UI.esc(co.mate)) + '</p>' : '') + line(tr('Distance'), tr('{0} m', co.dist)) + (co.fish ? line(tr('label|Fish'), co.fish) : '') + line(tr('Strokes in sync'), co.syncPct + '%')
-        + line(tr('Longest sync streak'), co.best) + line(tr('Sync bonus'), tr('{0} points', co.syncPts)) + (co.online && co.solo ? '<p class="note">' + tr('Your friend left part way, so you finished on your own.') + '</p>' : '') + '</div>';
+      return '<div class="co-result cn-result">' + (co.online && co.mate ? '<p class="co-total">' + tr('Paddled together with {0}', UI.esc(co.mate)) + '</p>' : '') + line(tr('Distance'), tr('{0} m', co.dist)) + line(tr('label|Fish'), co.fish) + line(tr('Strokes in sync'), co.syncPct + '%')
+        + (co.online && co.solo ? '<p class="note">' + tr('Your friend left part way, so you finished on your own.') + '</p>' : '') + '</div>';
     }
     const esc = UI.esc, row = (p) => '<div class="co-row' + (p === co.me ? ' me' : '') + '"><b>' + esc(co.names[p] || '') + (p === co.me ? ' ' + tr('(you)') : '') + '</b><span>' + tr('{0} scoops', co.pl[p].placed) + '</span><span>' + tr('{0} perfect', co.pl[p].perfect) + '</span></div>';
     return '<div class="co-result"><p class="co-total">' + tr('{0} scoops stacked together', co.layers) + '</p>' + row(0) + row(1)

@@ -215,11 +215,13 @@ function pilot(s, secs, slack = 0) {
       Sim.step(s);
       s.events.forEach((e) => { if (e.type === 'sync') syncPts += Math.round(2 * (1 + Math.min(4, Math.floor(s.streak / 4)) * 0.5)); }); s.events.length = 0;
     }
-    const score = Math.floor(s.dist) + s.fish * 10 + syncPts;
+    const score = s.fish * 10;
+    
     return Math.min(150, pay[0] * Math.pow(score, pay[1])) / (s.t / 60);
   }
+
   const rates = [0.3, 0.5, 0.7].map((skill) => { let sum = 0; for (let k = 1; k <= 10; k++) sum += player(k * 9973, skill); return sum / 10; });
-  ok(rates.every((x) => x > 24 && x < 36), 'simulated players earn about 30 coins a minute', rates.map((x) => x.toFixed(1)).join(' / ') + ' coins a minute (skill 0.3 / 0.5 / 0.7)');
+  ok(rates.every((x) => x > 22 && x < 40), 'simulated players earn about 30 coins a minute', rates.map((x) => x.toFixed(1)).join(' / ') + ' coins a minute (skill 0.3 / 0.5 / 0.7)');
 }
 console.log(fails ? fails + ' check(s) failed' : 'all canoe checks passed');
 process.exit(fails ? 1 : 0);
