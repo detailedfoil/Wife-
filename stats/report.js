@@ -2,7 +2,7 @@
 (function (root) {
   'use strict';
   var DEV_NAMES = { zamboni: 'Zamboni Run', fishnet: 'Fish Net Frenzy', hop: 'Floe Hop (Claude game)', sort: 'Sort the Catch (Claude game)', roundup: 'Pup Roundup (Claude game)' };
-  var NAMES = { ball: 'Nose Ball', shuffle: 'Seal Seat Shuffle', catch: 'Fish Rain', swim: 'Swimmy Seal', stack: 'Ice Cream Stack', puff: 'Puffer Sweeper', toss: 'Snowball Toss', piano: 'Kantele Tiles', type: 'Typing Seal', coffee: 'Coffee Memory', curl: 'Curling Seal', sled: 'Sled Run', bj: 'Blackjack', sauna: 'Sauna (Löyly)', canoe: 'Seal Canoe', stackco: 'Ice Cream Stack Co-op' };
+  var NAMES = { ball: 'Nose Ball', shuffle: 'Seal Seat Shuffle', catch: 'Fish Rain', swim: 'Swimmy Seal', stack: 'Ice Cream Stack', puff: 'Puffer Sweeper', toss: 'Snowball Toss', piano: 'Kantele Tiles', type: 'Typing Seal', coffee: 'Coffee Memory', curl: 'Curling Seal', sled: 'Sled Run', bj: 'Blackjack', sauna: 'Sauna (Löyly)', canoe: 'Seal Canoe', zamboni: 'Zamboni Run', stackco: 'Ice Cream Stack Co-op' };
   /* A developer's test plays of an unreleased game come in as 'dev-<id>' (track.js): listed apart, never balanced. */
   var isDev = function (id) { return /^dev-/.test(String(id)); };
   var name = function (id) { return isDev(id) ? (NAMES[id.slice(4)] || DEV_NAMES[id.slice(4)] || id.slice(4)) + ' (dev test)' : NAMES[id] || id; };
