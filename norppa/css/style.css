@@ -933,8 +933,9 @@ html:not(.lefty) .sg-pad { left: auto; right: calc(16px + var(--sr)); }
 .zb-can { display: block; width: clamp(20px,6.3vw,30px); aspect-ratio: 1; color: #ff503b; filter: drop-shadow(0 2px 0 #071532); transition: transform .2s, opacity .2s; }
 .zb-can svg { width: 100%; height: 100%; display: block; }
 .zb-can.lost { color: #809ab0; opacity: .6; transform: scale(.82); filter: none; }
-.zb-gauge { display: block; position: relative; width: clamp(45px,18vw,118px); height: 17px; border: 2px solid #b0cded; border-radius: 10px; background: #071932; overflow: hidden; }
-.zb-gauge i { display: block; height: 100%; border-radius: 7px; transition: width .15s, background .3s; box-shadow: inset 0 4px 2px #ffffff55,inset 0 -3px 3px #07502566; }
+.zb-on .g-top { flex-wrap: wrap; row-gap: 6px; }
+.zb-gauge { display: block; position: relative; order: 9; flex: 1 0 100%; height: 30px; border: 3px solid #e8f3ff; border-radius: 16px; background: #071932; overflow: hidden; box-shadow: 0 3px 0 #0715328c, 0 0 0 2px #0a2a5299; }   /* a big bar across the screen under the top pills (owner, 17 Dec: the small one was easy to miss) */
+.zb-gauge i { display: block; height: 100%; border-radius: 12px; transition: width .15s, background .3s; box-shadow: inset 0 4px 2px #ffffff55,inset 0 -3px 3px #07502566; }
 .zb-gauge::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(to right,transparent 0 calc(20% - 2px),#08234677 calc(20% - 2px) 20%); }
 .zb-level { font: 600 clamp(13px,3.65vw,18px)/1.16 var(--display); color: #fff; text-align: center; text-wrap: balance; }
 .zb-retry { pointer-events: auto; min-height: 38px; padding: 0 13px; border-radius: 20px; background: linear-gradient(#fff,#c8e6ff); color: #102c59; font: 600 15px var(--display); box-shadow: 0 2px 0 #6992c2; }
@@ -944,7 +945,6 @@ html:not(.lefty) .sg-pad { left: auto; right: calc(16px + var(--sr)); }
 @media(max-width: 374px) {
   .zb-on .g-pill { gap: 4px; font-size: 12px; padding: 0 7px; }
   .zb-on .g-pill b { font-size: 16px; }
-  .zb-gauge { width: 13vw; }
   .zb-retry { padding: 0 9px; font-size: 13px; }
 }
 @media(max-height: 520px) {
@@ -952,5 +952,7 @@ html:not(.lefty) .sg-pad { left: auto; right: calc(16px + var(--sr)); }
   .zb-on .g-pill, .zb-on .g-top .round { height: 34px; }
   .zb-bar { bottom: calc(6px + var(--sb)); padding-block: 2px; }
   .zb-retry { min-height: 32px; }
+  .zb-on .g-top { row-gap: 4px; }
+  .zb-gauge { height: 20px; border-width: 2px; }
   .zb-level { font-size: 15px; }
 }
