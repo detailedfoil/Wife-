@@ -82,6 +82,7 @@ function main() {
   const edits = {};   // id -> { a, joyMul, len }
 
   (snap.per_game || []).forEach((g) => {
+    if (/^dev-/.test(g.game)) return;   // a developer's test plays of an unreleased game: never balanced
     const def = games[g.game];
     if (!def || !def.pay || RULE.skip.indexOf(g.game) >= 0) return;
     const row = { id: g.game, title: def.title, players: g.players, plays: g.plays, notes: [] };

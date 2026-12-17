@@ -1,7 +1,7 @@
 /* Pikku Norppa: anonymous play stats.
    Sends small events (a game ended, a visit started or ended, a game unlocked, something bought, a play that was blocked, an error) to a
    Supabase table so the owner can see which games are played, for how long, what they pay, and how the game is paced. Each device gets a random id; there is no name, email or anything personal. It can be switched off in Settings
-   (state.settings.stats). Only public seal-game plays are recorded in Dev Mode, nothing runs on localhost, and offline events wait to send. */
+   (state.settings.stats). Only seal-game plays are recorded in Dev Mode (unreleased games under a 'dev-' name), nothing runs on localhost, and offline events wait to send. */
 (function (PN) {
   'use strict';
   const URL = 'https://kmkmtkjjlebqdmhsfewx.supabase.co';
@@ -139,14 +139,23 @@
     /* A game finished (or was given up): how long it was played, the score, and what it did: coins paid, happiness change, energy used,
        her taste for the game, the happy bonus and the muck penalty (percent). Those last ones are for balancing the games. */
     game(id, gaveUp, secs, score, r, fps, info, mum) {
-      if (mum || !publicGame(id)) return;   // exclude Easy Mode and unreleased games, even for ordinary co-op guests
+      if (mum) return;   // Easy Mode is never recorded
+      const st = state();
+      if (!publicGame(id)) {
+        // An unreleased game is recorded only for a developer testing it on the seal (not the DLC), under its own name ('dev-zamboni'),
+        // so the owner can see what it pays; the stats page lists it apart and the weekly balancer never touches it.
+        // 'full' in info marks plays made with "Keep all stats full" on (her happiness, and so the happy bonus, was at its top).
+        if (!st || !st.dev || !PN.GAMES || !PN.GAMES[id] || !PN.GAMES[id].dev || (PN.Theme && PN.Theme.geezer)) return;
+        if (st.settings && st.settings.statsFull) info = (info ? info + ' ' : '') + 'full';
+        id = 'dev-' + id;
+      }
       if (gaveUp && !(secs >= 1)) return;
       r = r || {};
       const whole = (n) => (isFinite(n) ? Math.round(n) : null);
       add(gaveUp ? 'game_quit' : 'game_end', {
         game: String(id).slice(0, 32), duration_sec: int(secs), score: int(score), coins: int(r.coins),
         joy: whole(r.joy), energy: int(r.tired), taste: whole(r.taste), bonus: int(r.happy), muck: int(r.muck),
-        level: state() && state().dev ? null : levelOf(), fps: int(fps), info: info ? String(info).slice(0, 32) : null, mum: mum ? 1 : 0,
+        level: st && st.dev ? null : levelOf(), fps: int(fps), info: info ? String(info).slice(0, 32) : null, mum: mum ? 1 : 0,
       }, true);
     },
     /* A game was bought. */
