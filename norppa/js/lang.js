@@ -48,6 +48,15 @@
     'The crates have moved! Every few fish they swap, so watch the pictures, not the places.': 'Laatikot liikkuivat! Ne vaihtavat paikkaa muutaman kalan välein, joten katso kuvia, älä paikkoja.',
     'A golden fish! It goes in any crate and is worth three.': 'Kultakala! Sen voi laittaa mihin tahansa laatikkoon, ja se on kolmen arvoinen.',
     'Five in a row: every fish now counts double. Ten in a row is x3, fifteen is x4.': 'Viisi putkeen: jokainen kala on nyt tuplasti arvokas. Kymmenen putkeen on x3, viisitoista x4.',
+    /* Pup Roundup */
+    'Pup Roundup': 'Kuuttien paimennus',
+    'Drag to move {0}. The pups shy away, so herd them into the den. Mind the ice holes!': 'Vedä sormella, niin {0} liikkuu. Kuutit väistävät, joten paimenna ne pesään. Varo avantoja!',
+    'All home! +{0}': 'Kaikki kotona! +{0}',
+    'Put your finger down and drag: {seal} follows it. The pups shy away from {seal}.': 'Laita sormi ruudulle ja vedä: norppa seuraa sitä. Kuutit väistävät norppaa.',
+    'Herd them up through the doorway into the den at the top.': 'Paimenna ne oviaukosta ylhäällä olevaan pesään.',
+    'One home! Bring the whole litter in for 2 extra points, then a bigger litter comes out.': 'Yksi kotona! Tuo koko poikue sisään, niin saat 2 lisäpistettä, ja sitten tulee isompi poikue.',
+    'Ice holes! A pup that slides into one pops up somewhere else, so steer them round.': 'Avantoja! Avantoon liukuva kuutti putkahtaa esiin muualla, joten ohjaa ne kiertämään.',
+    'Splash! The pups slide on the ice, so push gently near the holes.': 'Molskis! Kuutit liukuvat jäällä, joten työnnä varovasti avantojen lähellä.',
     /* ---------- Zamboni Run (developer mode, 15 Dec 2026) ---------- */
     'Zamboni Run': 'Jäänhoitokierros',
     'Drive the ice machine over every rough square. The rinks never stop, but the spare fuel shrinks.': 'Aja jäänhoitokoneella jokaisen karhean ruudun yli. Kenttiä tulee loputtomasti, mutta varapolttoaine vähenee.',
