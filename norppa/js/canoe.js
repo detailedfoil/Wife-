@@ -113,7 +113,7 @@
     }
     return {
       cx, hw, safe, seg, SEG,
-      cur: (y) => blend(Math.max(0, y), 'cur') + RUSH(y),
+      cur: (y) => { y = Math.max(300, y); return blend(y, 'cur') + RUSH(y); },   // owner 17 Dec: the river starts at the speed it has at 300 m
       curBand: (y) => blend(Math.max(0, y), 'cur'),  // the band's own current, without the build-up (for the look of the water)
       band: (y) => bandAt(Math.max(0, y)),
       dir(y) { const d = at(xs, y + 1) - at(xs, y - 1), n = Math.hypot(d, 2); return [d / n, 2 / n]; },   // downstream, as [x, y]
@@ -127,8 +127,8 @@
      Water drag works on the speed through the water (the current moves the water), and is far stronger sideways than forward
      (the keel), which is what makes the canoe carve round a turn instead of skidding. */
   const C = {
-    STEP: 1 / 60, COOL: 0.15, RECOVER: 0.55, POWER: 0.28, THRUST: 1.38, LONE: 0.85, SYNC: 1.35, TURN: 1.6, SIDE: 1.3, WIN: 0.13,
-    KF: 0.42, KQ: 0.0175, KL: 3.2, KW: 2.3, HALF: 1.4, BEAM: 0.42,
+    STEP: 1 / 60, COOL: 0.15, RECOVER: 0.55, POWER: 0.28, THRUST: 1.38, LONE: 0.85, SYNC: 1.35, TURN: 1.6, SIDE: 2.6, WIN: 0.13,
+    KF: 0.42, KQ: 0.0175, KL: 3.2, CARVE: 8, KW: 2.3, HALF: 1.4, BEAM: 0.42,
   };
   function make(seed, opts) {
     opts = opts || {};
@@ -205,7 +205,14 @@
     if (s.h > PI) s.h -= 2 * PI; else if (s.h < -PI) s.h += 2 * PI;
     fx = Math.sin(s.h); fy = Math.cos(s.h);
     const cur = R.cur(s.y), ux = d[0] * cur, uy = d[1] * cur;
-    const rx = s.vx - ux, ry = s.vy - uy;
+    let rx = s.vx - ux, ry = s.vy - uy;
+    { // owner 17 Dec: the keel carves, so speed through the water swings round to where the bow points (a turn moves the canoe across, not just spins it)
+      const sp = Math.hypot(rx, ry);
+      if (sp > 0.05) {
+        let a = Math.atan2(rx, ry), e = Math.atan2(Math.sin(s.h - a), Math.cos(s.h - a));
+        if (Math.abs(e) < 1.4 && Math.abs(rel) < 1.1) { a += e * Math.min(1, C.CARVE * dt); rx = Math.sin(a) * sp; ry = Math.cos(a) * sp; s.vx = ux + rx; s.vy = uy + ry; }
+      }
+    }
     const rf = rx * fx + ry * fy, rl = rx * fy - ry * fx;              // through the water: forward, and sideways (to the right)
     const af = C.KF * rf + C.KQ * rf * Math.abs(rf), al = C.KL * rl;
     s.vx -= (fx * af + fy * al) * dt; s.vy -= (fy * af - fx * al) * dt;
@@ -330,6 +337,112 @@
       t.wrapS = t.wrapT = T.RepeatWrapping;
       return t;
     }
+    // Water coordinates are measured along the river and across its width.
+    // Use fixed metre rows so moving the camera never drags the texture.
+    let anchor = null, arc = 0;
+    const ROWS = 136, breakers = [];
+    function riverSurface(R, y, dt) {
+      const base = Math.floor(y) - 32;
+      if (base !== anchor) {
+        const distance = i => Math.hypot(1, R.cx(i + 1) - R.cx(i));
+        if (anchor == null || Math.abs(base - anchor) > ROWS) { anchor = base; arc = 0; }
+        while (anchor < base) arc += distance(anchor++);
+        while (anchor > base) arc -= distance(--anchor);
+        const { position, uv } = water.geometry.attributes;
+        let along = arc;
+        for (let j = 0; j <= ROWS; j++) {
+          const at = base + j, centre = R.cx(at), width = R.hw(at);
+          const row = 2 * (ROWS - j);
+          // PlaneGeometry's local +Y points downstream after the X rotation.
+          for (let i = 0; i < 2; i++) {
+            const side = i ? 1 : -1;
+            position.setXYZ(row + i, centre + side * width * 1.4, j, 0);
+            uv.setXY(row + i, side, along / 7);
+          }
+          along += distance(at);
+        }
+        water.position.z = -base;
+        position.needsUpdate = uv.needsUpdate = true;
+      }
+      flow = (flow + R.cur(y) * dt) % 7;
+      water.material.map.offset.y = -flow / 7;
+    }
+
+    // The lip breaks first on the bank opposite the push. A sloping front
+    // sweeps across the channel, meeting the canoe at the existing event.
+    const SLICES = 64, drop = new T.Object3D();
+    let sprayGeo, sprayMat;
+    const profile = [
+      // metres from lip, height, colour
+      [-1.65, 0, 0x5399ac], [-1.05, .065, 0x3289a2], [-.52, .23, 0x18829f],
+      [-.25, .55, 0x34bfd0], [-.14, .76, 0xa5f3ef], [-.08, .84, 0xffffff],
+      [.08, .87, 0xffffff], [.24, .73, 0xcbf9ff], [.45, .46, 0x52c2cf],
+      [.78, .24, 0x78d8db], [1.6, 0, 0x5399ac],
+    ].map(([offset, height, colour]) => ({offset, height, colour: new T.Color(colour)}));
+    function buildBreaker(sc) {
+      if (!sprayGeo) {
+        sprayGeo = new T.IcosahedronGeometry(1, 0);
+        sprayMat = notInBoat(new T.MeshBasicMaterial({color: 0xefffff}));
+      }
+      const geo = new T.PlaneGeometry(1, 1, SLICES, profile.length - 1);
+      const colors = new T.BufferAttribute(new Float32Array(geo.attributes.position.count * 3), 3);
+      geo.setAttribute('color', colors);
+      const mat = notInBoat(new T.MeshBasicMaterial({ vertexColors: true, transparent: true,
+        depthWrite: false, side: T.DoubleSide }));
+      const mesh = new T.Mesh(geo, mat);
+      mesh.visible = false; mesh.frustumCulled = false; mesh.renderOrder = 3;
+      sc.add(mesh);
+      const spray = new T.InstancedMesh(sprayGeo, sprayMat, SLICES);
+      spray.frustumCulled = false;
+      mesh.add(spray);
+      breakers.push(mesh);
+    }
+    function drawBreakers(R, y, x, heading) {
+      const fx = Math.sin(heading), fy = Math.cos(heading);
+      let count = 0;
+      for (let i = Math.floor((y - 6) / SEG); i <= Math.floor((y + 25) / SEG); i++) {
+        const wave = R.seg(i).wave;
+        if (!wave) continue;
+        const gap = wave.y - y;
+        if (gap < -6 || gap > 25 || (wave.done && gap > .5)) continue;
+        const mesh = breakers[count++], {position, color} = mesh.geometry.attributes;
+        const strength = smooth(0, 9, 25 - gap) * smooth(0, 6, gap + 6);
+        mesh.visible = true;
+        const spray = mesh.children[0];
+        spray.count = 0;
+        mesh.material.opacity = strength * .94;
+        const lateral = clamp((x - R.cx(y)) / R.hw(y), -1, 1);
+        const front = wave.y + gap * .33 - wave.side * lateral * 1.6 * (1 - smooth(0, 7, Math.abs(gap)));
+        for (let j = 0; j <= SLICES; j++) {
+          const u = j * 2 / SLICES - 1, across = u * wave.side;
+          const ripple = Math.sin(16 * across - clock * 6) + .48 * Math.sin(39 * across - clock * 9);
+          const crest = front + across * 1.6 + .1 * ripple;
+          // Split the crest at the hull even on devices without a stencil buffer.
+          const dx = R.cx(crest) + u * R.hw(crest) - x, dy = crest - y;
+          const reach = Math.max(0, Math.abs(dx * fx + dy * fy) - 1.25);
+          const clear = smooth(.55, 1.45, Math.hypot(dx * fy - dy * fx, reach));
+          const height = clear * strength * (1 - .24 * across + .09 * ripple) * smooth(0, .16, 1 - Math.abs(u));
+          if (height > .1 && j % 3 !== 0) {
+            const t = (clock * 2.3 + j * .618) % 1;
+            drop.position.set(x + dx + wave.side * t * .26, height * (.82 + 1.35 * t * (1 - t)), -crest + t * .35);
+            drop.scale.setScalar(height * Math.sin(t * PI) * (.026 + .024 * Math.sin(j * 8) ** 2));
+            drop.updateMatrix();
+            spray.setMatrixAt(spray.count++, drop.matrix);
+          }
+          for (let k = 0; k < profile.length; k++) {
+            const p = profile[k], n = k * (SLICES + 1) + j;
+            const at = crest + p.offset * (1 + ripple * .18);
+            position.setXYZ(n, R.cx(at) + u * R.hw(at), -.032 + height * p.height, -at);
+            const froth = (k === 4 || k === 7) ? smooth(-.6, 1, ripple) : 0;
+            color.setXYZ(n, lerp(p.colour.r, 1, froth), lerp(p.colour.g, 1, froth), lerp(p.colour.b, 1, froth));
+          }
+        }
+        spray.instanceMatrix.needsUpdate = true;
+        position.needsUpdate = color.needsUpdate = true;
+      }
+      while (count < breakers.length) breakers[count++].visible = false;
+    }
+
     function plankTex(outside) {
       return U.tex(256, 256, (c, w, h) => {
         const r = U.rng(outside ? 77 : 78);
@@ -662,6 +775,10 @@
         if (r.life <= 0) return;
         r.life -= dt;
         if (r.life <= 0) { r.m.visible = false; return; }
+        const at = -r.m.position.z, R = sim.river;
+        const travel = R.cur(at) * R.dir(at)[1] * dt;
+        r.m.position.x += R.cx(at + travel) - R.cx(at);
+        r.m.position.z -= travel;
         const k = 1 - r.life / r.max, e = 1 - Math.pow(1 - k, 2.2);
         r.m.scale.setScalar(lerp(r.r0, r.r1, e)); r.m.material.opacity = r.op * (1 - k);
       });
@@ -672,9 +789,11 @@
       view = k3.stage('#9fcbe4', '#eef5f8', { ground: 0xcfe0ea, hemi: 2.0, key: 1.35 });
       const sc = view.scene;
       sc.fog = new T.Fog(0xe6eff4, 30, 95);
-      const map = waterTex(); map.repeat.set(140 / 7, 140 / 7);
-      water = U.mesh(new T.PlaneGeometry(140, 140), notInBoat(new T.MeshStandardMaterial({ map, roughness: 0.32, metalness: 0.05 })), 0, -0.03, 0);
-      water.rotation.x = -PI / 2; water.renderOrder = 2; sc.add(water);
+      const map = waterTex();
+      water = U.mesh(new T.PlaneGeometry(1, 1, 1, ROWS), notInBoat(new T.MeshStandardMaterial({ map, roughness: 0.32, metalness: 0.05 })), 0, -0.03, 0);
+      water.rotation.x = -PI / 2; water.renderOrder = 2; water.frustumCulled = false; sc.add(water);
+      // At most three wave midpoints fit in the 31 m preview window.
+      for (let i = 0; i < 3; i++) buildBreaker(sc);
       bankMat = U.mat(0xffffff, { vertexColors: true, roughness: 1 });
       boat = buildBoat(); sc.add(boat);
       puffs = k3.Puffs(sc, 90, 0xf4fbff, 0.95);
@@ -884,7 +1003,7 @@
       rollV += (-28 * roll - 4.5 * rollV) * dt; roll += rollV * dt;
       pitch = U.damp(pitch, 0, 3, dt);
       // water in the boat: dry while she sails, and it floods in when she crashes (and she settles lower)
-      const lost = sim.over ? 3 : 0, want = [-0.3, -0.12, -0.06, -0.02][lost];
+      const lost = sim.over ? 3 : Math.max(0, Math.min(3, 3 - sim.lives)), want = [-0.3, -0.09, 0.04, 0.08][lost];   // owner 17 Dec: one hit half full, two almost full, three sinks
       const B = bilge.userData;
       B.y = U.damp(B.y, want, 2.5, dt);
       bilge.visible = B.y > -0.255;
@@ -902,7 +1021,7 @@
         v1.set(side * bw(u) * 0.7, B.y + 0.02, u * LEN / 2); bilge.parent.localToWorld(v1);
         puffs.emit(v1.x, v1.y, v1.z, 2 + lost, 0.7, 0.035, 0.35, 5);
       }
-      sink = U.damp(sink, sim.over ? 0.12 : lost * 0.035, 2, dt);
+      sink = U.damp(sink, sim.over ? 0.75 : lost * 0.04, sim.over ? 3 : 2, dt);   // the third hit sends her under
       boat.position.set(x, 0.015 * Math.sin(clock * 2.1) - sink, -y);
       boat.rotation.set(pitch + 0.012 * Math.sin(clock * 1.7), PI - h, roll + 0.018 * Math.sin(clock * 1.3));
       shadow.position.x = x; shadow.position.z = -y; shadow.rotation.z = h;
@@ -939,13 +1058,10 @@
       }
       stepRings(dt);
       puffs.update(dt);
-      // the water keeps its place on the ground while it follows the camera, and flows downstream
-      flow += cur * dt;
-      water.position.set(cam.x, -0.03, cam.z - 20);
-      const tile = 7, m = water.material.map;
-      m.offset.x = water.position.x / tile; m.offset.y = -water.position.z / tile - flow / tile;
+      riverSurface(R, y, dt);
       syncChunks();
       syncThings();
+      drawBreakers(R, y, x, h);
       boat.visible = !(sim.imm > 0 && Math.floor(clock * 10) % 2);   // blinking while safe after a hit
       aim(dt, x, y);
     }
@@ -976,7 +1092,7 @@
         net = vs && vs.coop ? { host: !vs.me, pad: vs.me ? 1 : 0, name: vs.name || '', friend: vs.friend || null, solo: false, fishOut: [], sunkOut: [], offs: [], snapT: 0, heard: 0, jump: 0, mateEl: null } : null;
         sim = Sim.make(seed, net ? { win: SYNC_WIN_ONLINE, ghost: !net.host } : null);
         acc = 0; going = false; clock = 0; roll = rollV = pitch = 0; idle = 0; syncPts = 0; shown = ''; wakeT = 0;
-        band = 0; flow = 0; cam.ready = false; tut = { left: 0, right: 0, both: false };
+        band = 0; flow = 0; anchor = null; cam.ready = false; tut = { left: 0, right: 0, both: false };
         anim[0] = { t: 9, entered: true, out: true }; anim[1] = { t: 9, entered: true, out: true };
         clearChunks(); rings.forEach((r) => { r.life = 0; r.m.visible = false; }); puffs.clear();
         if (net) { seat(net.pad, 'me'); seat(1 - net.pad, net.friend); } else { seat(0, 'me'); seat(1, null); }

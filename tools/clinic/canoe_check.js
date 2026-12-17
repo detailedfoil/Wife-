@@ -102,17 +102,23 @@ const paddle = (p, secs, pads, period = 550) => p.evaluate(([secs, pads, period]
   const d1 = await sim(a);
   check('with no paddling the canoe keeps drifting downstream', d1.y > d0.y + 1, (d1.y - d0.y).toFixed(1) + ' m in 3 s');
   check('3 hearts on screen (owner 17 Dec)', await a.evaluate(() => document.querySelectorAll('.cn-lives i.on').length === 3 && PN.Games.ext.canoe.peek().lives === 3));
+  // the water in the boat by lives left (owner 17 Dec: one hit half full, two almost full)
+  await a.evaluate(() => PN.Games.ext.canoe.camTest({ D: 4.2, elev: 0.75 }));
+  for (const [L, n] of [[3, '0_dry'], [2, '1_half'], [1, '2_almost']]) { await a.evaluate((L) => { PN.Games.ext.canoe.peek().lives = L; }, L); await paddle(a, 2.2, [0, 1]); await shot(a, 'canoe_water_' + n); }
+  await a.evaluate(() => { PN.Games.ext.canoe.peek().lives = 3; PN.Games.ext.canoe.camTest(null); });
   // jump ahead to the stretch with logs, rocks and ice (a test shortcut), then paddle blind until the first crash
   await a.evaluate(() => { const s = PN.Games.ext.canoe.peek(), y = 330; s.y = s.prev.y = y; s.x = s.prev.x = s.river.safe(y); s.h = s.prev.h = 0; s.vx = 0; s.vy = 4; });
   await a.waitForTimeout(1500);
   const things = await a.evaluate(() => { const s = PN.Games.ext.canoe.peek(); let o = 0, f = 0; for (let i = 27; i < 36; i++) { const g = s.river.seg(i); o += g.obs.length; f += g.fish.length; } return { o, f }; });
   check('logs, rocks and ice ahead in the obstacle stretch', things.o >= 6, JSON.stringify(things));
   await shot(a, 'canoe_obstacles');
-  let lostShot = false;
+  let lostShot = false, shots2 = false;
   for (let i = 0; i < 90; i++) {
     await paddle(a, 1, [0, 1]);
     const st = await a.evaluate(() => { const s = PN.Games.ext.canoe.peek(); return { lives: s.lives, over: s.over, imm: s.imm }; });
-    if (!lostShot && st.lives < 3) { lostShot = true; await shot(a, 'canoe_hit'); }
+    if (!lostShot && st.lives < 3) { lostShot = true; await a.waitForTimeout(900); await shot(a, 'canoe_hit'); }
+    if (st.lives === 1 && !shots2) { shots2 = true; await a.waitForTimeout(900); await shot(a, 'canoe_hit2'); }
+    if (st.over) { await a.evaluate(() => PN.Games.ext.canoe.camTest({ D: 4.2, elev: 0.75 })); await a.waitForTimeout(700); await shot(a, 'canoe_water_3_sinks'); }
     if (st.over) break;
   }
   const end = await sim(a);

@@ -50,4 +50,5 @@ const rep = require('../../stats/report.js');
 const txt = rep.summary({ generated: 'x', per_game: [{ game: 'ball', plays: 50, players: 12, coins_per_min: 30 }, { game: 'dev-zamboni', plays: 3, players: 1, coins_per_min: 41 }] });
 ok(rep.name('dev-zamboni') === 'Zamboni Run (dev test)', 'stats name');
 ok(/DEVELOPER TEST PLAYS[^]*Zamboni Run \(dev test\)/.test(txt) && txt.indexOf('Zamboni') > txt.indexOf('DEVELOPER'), 'report lists dev plays apart');
-process.exit(fails ? 1 : 0);
+// run on its own it exits with the result; required from test.cjs it must not end the run, or every check after it is skipped
+if (require.main === module) process.exit(fails ? 1 : 0); else if (fails) throw new Error(fails + ' dev play-stats checks failed');
