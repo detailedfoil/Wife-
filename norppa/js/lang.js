@@ -1303,6 +1303,7 @@
     'Reset to before developer mode': 'Palauta tila ennen kehittäjätilaa',
     'Put back the save from just before developer mode was turned on.': 'Palauttaa tallennuksen, joka oli juuri ennen kehittäjätilan käynnistämistä.',
     'Fill energy': 'Täytä energia',
+    'Keep all stats full': 'Pidä kaikki mittarit täynnä', 'Hunger, happiness, energy and cleanliness stay full all the time, for testing.': 'Nälkä, ilo, energia ja puhtaus pysyvät koko ajan täynnä testausta varten.',
     'Pull {0} out of the sauna when the heat is just right.': 'Nosta {0} ulos saunasta, kun löyly on juuri sopiva.',
     'Hold {seal} by the head. When the bar is on the gold line, drag down out of the sauna and into the ice hole.': 'Pidä hänestä kiinni päästä. Kun palkki on kultaisella viivalla, vedä hänet alas saunasta avantoon.',
     'Down into the ice hole with {seal}!': 'Avantoon hänet!',
