@@ -186,7 +186,7 @@
   const G = PN.Games, K = G.kit, A = PN.Audio, tr = PN.L, Z = PN.Zamboni;
   let view = null, box = null, cv = null, cx = null, bar = null, cansEl = null, levelEl = null, retryEl = null;
   let st = null, tier = 0, played = 0, cans = HEARTS, score = 0, mode = 'idle', wait = 0, rows = null, tut = false;
-  let sol = null, shown = 0, noteEl = null, lay = null, drag = false, mx = 0, my = 0, face = 0, clock = 0, firstMove = false, sawClean = false;
+  let sol = null, replay = null, shown = 0, noteEl = null, lay = null, drag = false, mx = 0, my = 0, face = 0, clock = 0, firstMove = false, sawClean = false;
   /* A jerry can: a life. */
   const CAN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2.5h6.5l1.6 2H18a2 2 0 0 1 2 2V20a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7.8L7 4.5z" fill="currentColor" stroke="#4a1f1a" stroke-width="1.2" stroke-linejoin="round"/>'
     + '<path d="M8.5 4.5h4" stroke="#4a1f1a" stroke-width="1.6" stroke-linecap="round"/><path d="M7.5 10.5l9 8m0-8l-9 8" stroke="rgba(0,0,0,.28)" stroke-width="1.6"/><rect x="16" y="1.5" width="3" height="3.5" rx=".8" fill="#f3d36b" stroke="#4a1f1a" stroke-width=".9"/></svg>';
@@ -207,10 +207,11 @@
     box.innerHTML = '<canvas></canvas><div class="zb-bar"><span class="zb-cans"></span><span class="zb-level"></span><button type="button" class="zb-retry"></button></div><div class="zb-note" hidden></div>';
     document.getElementById('gamehud').appendChild(box);
     cv = box.querySelector('canvas'); cx = cv.getContext('2d'); noteEl = box.querySelector('.zb-note');
-    // a tap anywhere (but the top bar) after the green route has been up a moment brings the next rink
+    // a tap anywhere (but the top bar) skips the replay of the green route
     window.addEventListener('pointerdown', (e) => {
-      if (mode !== 'show' || shown < 0.6 || (e.target && e.target.closest && e.target.closest('.g-top'))) return;
-      A.play('tap'); begin('swap');
+      if (mode !== 'replay' || shown < 0.4 || (e.target && e.target.closest && e.target.closest('.g-top'))) return;
+      while (replay.i < sol.length - 1) replayStep();
+      end();
     });
     bar = box.querySelector('.zb-bar'); cansEl = box.querySelector('.zb-cans'); levelEl = box.querySelector('.zb-level'); retryEl = box.querySelector('.zb-retry');
     retryEl.addEventListener('click', () => { if (mode === 'drive' && st && st.route.length > 1) { A.play('tap'); lose(tr('Try again!')); } });
@@ -280,20 +281,37 @@
   function lose(text) {
     cans--; paintBar();
     A.play('nope'); K.big(text, 1);
-    if (st.state === 'empty') { const s = solve(st.r, null); sol = s.ok ? s.path : null; }   // out of fuel: show a route that works
-    if (cans <= 0) { mode = 'over'; K.result(score); K.over(tr('Out of jerry cans')); return; }
-    if (sol) { mode = 'show'; shown = 0; note(tr('The green line is a route that works. Tap to go on.')); K.beat('lost'); return; }
-    mode = 'lost'; wait = 0.9;
+    if (cans <= 0) {
+      // the last jerry can went on an empty tank: before the run ends, the machine drives a route that works, in green (owner, 17 Dec)
+      const s = st.state === 'empty' ? solve(st.r, null) : null;
+      if (s && s.ok) {
+        sol = s.path; st = run(rows, G.mumMode, rows === TUTORIAL ? 0 : tier - 1); K.time(st.fuel); paintGauge();
+        replay = { i: 0, t: 0, every: Math.min(0.18, Math.max(0.07, 3 / sol.length)), hold: 0 };
+        mode = 'replay'; shown = 0; note(tr('Here is a route that works. Tap to skip.'));
+        return;
+      }
+      end(); return;
+    }
+    mode = 'lost'; wait = 0.9;   // the same rink comes back for another go
+    K.beat('lost');
+  }
+  function end() { mode = 'over'; K.result(score); K.over(tr('Out of jerry cans')); }
+  /* One step of the replay: the machine drives the next square of the green route. Quiet, and it scores nothing. */
+  function replayStep() {
+    const from = st.at, j = sol[++replay.i];
+    st.drive(j); K.time(st.fuel); paintGauge();
+    const w = st.r.w, dx = (j % w) - (from % w), dy = Math.floor(j / w) - Math.floor(from / w);
+    face = lay && lay.side ? Math.atan2(dx, dy) : Math.atan2(dy, dx);
   }
   function begin(again) {
     if (again !== true) {
       if (tut && !played) rows = TUTORIAL;
       else {
-        if (again !== 'swap') tier++;   // so tier is now the number of this rink, 1, 2, 3... (after a lost try a new rink of the same size comes)
+        tier++;   // so tier is now the number of this rink, 1, 2, 3...
         rows = make(tier - 1);   // the size stops growing at the last of SHAPES (7 x 9); after that only the spare fuel shrinks
       }
     }
-    st = run(rows, G.mumMode, rows === TUTORIAL ? 0 : tier - 1); mode = 'drive'; lay = null; drag = false; sol = null; note('');
+    st = run(rows, G.mumMode, rows === TUTORIAL ? 0 : tier - 1); mode = 'drive'; lay = null; drag = false; sol = null; replay = null; note('');
     face = -Math.PI / 2;
     K.time(st.fuel); paintGauge(); paintBar(); layout();
     const p = spot(st.at); mx = p.x; my = p.y;
@@ -354,14 +372,13 @@
     c.beginPath();
     st.route.forEach((i, k) => { const p = spot(i); if (k) c.lineTo(p.x + t / 2, p.y + t / 2); else c.moveTo(p.x + t / 2, p.y + t / 2); });
     c.stroke();
-    // after running out: one route that works, in green, numbered from the machine's parking spot
-    if (sol) {
+    // the run is over on an empty tank: the route that works, in green, as far as the replay has driven it
+    if (sol && replay) {
       c.strokeStyle = 'rgba(40,190,95,.85)'; c.lineWidth = Math.max(4, t * 0.2);
       c.beginPath();
-      sol.forEach((i, k) => { const p = spot(i); if (k) c.lineTo(p.x + t / 2, p.y + t / 2); else c.moveTo(p.x + t / 2, p.y + t / 2); });
+      sol.slice(0, replay.i + 1).forEach((i, k) => { const p = spot(i); if (k) c.lineTo(p.x + t / 2, p.y + t / 2); else c.moveTo(p.x + t / 2, p.y + t / 2); });
+      c.lineTo(mx + t / 2, my + t / 2);
       c.stroke();
-      const e = spot(sol[sol.length - 1]); c.fillStyle = 'rgba(40,190,95,.95)';
-      c.beginPath(); c.arc(e.x + t / 2, e.y + t / 2, t * 0.16, 0, 7); c.fill();
     }
     // the squares it can drive onto next
     if (mode === 'drive') {
@@ -418,7 +435,11 @@
       layout();
       const p = spot(st.at), k = 1 - Math.exp(-dt * 18);
       mx += (p.x - mx) * k; my += (p.y - my) * k;
-      if (playing && mode === 'show') shown += dt;
+      if (playing && mode === 'replay') {
+        shown += dt; replay.t += dt;
+        while (replay.i < sol.length - 1 && replay.t >= replay.every) { replay.t -= replay.every; replayStep(); }
+        if (replay.i >= sol.length - 1 && (replay.hold += dt) > 0.9) end();
+      }
       if (playing && (mode === 'won' || mode === 'lost')) {   // not while a tutorial card is up
         wait -= dt;
         if (wait <= 0) {
@@ -435,7 +456,7 @@
       start: { do: 'tap', target: '#zbBoard canvas', demo: 'swipe', at: 'top', lines: ['Put your finger on the Zamboni and drag to drive it.', 'Drive over every rough square to make the ice smooth.'] },
       fuel: { do: 'tap', at: 'top', lines: ['Every square you drive onto uses one fuel, even ice that is already smooth.', 'There is only a little spare, so plan a route that never goes over the same square twice. Tap anywhere to go on.'] },
       clean: { do: 'tap', at: 'top', lines: ['All smooth! Each rink is worth a point, plus one for every drop of fuel left over.', 'The rinks never stop, but the spare fuel shrinks. Run the tank dry, or tap Retry, and you lose a jerry can. Three jerry cans, then the run is over. Tap anywhere to go on.'] },
-      lost: { do: 'tap', at: 'top', lines: ['Out of fuel! The green line shows a route that works. A new rink of the same size comes next.', 'Tap anywhere to go on.'] },
+      lost: { do: 'tap', at: 'top', lines: ['Out of fuel! The same rink comes back, so try a different route.', 'Tap anywhere to go on.'] },
     },
   });
 })(typeof window !== 'undefined' ? (window.PN = window.PN || {}) : globalThis.PN = globalThis.PN || {});

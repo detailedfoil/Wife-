@@ -36,8 +36,14 @@ require('fs').mkdirSync(require('path').dirname(OUT), { recursive: true });
     const s = await pk(); const a = s.at; path = await route();
     for (let k = 0; k < 60 && (await pk()).mode === 'drive'; k++) { const p = await at(k % 2 ? a : path[1]); await page.mouse.click(p.x, p.y); await page.waitForTimeout(60); }
     await page.waitForTimeout(1300); await shot('5_out_of_fuel');
-    await page.mouse.click(5, H / 2); await page.waitForTimeout(900); await shot('6_solution');
-    await page.mouse.click(5, H / 2); await page.waitForTimeout(600); await shot('7_new_rink');
+    await page.mouse.click(5, H / 2); await page.waitForTimeout(1200); await shot('6_same_rink_back');
+    // burn the last two jerry cans the same way: the last one brings the replay of a route that works
+    for (let c = 0; c < 2; c++) {
+      await page.evaluate(() => { const e = PN.Games.ext.zamboni, p = e.peek(), Z = PN.Zamboni, r = Z.parse(p.rows), a = p.at, b = Z.next(r, a)[0]; for (let k = 0; k < 200 && e.peek().mode === 'drive'; k++) e.drive(k % 2 ? a : b); });
+      await page.waitForTimeout(1300);
+    }
+    await page.screenshot({ path: OUT + '7_replay_mid.png' }); console.log('shot 7_replay_mid', (await pk()).mode);
+    await page.waitForTimeout(1600); await page.screenshot({ path: OUT + '8_replay_end.png' }); console.log('shot 8_replay_end', (await pk()).mode);
   } else {
     // clean a few rinks perfectly, then show one half way
     // the run is endless: clean RINKS rinks perfectly (straight through the game, quicker than dragging), then drive half of the next one by finger

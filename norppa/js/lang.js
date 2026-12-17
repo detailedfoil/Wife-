@@ -33,8 +33,8 @@
     'There is only a little spare, so plan a route that never goes over the same square twice. Tap anywhere to go on.': 'Varaa on vain vähän, joten suunnittele reitti, joka ei kulje saman ruudun yli kahdesti. Jatka napauttamalla mistä tahansa.',
     'All smooth! Each rink is worth a point, plus one for every drop of fuel left over.': 'Kaikki sileää! Jokaisesta kentästä saa pisteen ja lisäksi pisteen jokaisesta jäljelle jääneestä polttoainetipasta.',
     'The rinks never stop, but the spare fuel shrinks. Run the tank dry, or tap Retry, and you lose a jerry can. Three jerry cans, then the run is over. Tap anywhere to go on.': 'Kenttiä tulee loputtomasti, mutta varapolttoaine vähenee. Jos tankki tyhjenee tai napautat Uudestaan, menetät yhden kanisterin. Kolme kanisteria, sitten kierros päättyy. Jatka napauttamalla mistä tahansa.',
-    'Out of fuel! The green line shows a route that works. A new rink of the same size comes next.': 'Polttoaine loppui! Vihreä viiva näyttää reitin, joka toimii. Seuraavaksi tulee uusi samankokoinen kenttä.',
-    'The green line is a route that works. Tap to go on.': 'Vihreä viiva on reitti, joka toimii. Jatka napauttamalla.',
+    'Out of fuel! The same rink comes back, so try a different route.': 'Polttoaine loppui! Sama kenttä tulee uudelleen, joten kokeile eri reittiä.',
+    'Here is a route that works. Tap to skip.': 'Tässä on reitti, joka toimii. Ohita napauttamalla.',
     /* ---------- Ice Cream Stack Co-op (developer mode, 5 Dec 2026) ---------- */
     'Ice Cream Stack Co-op': 'Jäätelöpino yhdessä',
     'Build one ice cream together, taking turns. Every scoop lands on the last one.': 'Rakentakaa yksi jäätelö yhdessä vuorotellen. Jokainen pallo laskeutuu edellisen päälle.',
