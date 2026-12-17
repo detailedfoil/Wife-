@@ -712,7 +712,7 @@
       if (n >= 2) { streakEl.innerHTML = tr('In sync') + ' <b>×' + n + '</b>'; streakEl.classList.remove('pulse'); void streakEl.offsetWidth; streakEl.classList.add('pulse'); }
     }
     const mult = () => 1 + Math.min(4, Math.floor(sim.streak / 4)) * 0.5;      // a long run of syncs is worth up to three times as much
-    const points = () => Math.floor(sim.dist) + sim.fish * FISH_PTS + syncPts;
+    const points = () => sim.fish * FISH_PTS;   // owner 17 Dec: points only from grabbing fish (no distance, no sync bonus)
     function paintLives(lost) {
       if (!livesEl) return;
       livesEl.innerHTML = [0, 1, 2].map((i) => '<i class="' + (i < sim.lives ? 'on' : '') + (lost && i === sim.lives ? ' lost' : '') + '">♥</i>').join('');
@@ -813,8 +813,7 @@
       sim.events.forEach((e) => {
         if (e.type === 'stroke') rollV += (e.pad === 0 ? -1 : 1) * 0.55 * e.eff;
         else if (e.type === 'sync') {
-          if (!(net && !net.host && !net.solo)) syncPts += Math.round(2 * mult());
-          ring(sim.x, -sim.y, 1.0, 3.4, 0.7, 0.75, 0xffd36b);
+                    ring(sim.x, -sim.y, 1.0, 3.4, 0.7, 0.75, 0xffd36b);
           pitch -= 0.035;
           if (e.streak === 1) K.beat('sync');
           if (e.streak % 5 === 0) {

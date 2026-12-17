@@ -7,8 +7,8 @@ const OUT = (process.env.OUT || '/tmp/shots') + '/';
 const [W, H] = (process.argv[2] || '390x844').split('x').map(Number);
 const LANG = process.argv[3] || 'en';
 fs.mkdirSync(OUT, { recursive: true });
-const SAVE = (dev) => ({ name: 'Pip', dev, stage: 2, ageMs: 7 * 864e5, xp: 5000, maxLevel: 16, lookChosen: 1, tut: 9, coins: 5000, stats: { food: 90, joy: 80, energy: 100, clean: 95 },
-  wearing: { head: 'pipo_red' }, owned: { game_swim: true, game_stack: true, pipo_red: true },
+const SAVE = (dev) => ({ name: 'Pip', dev, dailyAsked: 1, gift: { last: new Date().toISOString().slice(0, 10), streak: 1 }, stage: 2, ageMs: 7 * 864e5, xp: 5000, maxLevel: 16, lookChosen: 1, tut: 9, coins: 5000, stats: { food: 90, joy: 80, energy: 100, clean: 95 },
+  wearing: { head: 'pipo_red' }, owned: { game_swim: true, game_stack: true, game_canoe: true, pipo_red: true },
   settings: { sound: false, music: false, instrument: 'original', sky: 'day', haptics: false, lang: LANG } });
 let bad = 0;
 const check = (name, ok, info) => { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ') + name + (info ? '  ' + info : '')); };
@@ -40,10 +40,19 @@ const paddle = (p, secs, pads, period = 550) => p.evaluate(([secs, pads, period]
   check('Play tab (developer mode): Seal Canoe in the Play list', row);
   await a.evaluate(() => { const r = document.querySelector('#sheetBody [data-id="canoe"]'); if (r) r.scrollIntoView({ block: 'center' }); });
   await shot(a, 'canoe_play_tab');
-  await a.evaluate(() => { PN.UI.closeSheet(); PN.Game.startGame('canoe'); });
-  await a.waitForTimeout(800);
+  for (let i = 0; i < 12; i++) {   // clear any one-time welcome cards first
+    await a.waitForTimeout(900);
+    const open = await a.evaluate(() => { const m = document.getElementById('modal'); if (m.hidden) return false; const b = document.querySelector('#modalCard button'); if (b) b.click(); return true; });
+    if (!open && i > 6) break;
+  }
+  for (let i = 0; i < 12; i++) {   // a gift or news card can pop up first: thank it and ask again
+    await a.evaluate(() => { PN.UI.closeSheet(); PN.Game.startGame('canoe'); });
+    await a.waitForTimeout(1200);
+    if (await a.evaluate(() => /Paddle on my own|Melon yksin/.test(document.getElementById('modalCard').textContent))) break;
+    await clickWhen(a, '', 4000); await a.waitForTimeout(900);
+  }
   const acts = await a.evaluate(() => [...document.querySelectorAll('#modalCard button')].map((b) => b.textContent.trim()));
-  check('the pick card offers paddling with a friend online or alone', acts.some((t) => /Paddle on my own|Melon yksin/.test(t)) && acts.some((t) => /online|verkossa/i.test(t)), acts.join(' | '));
+  check('the pick card offers paddling alone, and no online play outside a room', acts.some((t) => /Paddle on my own|Melon yksin/.test(t)) && !acts.some((t) => /online|verkossa/i.test(t)), acts.join(' | '));
   await shot(a, 'canoe_pick');
   await clickWhen(a, L('Paddle on my own', 'Melon yksin'));
   check('the game starts', await until(a, () => PN.Games.active === 'canoe', 6000));
@@ -79,7 +88,7 @@ const paddle = (p, secs, pads, period = 550) => p.evaluate(([secs, pads, period]
   check('the canoe moves downstream at a good speed', after.dist - before.dist > 50 && after.v > 7, Math.round(after.dist - before.dist) + ' m, ' + after.v.toFixed(1) + ' m/s');
   check('the sync streak shows', await a.evaluate(() => document.querySelector('.cn-streak.on') !== null));
   const hud = await a.evaluate(() => ({ score: +document.getElementById('gScore').textContent, m: +document.getElementById('gTime').textContent }));
-  check('score and metres on screen', hud.score >= hud.m && hud.m > 20, JSON.stringify(hud));
+  check('score counts fish only, metres on screen', hud.score === (await a.evaluate(() => PN.Games.ext.canoe.peek().fish)) * 10 && hud.m > 20, JSON.stringify(hud));
   // steering: the right paddle alone turns left
   const h0 = (await sim(a)).h;
   await paddle(a, 1.2, [1]);
@@ -120,6 +129,11 @@ const paddle = (p, secs, pads, period = 550) => p.evaluate(([secs, pads, period]
   await a.evaluate(() => { PN.Game.openSheet ? PN.Game.openSheet('play') : PN.UI.openSheet('play'); });
   await a.waitForTimeout(800);
   check('developer mode off: no canoe on the Play tab', !(await a.evaluate(() => !!document.querySelector('#sheetBody [data-id="canoe"]'))));
+  for (let i = 0; i < 12; i++) {   // clear any one-time welcome cards first
+    await a.waitForTimeout(900);
+    const open = await a.evaluate(() => { const m = document.getElementById('modal'); if (m.hidden) return false; const b = document.querySelector('#modalCard button'); if (b) b.click(); return true; });
+    if (!open && i > 6) break;
+  }
   await a.evaluate(() => { PN.UI.closeSheet(); PN.Game.startGame('canoe'); });
   await a.waitForTimeout(900);
   check('developer mode off: it cannot be started', await a.evaluate(() => !PN.Games.active && document.getElementById('modal').hidden));
