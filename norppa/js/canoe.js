@@ -337,6 +337,95 @@
       t.wrapS = t.wrapT = T.RepeatWrapping;
       return t;
     }
+    // Tileable height and slope data, generated once. Mipmaps keep fine
+    // specular highlights from flickering where the river recedes into fog.
+    function rippleMap() {
+      const n = 256, h = new Float32Array(n*n), bytes = new Uint8Array(4*n*n);
+      const rand = U.rng(7381);
+      for (const [w, d, weight] of [[5,9,.44],[11,23,.26],[21,46,.17],[48,80,.09],[96,128,.04]]) {
+        const grid = Float32Array.from({length:w*d}, () => rand()*2-1);
+        for (let y=0; y<n; y++) {
+          const v=y*d/n, j=Math.floor(v), lo=j*w, hi=(j+1)%d*w;
+          for (let x=0; x<n; x++) {
+            const u=x*w/n, i=Math.floor(u), k=(i+1)%w, s=smooth(0,1,u-i);
+            h[y*n+x] += weight * lerp(lerp(grid[lo+i],grid[lo+k],s),
+              lerp(grid[hi+i],grid[hi+k],s),smooth(0,1,v-j));
+          }
+        }
+      }
+      for (let i=0; i<h.length; i++) {
+        const row = i-i%n;
+        const dx = h[row+(i+1)%n]-h[row+(i+n-1)%n];
+        const dy = h[(i+n)%h.length]-h[(i+h.length-n)%h.length];
+        bytes[4*i] = clamp(128+dx*760,0,255);
+        bytes[4*i+1] = clamp(128+dy*540,0,255);
+        bytes[4*i+2] = 128+h[i]*126;
+        bytes[4*i+3] = 255;
+      }
+      const tex = new T.DataTexture(bytes,n,n);
+      tex.wrapS = tex.wrapT = T.RepeatWrapping;
+      tex.generateMipmaps = true;
+      tex.minFilter = T.LinearMipmapLinearFilter;
+      tex.magFilter = T.LinearFilter;
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    function riverMaterial() {
+      return new T.ShaderMaterial({
+        uniforms: T.UniformsUtils.merge([T.UniformsLib.fog, {
+          current:{value:0}, seconds:{value:0}, rapids:{value:0}, ripples:{value:rippleMap()}
+        }]),
+        fog: true,
+        vertexShader: `
+          #include <fog_pars_vertex>
+          varying vec2 river;
+          varying vec3 eye;
+          void main() {
+            river = uv;
+            vec4 mvPosition = modelViewMatrix * vec4(position,1.);
+            eye = cameraPosition - (modelMatrix * vec4(position,1.)).xyz;
+            gl_Position = projectionMatrix * mvPosition;
+            #include <fog_vertex>
+          }`,
+        fragmentShader: `
+          #include <fog_pars_fragment>
+          varying vec2 river;
+          varying vec3 eye;
+          uniform float current, seconds, rapids;
+          uniform sampler2D ripples;
+          void main() {
+            // Both layers ride the same current. Short chop shifts across it.
+            vec2 p = vec2(river.x, river.y-current);
+            vec3 swell = texture2D(ripples,p+vec2(.022*seconds,0.)).rgb-.5;
+            vec3 chop = texture2D(ripples,p*vec2(2.7,2.)+swell.xy*.016-vec2(.036*seconds,0.)).rgb-.5;
+            vec2 slope = swell.xy + chop.xy*.46;
+            float height = swell.z + .4*chop.z;
+            float edge = abs(river.x)*1.4;
+            float reach = smoothstep(4.,24.,length(eye));
+            float bank = smoothstep(.56,1.04,edge + .26*height);
+            // Deep blue channel, jade shallows and a broken strip of reflected trees.
+            vec3 col = mix(vec3(.018,.177,.268),vec3(.056,.481,.486),bank);
+            col *= 1.+.63*height+.16*rapids;
+            vec3 normal = normalize(vec3(slope.x*.48,1.,slope.y*.4));
+            vec3 refl = reflect(-normalize(eye),normal);
+            float sky = pow(1.-clamp(refl.y,0.,1.),2.);
+            float trees = smoothstep(.69,.87,edge+.20*slope.x+.29*height)
+                        * (1.-smoothstep(.88,.99,edge));
+            col = mix(col,vec3(.49,.80,.94),.06+.42*sky+.08*reach);
+            col *= 1.-trees*.42;
+            float shine = max(0.,dot(refl,normalize(vec3(-.28,.48,-.83))));
+            col += vec3(.98,.98,.84)*(.07*pow(shine,13.)+.56*pow(shine,175.));
+            float fringe = smoothstep(.93,1.01,edge+.12*height+.05*chop.x);
+            float froth = smoothstep(.25,.53,height+.23*slope.y);
+            col = mix(col,vec3(.81,.98,1.),min(.9,fringe*.69+froth*(.22+.5*rapids)));
+            gl_FragColor = vec4(col,1.);
+            #include <colorspace_fragment>
+            #include <fog_fragment>
+          }`
+      });
+    }
+
     // Water coordinates are measured along the river and across its width.
     // Use fixed metre rows so moving the camera never drags the texture.
     let anchor = null, arc = 0;
@@ -365,11 +454,13 @@
         position.needsUpdate = uv.needsUpdate = true;
       }
       flow = (flow + R.cur(y) * dt) % 7;
-      water.material.map.offset.y = -flow / 7;
+      water.material.uniforms.current.value = flow / 7;
+      water.material.uniforms.seconds.value = clock;
     }
 
-    // The lip breaks first on the bank opposite the push. A sloping front
-    // sweeps across the channel, meeting the canoe at the existing event.
+    // A following wave overtakes the stern, reaches the centre at the
+    // existing shove, then runs out ahead of the bow.
+    let rearView = 0;
     const SLICES = 64, drop = new T.Object3D();
     let sprayGeo, sprayMat;
     const profile = [
@@ -385,7 +476,7 @@
         sprayMat = notInBoat(new T.MeshBasicMaterial({color: 0xefffff}));
       }
       const geo = new T.PlaneGeometry(1, 1, SLICES, profile.length - 1);
-      const colors = new T.BufferAttribute(new Float32Array(geo.attributes.position.count * 3), 3);
+      const colors = new T.BufferAttribute(new Float32Array(geo.attributes.position.count * 4), 4);
       geo.setAttribute('color', colors);
       const mat = notInBoat(new T.MeshBasicMaterial({ vertexColors: true, transparent: true,
         depthWrite: false, side: T.DoubleSide }));
@@ -397,26 +488,30 @@
       mesh.add(spray);
       breakers.push(mesh);
     }
-    function drawBreakers(R, y, x, heading) {
+    function drawBreakers(R, y, x, heading, dt) {
       const fx = Math.sin(heading), fy = Math.cos(heading);
-      let count = 0;
-      for (let i = Math.floor((y - 6) / SEG); i <= Math.floor((y + 25) / SEG); i++) {
+      let count = 0, warning = 0;
+      for (let i = Math.floor((y - 15) / SEG); i <= Math.floor((y + 20) / SEG); i++) {
         const wave = R.seg(i).wave;
         if (!wave) continue;
         const gap = wave.y - y;
-        if (gap < -6 || gap > 25 || (wave.done && gap > .5)) continue;
+        if (gap < -15 || gap > 20 || (wave.done && gap > .5)) continue;
         const mesh = breakers[count++], {position, color} = mesh.geometry.attributes;
-        const strength = smooth(0, 9, 25 - gap) * smooth(0, 6, gap + 6);
+        const strength = smooth(0, 7, 20 - gap) * smooth(0, 11, gap + 15);
+        warning = Math.max(warning, smooth(0, 8, 20-gap) * smooth(0, 6, gap+6));
         mesh.visible = true;
         const spray = mesh.children[0];
         spray.count = 0;
         mesh.material.opacity = strength * .94;
         const lateral = clamp((x - R.cx(y)) / R.hw(y), -1, 1);
-        const front = wave.y + gap * .33 - wave.side * lateral * 1.6 * (1 - smooth(0, 7, Math.abs(gap)));
+        // Keep the warning in the short strip visible behind the stern.
+        const behind = gap > 0 ? 2.2 * (1 - Math.exp(-gap / 4)) + gap * .105 : gap * .93;
+        const tilt = 1.28 - .65 * smooth(0, 8, Math.abs(gap));
+        const front = y - behind + wave.side * lateral * tilt * (1 - smooth(0, 7, Math.abs(gap)));
         for (let j = 0; j <= SLICES; j++) {
           const u = j * 2 / SLICES - 1, across = u * wave.side;
           const ripple = Math.sin(16 * across - clock * 6) + .48 * Math.sin(39 * across - clock * 9);
-          const crest = front + across * 1.6 + .1 * ripple;
+          const crest = front - across * tilt + .1 * ripple;
           // Split the crest at the hull even on devices without a stencil buffer.
           const dx = R.cx(crest) + u * R.hw(crest) - x, dy = crest - y;
           const reach = Math.max(0, Math.abs(dx * fx + dy * fy) - 1.25);
@@ -424,22 +519,24 @@
           const height = clear * strength * (1 - .24 * across + .09 * ripple) * smooth(0, .16, 1 - Math.abs(u));
           if (height > .1 && j % 3 !== 0) {
             const t = (clock * 2.3 + j * .618) % 1;
-            drop.position.set(x + dx + wave.side * t * .26, height * (.82 + 1.35 * t * (1 - t)), -crest + t * .35);
+            drop.position.set(x + dx + wave.side * t * .26, height * (.82 + 1.35 * t * (1 - t)), -crest - t * .35);
             drop.scale.setScalar(height * Math.sin(t * PI) * (.026 + .024 * Math.sin(j * 8) ** 2));
             drop.updateMatrix();
             spray.setMatrixAt(spray.count++, drop.matrix);
           }
           for (let k = 0; k < profile.length; k++) {
             const p = profile[k], n = k * (SLICES + 1) + j;
-            const at = crest + p.offset * (1 + ripple * .18);
+            const at = crest - p.offset * (1 + ripple * .18);
             position.setXYZ(n, R.cx(at) + u * R.hw(at), -.032 + height * p.height, -at);
             const froth = (k === 4 || k === 7) ? smooth(-.6, 1, ripple) : 0;
-            color.setXYZ(n, lerp(p.colour.r, 1, froth), lerp(p.colour.g, 1, froth), lerp(p.colour.b, 1, froth));
+            color.setXYZW(n, lerp(p.colour.r, 1, froth), lerp(p.colour.g, 1, froth), lerp(p.colour.b, 1, froth),
+              smooth(0, .42, p.height) * smooth(0, .12, height));
           }
         }
         spray.instanceMatrix.needsUpdate = true;
         position.needsUpdate = color.needsUpdate = true;
       }
+      rearView = U.damp(rearView, warning, 5, dt);
       while (count < breakers.length) breakers[count++].visible = false;
     }
 
@@ -789,10 +886,9 @@
       view = k3.stage('#9fcbe4', '#eef5f8', { ground: 0xcfe0ea, hemi: 2.0, key: 1.35 });
       const sc = view.scene;
       sc.fog = new T.Fog(0xe6eff4, 30, 95);
-      const map = waterTex();
-      water = U.mesh(new T.PlaneGeometry(1, 1, 1, ROWS), notInBoat(new T.MeshStandardMaterial({ map, roughness: 0.32, metalness: 0.05 })), 0, -0.03, 0);
+      water = U.mesh(new T.PlaneGeometry(1, 1, 1, ROWS), notInBoat(riverMaterial()), 0, -0.03, 0);
       water.rotation.x = -PI / 2; water.renderOrder = 2; water.frustumCulled = false; sc.add(water);
-      // At most three wave midpoints fit in the 31 m preview window.
+      // At most three wave midpoints fit in the 35 m preview window.
       for (let i = 0; i < 3; i++) buildBreaker(sc);
       bankMat = U.mat(0xffffff, { vertexColors: true, roughness: 1 });
       boat = buildBoat(); sc.add(boat);
@@ -1044,7 +1140,7 @@
       }
       // the rapids run white: lighter water and foam breaking here and there
       const rapid = smooth(1.2, 2.6, R.curBand(y));
-      water.material.color.setRGB(1 + 0.12 * rapid, 1 + 0.18 * rapid, 1 + 0.16 * rapid);
+      water.material.uniforms.rapids.value = rapid;
       foamT -= dt;
       if (foamT <= 0 && rapid > 0.1) {
         foamT = 0.18 / rapid;
@@ -1061,7 +1157,7 @@
       riverSurface(R, y, dt);
       syncChunks();
       syncThings();
-      drawBreakers(R, y, x, h);
+      drawBreakers(R, y, x, h, dt);
       boat.visible = !(sim.imm > 0 && Math.floor(clock * 10) % 2);   // blinking while safe after a hit
       aim(dt, x, y);
     }
@@ -1070,12 +1166,13 @@
     function aim(dt, x, y) {
       const hh = G.kit3d.lens(view), port = W.aspect < 0.85;
       const elev = camTest ? camTest.elev : 0.6;            // the owner liked landscape's lower look ahead, so portrait uses it too (6 Dec)
-      const D = camTest ? camTest.D : port ? clamp(2.6 / Math.tan(hh), 7.5, 12.5) : clamp(4.6 / Math.tan(hh), 7.5, 11);
+      const normalD = port ? clamp(2.6 / Math.tan(hh), 7.5, 12.5) : clamp(4.6 / Math.tan(hh), 7.5, 11);
+      const D = camTest ? camTest.D : normalD + rearView * (port ? 1.15 : 2.25);
       const d = sim.river.dir(y + 6), yaw = Math.atan2(d[0], d[1]);
       if (!cam.ready) { cam.ready = true; cam.yaw = yaw; cam.x = x; cam.z = -y; }
       cam.yaw = dampYaw(cam.yaw, yaw, 1.4, dt);
       cam.x = U.damp(cam.x, x, 7, dt); cam.z = U.damp(cam.z, -y, 7, dt);
-      const Fx = Math.sin(cam.yaw), Fz = -Math.cos(cam.yaw), ahead = camTest ? 0 : port ? 4.2 : 4.6, back = D * Math.cos(elev);
+      const Fx = Math.sin(cam.yaw), Fz = -Math.cos(cam.yaw), ahead = camTest ? 0 : (port ? 4.2 : 4.6) - rearView * (port ? 1.9 : 3.35), back = D * Math.cos(elev);
       const c = view.camera;
       c.position.set(cam.x - Fx * back, D * Math.sin(elev), cam.z - Fz * back);
       c.lookAt(cam.x + Fx * ahead, 0, cam.z + Fz * ahead);
@@ -1092,7 +1189,7 @@
         net = vs && vs.coop ? { host: !vs.me, pad: vs.me ? 1 : 0, name: vs.name || '', friend: vs.friend || null, solo: false, fishOut: [], sunkOut: [], offs: [], snapT: 0, heard: 0, jump: 0, mateEl: null } : null;
         sim = Sim.make(seed, net ? { win: SYNC_WIN_ONLINE, ghost: !net.host } : null);
         acc = 0; going = false; clock = 0; roll = rollV = pitch = 0; idle = 0; syncPts = 0; shown = ''; wakeT = 0;
-        band = 0; flow = 0; anchor = null; cam.ready = false; tut = { left: 0, right: 0, both: false };
+        band = 0; flow = 0; anchor = null; rearView = 0; cam.ready = false; tut = { left: 0, right: 0, both: false };
         anim[0] = { t: 9, entered: true, out: true }; anim[1] = { t: 9, entered: true, out: true };
         clearChunks(); rings.forEach((r) => { r.life = 0; r.m.visible = false; }); puffs.clear();
         if (net) { seat(net.pad, 'me'); seat(1 - net.pad, net.friend); } else { seat(0, 'me'); seat(1, null); }
