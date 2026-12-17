@@ -337,88 +337,94 @@
       t.wrapS = t.wrapT = T.RepeatWrapping;
       return t;
     }
-    // Tileable height and slope data, generated once. Mipmaps keep fine
-    // specular highlights from flickering where the river recedes into fog.
-    function rippleMap() {
-      const n = 256, h = new Float32Array(n*n), bytes = new Uint8Array(4*n*n);
-      const rand = U.rng(7381);
-      for (const [w, d, weight] of [[5,9,.44],[11,23,.26],[21,46,.17],[48,80,.09],[96,128,.04]]) {
-        const grid = Float32Array.from({length:w*d}, () => rand()*2-1);
-        for (let y=0; y<n; y++) {
-          const v=y*d/n, j=Math.floor(v), lo=j*w, hi=(j+1)%d*w;
-          for (let x=0; x<n; x++) {
-            const u=x*w/n, i=Math.floor(u), k=(i+1)%w, s=smooth(0,1,u-i);
-            h[y*n+x] += weight * lerp(lerp(grid[lo+i],grid[lo+k],s),
-              lerp(grid[hi+i],grid[hi+k],s),smooth(0,1,v-j));
+    // A repeating strip of painted water. Red and green hold the two tones
+    // of the current, blue holds the little paired brush strokes.
+    const WATER_REPEAT = 28;
+    function riverPaint() {
+      const tex = U.tex(512, 1024, (c, w, h) => {
+        const rand = U.rng(7381);
+        c.fillStyle = 'black'; c.fillRect(0, 0, w, h);
+        c.globalCompositeOperation = 'lighter';
+        c.lineCap = 'round';
+        // Wrap the artwork at the ends of the strip. The sides end under the banks.
+        function stamp(x, y, draw) {
+          for (const dy of [-h, 0, h]) {
+            c.save(); c.translate(x, y + dy); draw(); c.restore();
           }
         }
-      }
-      for (let i=0; i<h.length; i++) {
-        const row = i-i%n;
-        const dx = h[row+(i+1)%n]-h[row+(i+n-1)%n];
-        const dy = h[(i+n)%h.length]-h[(i+h.length-n)%h.length];
-        bytes[4*i] = clamp(128+dx*760,0,255);
-        bytes[4*i+1] = clamp(128+dy*540,0,255);
-        bytes[4*i+2] = 128+h[i]*126;
-        bytes[4*i+3] = 255;
-      }
-      const tex = new T.DataTexture(bytes,n,n);
-      tex.wrapS = tex.wrapT = T.RepeatWrapping;
-      tex.generateMipmaps = true;
-      tex.minFilter = T.LinearMipmapLinearFilter;
-      tex.magFilter = T.LinearFilter;
-      tex.needsUpdate = true;
+        for (let i = 0; i < 92; i++) {
+          const rx = 26 + rand() * 63, ry = 8 + rand() * 25, skew = rand() * .5 - .25;
+          c.fillStyle = i % 2 ? '#ff0000' : '#00ff00';
+          stamp(rand() * w, rand() * h, () => {
+            c.rotate(skew); c.scale(rx, ry);
+            c.beginPath(); c.moveTo(-1, 0);
+            c.bezierCurveTo(-1, -.8, -.5, -1.2, .08, -.76);
+            c.bezierCurveTo(.5, -.5, 1, -.85, 1, 0);
+            c.bezierCurveTo(1, .55, .25, .4, -.1, .82);
+            c.bezierCurveTo(-.53, 1.2, -1, .74, -1, 0);
+            c.fill();
+          });
+        }
+        for (let j = 0; j < 13; j++) for (let i = 0; i < 5; i++) {
+          const x = (i + .2 + rand() * .6) * w / 5, y = (j + rand()) * h / 13;
+          const len = 13 + 23 * rand(), bend = 3 + 6 * rand(), pair = rand() < .52;
+          c.lineWidth = 2.3 + rand() * 1.7;
+          c.strokeStyle = rand() < .25 ? '#0000ff' : '#00008c';
+          stamp(x, y, () => {
+            c.beginPath(); c.moveTo(-len * .5, 0);
+            c.quadraticCurveTo(-len * .1, bend, len * .5, 0); c.stroke();
+            if (pair) {
+              c.lineWidth *= .76; c.beginPath(); c.moveTo(0, 11);
+              c.quadraticCurveTo(len * .2, 13, len * .38, 10); c.stroke();
+            }
+          });
+        }
+      });
+      tex.colorSpace = T.NoColorSpace;
+      tex.wrapT = T.RepeatWrapping;
       return tex;
     }
 
     function riverMaterial() {
       return new T.ShaderMaterial({
-        uniforms: T.UniformsUtils.merge([T.UniformsLib.fog, {
-          current:{value:0}, seconds:{value:0}, rapids:{value:0}, ripples:{value:rippleMap()}
-        }]),
+        uniforms: {
+          ...T.UniformsUtils.clone(T.UniformsLib.fog),
+          current:{value:0}, seconds:{value:0}, rapids:{value:0}, paint:{value:riverPaint()}
+        },
         fog: true,
         vertexShader: `
           #include <fog_pars_vertex>
           varying vec2 river;
-          varying vec3 eye;
           void main() {
             river = uv;
             vec4 mvPosition = modelViewMatrix * vec4(position,1.);
-            eye = cameraPosition - (modelMatrix * vec4(position,1.)).xyz;
             gl_Position = projectionMatrix * mvPosition;
             #include <fog_vertex>
           }`,
         fragmentShader: `
           #include <fog_pars_fragment>
           varying vec2 river;
-          varying vec3 eye;
           uniform float current, seconds, rapids;
-          uniform sampler2D ripples;
+          uniform sampler2D paint;
           void main() {
-            // Both layers ride the same current. Short chop shifts across it.
-            vec2 p = vec2(river.x, river.y-current);
-            vec3 swell = texture2D(ripples,p+vec2(.022*seconds,0.)).rgb-.5;
-            vec3 chop = texture2D(ripples,p*vec2(2.7,2.)+swell.xy*.016-vec2(.036*seconds,0.)).rgb-.5;
-            vec2 slope = swell.xy + chop.xy*.46;
-            float height = swell.z + .4*chop.z;
-            float edge = abs(river.x)*1.4;
-            float reach = smoothstep(4.,24.,length(eye));
-            float bank = smoothstep(.56,1.04,edge + .26*height);
-            // Deep blue channel, jade shallows and a broken strip of reflected trees.
-            vec3 col = mix(vec3(.018,.177,.268),vec3(.056,.481,.486),bank);
-            col *= 1.+.63*height+.16*rapids;
-            vec3 normal = normalize(vec3(slope.x*.48,1.,slope.y*.4));
-            vec3 refl = reflect(-normalize(eye),normal);
-            float sky = pow(1.-clamp(refl.y,0.,1.),2.);
-            float trees = smoothstep(.69,.87,edge+.20*slope.x+.29*height)
-                        * (1.-smoothstep(.88,.99,edge));
-            col = mix(col,vec3(.49,.80,.94),.06+.42*sky+.08*reach);
-            col *= 1.-trees*.42;
-            float shine = max(0.,dot(refl,normalize(vec3(-.28,.48,-.83))));
-            col += vec3(.98,.98,.84)*(.07*pow(shine,13.)+.56*pow(shine,175.));
-            float fringe = smoothstep(.93,1.01,edge+.12*height+.05*chop.x);
-            float froth = smoothstep(.25,.53,height+.23*slope.y);
-            col = mix(col,vec3(.81,.98,1.),min(.9,fringe*.69+froth*(.22+.5*rapids)));
+            // One metre-based current for the colour patches and ripple marks.
+            vec2 p = vec2(river.x * .7 + .5, river.y - current);
+            float phase = 6.2831853 * p.y;
+            float roll = sin(phase * 4. + seconds * .7 + 9. * p.x);
+            float curl = sin(phase * 11. + 14. * p.x + roll);
+            p.x += .012 * roll + .005 * curl;
+            p.y += .004 * sin(19. * p.x + phase * 3. + seconds * .9);
+            vec3 ink = texture2D(paint, p).rgb;
+            // Flat blue pools, turquoise shallows and a scalloped waterline.
+            float edge = abs(river.x) * 1.4;
+            float shore = edge + .048 * roll + .029 * curl;
+            vec3 col = mix(vec3(.044,.32,.51), vec3(.085,.49,.63), smoothstep(.04,.84,edge));
+            col += (ink.g - ink.r) * vec3(.015,.046,.046);
+            col = mix(col,vec3(.15,.62,.69),smoothstep(.76,.79,shore));
+            col = mix(col,vec3(.34,.79,.81),smoothstep(.88,.90,shore));
+            col = mix(col,vec3(.81,.97,1.),smoothstep(.937,.951,shore + .018*curl));
+            float marks = ink.b * (.45 + .14*roll + .19*rapids);
+            col = mix(col,vec3(.83,.99,1.),marks);
             gl_FragColor = vec4(col,1.);
             #include <colorspace_fragment>
             #include <fog_fragment>
@@ -446,15 +452,15 @@
           for (let i = 0; i < 2; i++) {
             const side = i ? 1 : -1;
             position.setXYZ(row + i, centre + side * width * 1.4, j, 0);
-            uv.setXY(row + i, side, along / 7);
+            uv.setXY(row + i, side, along / WATER_REPEAT);
           }
           along += distance(at);
         }
         water.position.z = -base;
         position.needsUpdate = uv.needsUpdate = true;
       }
-      flow = (flow + R.cur(y) * dt) % 7;
-      water.material.uniforms.current.value = flow / 7;
+      flow = (flow + R.cur(y) * dt) % WATER_REPEAT;
+      water.material.uniforms.current.value = flow / WATER_REPEAT;
       water.material.uniforms.seconds.value = clock;
     }
 
