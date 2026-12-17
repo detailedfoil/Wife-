@@ -357,6 +357,7 @@
     zamboni: { len: 300, price: 0, dev: true, ext: true, clip: true, muck: 2, title: 'Zamboni Run', icon: 'snow', tint: 'sky', text: 'Drive the ice machine over every rough square. The rinks never stop, but the spare fuel shrinks.', best: 'best_zamboni', pay: [5.5, 1], unit: 'points' },   // developer mode (15 Dec 2026): an endless route puzzle, all in zamboni.js. Score: a point a rink plus the fuel left. Pay: a good player reaches about rink 11 in about five minutes, scoring about 28 (154, capped at 150, ~30 a minute); not tuned on real plays yet
     hop: { len: 52, price: 0, dev: true, ext: true, claude: true, muck: 4, title: 'Floe Hop', icon: 'up', tint: 'sea', text: 'Hold to aim, let go to hop from floe to floe. Land in the middle for a Perfect.', best: 'best_hop', pay: [1.3, 0.7], unit: 'points' },   // a Claude game (developer mode, 17 Dec 2026), all in hop.js; shown only through the "Claude games" row. Pay from the bots in tools/clinic/hop_check.cjs: Perfect streaks make the best scores run far ahead, so the pay grows slower than the score (bots earn about 17, 23, 31 and 40 coins a minute from new to expert); not tuned on real plays yet
     sort: { len: 52, price: 0, dev: true, ext: true, claude: true, muck: 2, title: 'Sort the Catch', icon: 'fish', tint: 'warm', text: 'Swipe each fish to the crate with its picture. Boots go back in the lake. The crates keep swapping!', best: 'best_sort', pay: [1.9, 0.53], unit: 'points' },   // a Claude game (developer mode, 17 Dec 2026), all in sort.js; shown only through the "Claude games" row. Pay from the bots in tools/clinic/sort_check.cjs: the multiplier makes the best scores run far ahead, so the pay grows much slower than the score (bots earn about 17, 23, 30 and 40 coins a minute from new to expert); not tuned on real plays yet
+    roundup: { len: 66, price: 0, dev: true, ext: true, claude: true, muck: 6, title: 'Pup Roundup', icon: 'seal', tint: 'rose', text: 'Drag to move {0}. The pups shy away, so herd them into the den. Mind the ice holes!', best: 'best_roundup', pay: [1.5, 1], unit: 'points' },   // a Claude game (developer mode, 17 Dec 2026), all in roundup.js; shown only through the "Claude games" row. Pay from the sheepdog bots in tools/clinic/roundup_check.cjs (about 22, 27, 32 and 37 coins a minute from new to expert; the bots never steer round ice holes, real players should spread wider); not tuned on real plays yet
     piano: { len: 30, joyMul: 1.05, price: 1050, muck: 3, title: 'Kantele Tiles', icon: 'piano', tint: 'sky', text: 'Tap the musical tiles as they slide down the screen.', best: 'best_piano', pay: [0.15, 1], unit: 'tiles played' },
     toss: { len: 40, joyMul: 1.05, price: 950, muck: 10, title: 'Snowball Toss', icon: 'ball', tint: 'rose', text: 'Flick the snowball into the bucket, look out for the wind!', best: 'best_toss', pay: [3.04, 1], unit: 'baskets' },
     fishnet: { len: 45, price: 0, dev: true, coop: true, ext: true, muck: 0, title: "Fish Net Frenzy", icon: "fish", tint: "sea", text: "Work one net together. Catch fish and steer round the rocks.", best: "best_fishnet", pay: [0.24, 1], unit: "fish banked" },
@@ -424,7 +425,7 @@
   PN.TYPE = { lives: 3, mumLives: 5, show: 1.5, base: 0.56, perStart: 0.52, perDecay: 0.965, perFloor: 0.19, mumTime: 1.8 };   // about 30% more forgiving than before (27 Nov, by request)
   PN.typeWindow = (n, len, mum) => (PN.TYPE.base + len * Math.max(PN.TYPE.perFloor, PN.TYPE.perStart * Math.pow(PN.TYPE.perDecay, n))) * (mum ? PN.TYPE.mumTime : 1);
   PN.mmss = (s) => Math.floor(s / 60) + ':' + ('0' + Math.floor(s % 60)).slice(-2);
-  PN.GAME_ORDER = ['ball', 'shuffle', 'catch', 'swim', 'stack', 'stackco', 'canoe', 'fishnet', 'puff', 'zamboni', 'hop', 'sort', 'toss', 'piano', 'coffee', 'curl', 'type', 'sled', 'bj'];
+  PN.GAME_ORDER = ['ball', 'shuffle', 'catch', 'swim', 'stack', 'stackco', 'canoe', 'fishnet', 'puff', 'zamboni', 'hop', 'sort', 'roundup', 'toss', 'piano', 'coffee', 'curl', 'type', 'sled', 'bj'];
   PN.GAMES = GAMES;
   /* Left- or right-handed (4 Dec, for everyone): main.js sets the class from Settings. Games keep their bars and gauges on the side away from
      the playing hand, so the part you touch sits under your thumb. Right-handed is the default: bars on the left, the touch area on the right. */
@@ -457,7 +458,7 @@
      visiting helps in the games of their own skill. The numbers are in Sim.T (famBonusEach and below). */
   PN.SKILLS = {
     water: { icon: 'drop', tint: 'sea', name: 'Swimming', spec: 'Swimmer', games: ['catch', 'swim', 'canoe', 'fishnet', 'hop'] },
-    sport: { icon: 'ball', tint: 'warm', name: 'Sports', spec: 'Sporty', games: ['ball', 'stack', 'stackco', 'toss', 'curl', 'sled'] },
+    sport: { icon: 'ball', tint: 'warm', name: 'Sports', spec: 'Sporty', games: ['ball', 'stack', 'stackco', 'toss', 'curl', 'sled', 'roundup'] },
     brain: { icon: 'star', tint: 'sky', name: 'Brains', spec: 'Clever', games: ['shuffle', 'puff', 'zamboni', 'sort', 'piano', 'type', 'coffee', 'bj'] },
     care: { icon: 'heart', tint: 'rose', name: 'Care', spec: 'Cuddler', games: [] },   // cuddles and saunas
   };

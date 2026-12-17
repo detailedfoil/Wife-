@@ -66,6 +66,31 @@ require('fs').mkdirSync(require('path').dirname(OUT), { recursive: true });
     for (let k = 0; k < 16; k++) await swipe(false, k === 12 ? '7_later' : null);
     console.log(JSON.stringify(Object.assign(await pk(), { lay: undefined })));
   }
+  if (GAME === 'roundup') {
+    if (MODE === 'tut') await shot('3_start_card');
+    /* A simple sheepdog with the finger: get behind the bunch (far side from the doorway) and push; fetch strays first. */
+    const at = (x, y) => page.evaluate((a) => PN.Games.ext.roundup.screenOf(a[0], a[1]), [x, y]);
+    let s0 = await pk(); let p0 = await at(s0.seal.x, s0.seal.y); await page.mouse.move(p0.x, p0.y); await page.mouse.down();
+    for (let k = 0; k < 140; k++) {
+      const s = await pk(); if (!s || s.mode === 'over') break;
+      const out = s.pups.filter((p) => !p.home && !p.under);
+      if (out.length) {
+        let cx = 0, cy = 0; out.forEach((p) => { cx += p.x; cy += p.y; }); cx /= out.length; cy /= out.length;
+        const far = out.reduce((a, p) => (Math.hypot(p.x - cx, p.y - cy) > Math.hypot(a.x - cx, a.y - cy) ? p : a), out[0]);
+        const fetch = Math.hypot(far.x - cx, far.y - cy) > 1.3 + 0.2 * out.length, g = fetch ? far : { x: cx, y: cy }, to = fetch ? { x: cx, y: cy } : { x: 0, y: 1.9 };
+        let bx = g.x - to.x, by = g.y - to.y; const dl = Math.hypot(bx, by) || 1; bx /= dl; by /= dl;
+        let ax = g.x + bx * 1.6, ay = g.y + by * 1.6; const sx = s.seal.x - g.x, sy = s.seal.y - g.y;
+        if (sx * bx + sy * by < 0.3 && Math.hypot(sx, sy) < 3.5) { const side = (sx * by - sy * bx) > 0 ? 1 : -1; ax = g.x - by * side * 2.6 + bx * 0.8; ay = g.y + bx * side * 2.6 + by * 0.8; }
+        const p = await at(Math.max(-4.5, Math.min(4.5, ax)), Math.max(2.4, Math.min(s.H - 0.45, ay))); await page.mouse.move(p.x, p.y, { steps: 2 });
+      }
+      if (k === 25) await shot('4_herding');
+      if (k === 90) await shot('5_later');
+      const c = await card(); if (c && k > 3) { console.log('card:', c.slice(0, 90)); }
+      await page.waitForTimeout(60);
+    }
+    await page.mouse.up();
+    console.log(JSON.stringify({ score: (await pk() || {}).score }));
+  }
   console.log('score', await page.evaluate(() => document.getElementById('gScore').textContent));
   const errs = errors.filter((e) => !/TUNNEL|supabase|Failed to load resource|open-meteo/i.test(e));
   console.log(errs.length ? 'page errors: ' + errs.join(' | ') : 'no page errors');

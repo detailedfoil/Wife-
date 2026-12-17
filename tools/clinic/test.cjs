@@ -95,6 +95,7 @@ require('./track_dev_check.cjs');
 // Claude games (developer mode): rules, bots and pay for each (full checks in tools/clinic/<game>_check.cjs).
 require('./hop_check.cjs');
 require('./sort_check.cjs');
+require('./roundup_check.cjs');
 // Pup levels and skill points: xp from everything the family does, a point per level up to 10, locked once spent, perks scaled by points, old saves.
 {
  const J=(o)=>JSON.stringify(PN_KEYS.map(k=>o[k])), PN_KEYS=['water','sport','brain','care'];
