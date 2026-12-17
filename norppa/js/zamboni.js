@@ -43,6 +43,16 @@
     const n = r.w * r.h, seen = new Uint8Array(n), path = [r.start], nb = [];
     for (let i = 0; i < n; i++) nb.push(r.open[i] ? next(r, i) : []);
     let left = r.rough, steps = 0;
+    // quick no's before searching: a grid is a chessboard, and a route steps light, dark, light... from the parking spot, so the two colours
+    // must come out even (or one more of the start's colour); and only the last square of a route can be a dead end
+    let same = 0, other = 0, ends = 0;
+    const sc = (r.start % r.w + Math.floor(r.start / r.w)) & 1;
+    for (let i = 0; i < n; i++) {
+      if (!r.open[i]) continue;
+      if (((i % r.w + Math.floor(i / r.w)) & 1) === sc) same++; else other++;
+      if (i !== r.start && nb[i].length <= 1) ends++;
+    }
+    if (same - other !== ((r.rough + 1) & 1) || ends > 1) return { ok: false, path: null, steps: 0 };
     seen[r.start] = 1;
     const mark = new Uint8Array(n), stack = new Int32Array(n);
     function fine(at) {
@@ -97,7 +107,7 @@
   }
 
   /* The rinks, smallest first. Made and checked by tools/zamboni/levels.cjs (node tools/zamboni/levels.cjs > out), which keeps only
-     rinks it can find a perfect route for. A run plays one rink from each tier in turn (a random one of the tier's eight or ten), eight rinks in all,
+     rinks it can find a perfect route for. Since 17 Dec they are only a fallback for make(), below. A run plays one rink from each tier in turn (a random one of the tier's eight or ten), eight rinks in all,
      and is over when the last one is smooth or the jerry cans run out. The first run also starts with a small practice rink. */
   const TUTORIAL = ['....', '.#..', '...S'];
   const TIERS = /*LEVELS*/[["...#/..../..../..../S.#.","..../.#../..../..../.#.S","..../...#/.#../..../S...",".#../..../..#./..../.S..","...#/..../..../..../#.S.","..../.#../..../..../.S.#","...#/..../..../...#/S...","..../..../##../..../..S."],
@@ -109,14 +119,73 @@
     ["......./...#.../......./..##..#/....#../......./#....../....#.S","#..#.../...#.#./.....#./......./......./......./...#.../.S..#..","...#..#/....#../......./.....##/......#/......./...#.../.S.....","......./.....##/..#..../....#../......./#...#../..#..../.....S.",".....#./......./......./....#../#.#..../#....#./...#.../.S.....",".#...../......./...#..#/.#....#/....#../..#..../......./...S...","......./..#..../......./......./..#..../......./###...#/....S.#","......./......./....#../......#/..##.../...#.../......./S..##.."],
     ["...##../......./#...#../.#....#/......./....##./......./......./.S.....","......./......./.#..#../.....#./......#/....#.#/..#..../......./.S..#..","......./....#../..#.#../......./##...../......#/......./.....#./..S..#.",".#...../......./......./......./.#..#../.#.#.../...#.##/......./....S..","......#/......./#....#./....#../...#..#/.....#./......./...#.../.S.....",".....#./.#...../...#.../......./......./.##..../.#..#../......./S.....#","......./....#../..#..../...#.#./.....##/..#..../..#..../......./.....S.","......./.....#./......./#....../#.....#/..##.../..#..#./......./.S.....","......./......./.#....#/......./......./......./..#.##./##...../#..S...","......./....##./......./...#.#./.##..../..#..../......./.#...../...S..."]]/*END*/;
 
-  PN.Zamboni = { V: 1, HEARTS, spare, parse, next, solve, run, TUTORIAL, TIERS };
+  /* Each rink is made fresh in the game (owner, 17 Dec): posts and benches dropped at random, the machine on the bottom edge, and kept only
+     if solve() finds a perfect route. Of the first few that pass, the one with the fewest perfect routes is played (the trickiest).
+     SHAPES: [width, height, posts] for each of the eight rinks of a run. If no rink passes in time (it never has in tests), a ready-made
+     rink from TIERS is played instead. */
+  const SHAPES = [[4, 5, 2], [5, 5, 3], [5, 6, 4], [6, 6, 4], [6, 7, 5], [6, 8, 6], [7, 8, 7], [7, 9, 8]];
+  /* How many perfect routes a rink has, up to cap (fewer is harder). Same checks as solve(); gives up after `limit` steps. */
+  function count(r, cap, limit) {
+    const n = r.w * r.h, seen = new Uint8Array(n), nb = []; let left = r.rough, routes = 0, steps = 0;
+    for (let i = 0; i < n; i++) nb.push(r.open[i] ? next(r, i) : []);
+    const mark = new Uint8Array(n), stack = new Int32Array(n);
+    function fine(at) {
+      if (!left) return true;
+      let first = -1, ends = 0;
+      for (const j of nb[at]) if (!seen[j]) { first = j; break; }
+      if (first < 0) return false;
+      mark.fill(0); let sp = 0, got = 0; stack[sp++] = first; mark[first] = 1;
+      while (sp) {
+        const i = stack[--sp]; got++; let free = 0;
+        for (const j of nb[i]) { if (!seen[j]) { free++; if (!mark[j]) { mark[j] = 1; stack[sp++] = j; } } else if (j === at) free++; }
+        if (free <= 1 && ++ends > 1) return false;
+      }
+      return got === left;
+    }
+    seen[r.start] = 1;
+    (function go(at) {
+      if (!left) { routes++; return; }
+      if (routes >= cap || ++steps > limit) return;
+      for (const j of nb[at]) {
+        if (seen[j]) continue;
+        seen[j] = 1; left--; if (fine(j)) go(j); seen[j] = 0; left++;
+        if (routes >= cap || steps > limit) return;
+      }
+    })(r.start);
+    return routes;
+  }
+  /* A fresh rink for rink number k (0 to 7). rnd: a random number source (Math.random in the game, seeded in tests). */
+  function make(k, rnd) {
+    rnd = rnd || Math.random;
+    const [w, h, posts] = SHAPES[Math.min(k, SHAPES.length - 1)];
+    let best = null;
+    for (let t = 0, kept = 0, want = k >= 6 ? 4 : 6; t < 300 && kept < want; t++) {
+      const g = Array.from({ length: h }, () => Array(w).fill('.'));
+      const sx = Math.floor(rnd() * w); g[h - 1][sx] = 'S';
+      for (let p = 0, guard = 0; p < posts && guard < 500; guard++) {
+        const x = Math.floor(rnd() * w), y = Math.floor(rnd() * h);
+        if (g[y][x] !== '.' || (y >= h - 2 && Math.abs(x - sx) <= 1)) continue;
+        g[y][x] = '#'; p++;
+      }
+      const rows = g.map((row) => row.join('')), r = parse(rows);
+      if (!solve(r, 20000).ok) continue;
+      kept++;
+      const routes = count(r, 40, 40000);
+      if (!best || routes < best.routes) best = { rows, routes };
+    }
+    if (best) return best.rows;
+    const list = TIERS[Math.min(k, TIERS.length - 1)];
+    return list[Math.floor(rnd() * list.length)].split('/');
+  }
+
+  PN.Zamboni = { V: 2, HEARTS, spare, parse, next, solve, count, make, run, TUTORIAL, TIERS, SHAPES };
 
   /* ================= the board ================= */
   if (typeof document === 'undefined' || !PN.Games || !PN.Games.kit || !PN.Games.kit3d) return;
   const G = PN.Games, K = G.kit, A = PN.Audio, tr = PN.L, Z = PN.Zamboni;
   let view = null, box = null, cv = null, cx = null, bar = null, cansEl = null, levelEl = null, retryEl = null;
   let st = null, tier = 0, played = 0, cans = HEARTS, score = 0, mode = 'idle', wait = 0, rows = null, tut = false;
-  let lay = null, drag = false, mx = 0, my = 0, face = 0, clock = 0, firstMove = false, sawClean = false;
+  let sol = null, shown = 0, noteEl = null, lay = null, drag = false, mx = 0, my = 0, face = 0, clock = 0, firstMove = false, sawClean = false;
   /* A jerry can: a life. */
   const CAN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2.5h6.5l1.6 2H18a2 2 0 0 1 2 2V20a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7.8L7 4.5z" fill="currentColor" stroke="#4a1f1a" stroke-width="1.2" stroke-linejoin="round"/>'
     + '<path d="M8.5 4.5h4" stroke="#4a1f1a" stroke-width="1.6" stroke-linecap="round"/><path d="M7.5 10.5l9 8m0-8l-9 8" stroke="rgba(0,0,0,.28)" stroke-width="1.6"/><rect x="16" y="1.5" width="3" height="3.5" rx=".8" fill="#f3d36b" stroke="#4a1f1a" stroke-width=".9"/></svg>';
@@ -134,9 +203,14 @@
     view = G.kit3d.stage('#9fcbe4', '#eef5f8', { ground: 0xcfe0ea, hemi: 2.0, key: 1.35 });
     view.camera.position.set(0, 2, 8); view.camera.lookAt(0, 0, 0);
     box = document.createElement('div'); box.className = 'zb'; box.id = 'zbBoard'; box.hidden = true;
-    box.innerHTML = '<canvas></canvas><div class="zb-bar"><span class="zb-cans"></span><span class="zb-level"></span><button type="button" class="zb-retry"></button></div>';
+    box.innerHTML = '<canvas></canvas><div class="zb-bar"><span class="zb-cans"></span><span class="zb-level"></span><button type="button" class="zb-retry"></button></div><div class="zb-note" hidden></div>';
     document.getElementById('gamehud').appendChild(box);
-    cv = box.querySelector('canvas'); cx = cv.getContext('2d');
+    cv = box.querySelector('canvas'); cx = cv.getContext('2d'); noteEl = box.querySelector('.zb-note');
+    // a tap anywhere (but the top bar) after the green route has been up a moment brings the next rink
+    window.addEventListener('pointerdown', (e) => {
+      if (mode !== 'show' || shown < 0.6 || (e.target && e.target.closest && e.target.closest('.g-top'))) return;
+      A.play('tap'); begin('swap');
+    });
     bar = box.querySelector('.zb-bar'); cansEl = box.querySelector('.zb-cans'); levelEl = box.querySelector('.zb-level'); retryEl = box.querySelector('.zb-retry');
     retryEl.addEventListener('click', () => { if (mode === 'drive' && st && st.route.length > 1) { A.play('tap'); lose(tr('Try again!')); } });
     cv.addEventListener('pointerdown', (e) => { drag = true; try { cv.setPointerCapture(e.pointerId); } catch (er) { /* fine without it */ } toward(e.clientX, e.clientY, true); });
@@ -205,24 +279,25 @@
   function lose(text) {
     cans--; paintBar();
     A.play('nope'); K.big(text, 1);
+    if (st.state === 'empty') { const s = solve(st.r, null); sol = s.ok ? s.path : null; }   // out of fuel: show a route that works
     if (cans <= 0) { mode = 'over'; K.result(score); K.over(tr('Out of jerry cans')); return; }
+    if (sol) { mode = 'show'; shown = 0; note(tr('The green line is a route that works. Tap to go on.')); K.beat('lost'); return; }
     mode = 'lost'; wait = 0.9;
-    K.beat('lost');
   }
   function begin(again) {
-    if (!again) {
+    if (again !== true) {
       if (tut && !played) rows = TUTORIAL;
       else {
-        const list = TIERS[Math.min(tier, TIERS.length - 1)];
-        rows = list[Math.floor(Math.random() * list.length)].split('/');
-        tier++;   // so tier is now the number of this rink, 1 to 8
+        if (again !== 'swap') tier++;   // so tier is now the number of this rink, 1 to 8 (after a lost try a new rink of the same size comes)
+        rows = make(tier - 1);
       }
     }
-    st = run(rows, G.mumMode); mode = 'drive'; lay = null; drag = false;
+    st = run(rows, G.mumMode); mode = 'drive'; lay = null; drag = false; sol = null; note('');
     face = -Math.PI / 2;
     K.time(st.fuel); paintGauge(); paintBar(); layout();
     const p = spot(st.at); mx = p.x; my = p.y;
   }
+  function note(text) { if (!noteEl) return; noteEl.textContent = text; noteEl.hidden = !text; }
   function paintBar() {
     let h = '';
     for (let i = 0; i < HEARTS; i++) h += '<i class="zb-can' + (i >= cans ? ' lost' : '') + '">' + CAN + '</i>';
@@ -278,6 +353,15 @@
     c.beginPath();
     st.route.forEach((i, k) => { const p = spot(i); if (k) c.lineTo(p.x + t / 2, p.y + t / 2); else c.moveTo(p.x + t / 2, p.y + t / 2); });
     c.stroke();
+    // after running out: one route that works, in green, numbered from the machine's parking spot
+    if (sol) {
+      c.strokeStyle = 'rgba(40,190,95,.85)'; c.lineWidth = Math.max(4, t * 0.2);
+      c.beginPath();
+      sol.forEach((i, k) => { const p = spot(i); if (k) c.lineTo(p.x + t / 2, p.y + t / 2); else c.moveTo(p.x + t / 2, p.y + t / 2); });
+      c.stroke();
+      const e = spot(sol[sol.length - 1]); c.fillStyle = 'rgba(40,190,95,.95)';
+      c.beginPath(); c.arc(e.x + t / 2, e.y + t / 2, t * 0.16, 0, 7); c.fill();
+    }
     // the squares it can drive onto next
     if (mode === 'drive') {
       c.strokeStyle = 'rgba(232,121,86,.7)'; c.lineWidth = 2; c.setLineDash([5, 4]);
@@ -333,6 +417,7 @@
       layout();
       const p = spot(st.at), k = 1 - Math.exp(-dt * 18);
       mx += (p.x - mx) * k; my += (p.y - my) * k;
+      if (playing && mode === 'show') shown += dt;
       if (playing && (mode === 'won' || mode === 'lost')) {   // not while a tutorial card is up
         wait -= dt;
         if (wait <= 0) {
@@ -350,7 +435,7 @@
       start: { do: 'tap', target: '#zbBoard canvas', demo: 'swipe', at: 'top', lines: ['Put your finger on the Zamboni and drag to drive it.', 'Drive over every rough square to make the ice smooth.'] },
       fuel: { do: 'tap', at: 'top', lines: ['Every square you drive onto uses one fuel, even ice that is already smooth.', 'There is only a little spare, so plan a route that never goes over the same square twice. Tap anywhere to go on.'] },
       clean: { do: 'tap', at: 'top', lines: ['All smooth! The fuel left over is your score.', 'Run the tank dry, or tap Retry, and you lose a jerry can. Three jerry cans, then the run is over. Tap anywhere to go on.'] },
-      lost: { do: 'tap', at: 'top', lines: ['Out of fuel! The same rink comes back, so try a different route.', 'Tap anywhere to go on.'] },
+      lost: { do: 'tap', at: 'top', lines: ['Out of fuel! The green line shows a route that works. A new rink of the same size comes next.', 'Tap anywhere to go on.'] },
     },
   });
 })(typeof window !== 'undefined' ? (window.PN = window.PN || {}) : globalThis.PN = globalThis.PN || {});

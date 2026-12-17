@@ -36,6 +36,8 @@ require('fs').mkdirSync(require('path').dirname(OUT), { recursive: true });
     const s = await pk(); const a = s.at; path = await route();
     for (let k = 0; k < 60 && (await pk()).mode === 'drive'; k++) { const p = await at(k % 2 ? a : path[1]); await page.mouse.click(p.x, p.y); await page.waitForTimeout(60); }
     await page.waitForTimeout(1300); await shot('5_out_of_fuel');
+    await page.mouse.click(5, H / 2); await page.waitForTimeout(900); await shot('6_solution');
+    await page.mouse.click(5, H / 2); await page.waitForTimeout(600); await shot('7_new_rink');
   } else {
     // clean a few rinks perfectly, then show one half way
     for (let r = 0; r < 4; r++) { const path = await route(); await drive(path, 0, path.length - 1); await page.waitForTimeout(1400); }
