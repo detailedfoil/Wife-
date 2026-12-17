@@ -33,7 +33,7 @@ language sql immutable as $fn$
   select r.lo, r.hi, r.low from (values
     ('ball', 1, 2000, false), ('shuffle', 1, 2000, false), ('catch', 1, 500, false), ('swim', 1, 1000, false), ('swim_total', 1, 3000, false),
     ('stack', 1, 2000, false), ('puff', 3, 3600, true), ('toss', 1, 300, false), ('piano', 1, 10000, false),
-    ('curl', 1, 300, false), ('type', 1, 500, false), ('sled', 1, 20000, false)
+    ('curl', 1, 300, false), ('type', 1, 500, false), ('sled', 1, 20000, false), ('zamboni', 1, 2000, false)
   ) as r(g, lo, hi, low) where r.g = lb_rule.g
 $fn$;
 
