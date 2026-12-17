@@ -46,3 +46,18 @@ console.log('PASS: doubling back runs the tank dry, and only an empty tank ends 
   assert.deepEqual(missing, [], 'Finnish missing');
   console.log('PASS: all ' + keys.size + ' Zamboni Run lines have Finnish.');
 }
+{ // rinks made fresh in the game: every one has a perfect route that fits its tank, and making one is quick
+  let seed = 7; const rnd = () => { seed = (seed + 0x6D2B79F5) >>> 0; let t = seed; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  let made = 0, slow = 0;
+  for (let k = 0; k < Z.SHAPES.length; k++) for (let i = 0; i < 40; i++) {
+    const t0 = Date.now(), rows = Z.make(k, rnd); slow = Math.max(slow, Date.now() - t0);
+    const [w, h] = Z.SHAPES[k], r = Z.parse(rows);
+    assert.ok(r.w === w && r.h === h, 'the right size');
+    const s = Z.solve(r, null); assert.ok(s.ok, 'a fresh rink can be won: ' + rows.join('/'));
+    const run = Z.run(rows, false); s.path.slice(1).forEach((j) => assert.ok(run.drive(j)));
+    assert.equal(run.state, 'done'); assert.ok(run.left() >= 2);
+    made++;
+  }
+  assert.ok(slow < 1500, 'making a rink takes ' + slow + ' ms');
+  console.log('PASS: ' + made + ' freshly made rinks can all be won inside the tank (slowest took ' + slow + ' ms here).');
+}
