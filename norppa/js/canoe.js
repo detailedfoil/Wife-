@@ -385,27 +385,134 @@
       return tex;
     }
 
+    // Reflect only the large shapes. Each channel holds one flat wash of
+    // colour (cool shadow, snow, wood), so there is no second lighting pass.
+    function riverReflections(sc) {
+      const target = new T.WebGLRenderTarget(256, 448);
+      const layer = new T.Scene(), pool = [];
+      layer.background = new T.Color(0);
+      layer.scale.y = -1;
+      layer.position.y = 2 * water.position.y;
+      water.material.uniforms.reflections.value = target.texture;
+      function wash(r, g, b, fir = false) {
+        return new T.ShaderMaterial({
+          side: T.DoubleSide, vertexColors: fir,
+          uniforms: { tint: { value: new T.Vector3(r, g, b) }, surface: { value: water.position.y } },
+          vertexShader: `
+            varying vec3 ink;
+            varying float height;
+            uniform vec3 tint;
+            uniform float surface;
+            void main() {
+              vec4 p = vec4(position, 1.);
+              ink = tint;
+              #ifdef USE_INSTANCING
+                p = instanceMatrix * p;
+                ink = mix(tint, vec3(0.,.62,0.), smoothstep(.25,.65,color.g));
+              #endif
+              p = modelMatrix * p;
+              height = surface - p.y;
+              gl_Position = projectionMatrix * viewMatrix * p;
+            }`,
+          fragmentShader: `
+            varying vec3 ink;
+            varying float height;
+            void main() {
+              if (height < 0.) discard;
+              gl_FragColor = vec4(ink, 1.);
+            }`
+        });
+      }
+      const dark = wash(1,0,0), snow = wash(0,1,0), wood = wash(0,0,1);
+      const pine = wash(.9,0,0,true), bank = wash(0,.64,0);
+      // The reflection needs only the outline of each snowy tier. Draw the
+      // whole stretch of forest in one batch, without all the individual boughs.
+      const profile = [new T.Vector2(.07,0)], shades = [.1];
+      for (let i = 0; i < 4; i++) {
+        const y = .28 + i*.35, r = .53 - i*.087;
+        profile.push(new T.Vector2(r,y), new T.Vector2(r*.94,y+.17), new T.Vector2(.01,y+.63));
+        shades.push(.1,.35,.95);
+      }
+      const tree = new T.LatheGeometry(profile, 7);
+      const tint = new T.BufferAttribute(new Float32Array(tree.attributes.position.count * 3), 3);
+      for (let i = 0; i < tint.count; i++) tint.setY(i, shades[i % shades.length]);
+      tree.setAttribute('color', tint);
+      const trees = new T.InstancedMesh(tree, pine, 18 * (1 + Math.ceil(80 / CH)));
+      trees.frustumCulled = false; layer.add(trees);
+      let used = 0;
+      // Share geometry and the current pose. These meshes never own game objects.
+      function reflect(m, mat) {
+        if (!pool[used]) {
+          const copy = new T.Mesh(m.geometry, mat);
+          copy.matrixAutoUpdate = false;
+          layer.add(copy); pool.push(copy);
+        }
+        const copy = pool[used++];
+        copy.visible = true; copy.geometry = m.geometry; copy.material = mat;
+        copy.matrix.copy(m.matrixWorld);
+      }
+      sc.onBeforeRender = (renderer, scene, camera) => {
+        const aspect = camera.aspect;
+        const w = Math.max(1, Math.round(448 * Math.min(1, aspect)));
+        const h = Math.max(1, Math.round(448 * Math.min(1, 1/aspect)));
+        target.setSize(w, h);
+        used = 0;
+        trees.count = 0;
+        for (const [k, ch] of chunks) {
+          if ((k+1)*CH < sim.y-10 || k*CH > sim.y+70) continue;
+          for (let j = 0; j < ch.meshes.length; j += 2) reflect(ch.meshes[j], bank);
+          for (const f of ch.firs) {
+            if (-f.position.z < sim.y-10 || -f.position.z > sim.y+70) continue;
+            trees.setMatrixAt(trees.count++, f.matrixWorld);
+          }
+        }
+        trees.instanceMatrix.needsUpdate = true;
+        for (const m of shownThings.values()) {
+          const kind = m.userData.kind;
+          if (!m.visible || kind === 'fish' || Math.abs(m.position.z + sim.y) > 48) continue;
+          reflect(m.children[0], kind === 'log' ? wood : kind === 'ice' ? snow : dark);
+          if (kind === 'rock') reflect(m.children[1], snow);
+        }
+        if (boat.visible) {
+          reflect(hull.children[0], wood);
+          for (const s of seals) { reflect(s.body, dark); reflect(s.head, dark); }
+          for (const p of paddles) for (const m of p.lean.children) if (m.isMesh) reflect(m, wood);
+        }
+        for (let i = used; i < pool.length; i++) pool[i].visible = false;
+        const previous = renderer.getRenderTarget();
+        try {
+          renderer.setRenderTarget(target);
+          renderer.render(layer, camera);
+        } finally {
+          renderer.setRenderTarget(previous);
+        }
+      };
+    }
+
     function riverMaterial() {
       return new T.ShaderMaterial({
         uniforms: {
           ...T.UniformsUtils.clone(T.UniformsLib.fog),
-          current:{value:0}, seconds:{value:0}, rapids:{value:0}, paint:{value:riverPaint()}
+          current:{value:0}, seconds:{value:0}, rapids:{value:0}, paint:{value:riverPaint()}, reflections:{value:null}
         },
         fog: true,
         vertexShader: `
           #include <fog_pars_vertex>
           varying vec2 river;
+          varying vec4 clip;
           void main() {
             river = uv;
             vec4 mvPosition = modelViewMatrix * vec4(position,1.);
             gl_Position = projectionMatrix * mvPosition;
+            clip = gl_Position;
             #include <fog_vertex>
           }`,
         fragmentShader: `
           #include <fog_pars_fragment>
           varying vec2 river;
+          varying vec4 clip;
           uniform float current, seconds, rapids;
-          uniform sampler2D paint;
+          uniform sampler2D paint, reflections;
           void main() {
             // One metre-based current for the colour patches and ripple marks.
             vec2 p = vec2(river.x * .7 + .5, river.y - current);
@@ -423,6 +530,17 @@
             col = mix(col,vec3(.15,.62,.69),smoothstep(.76,.79,shore));
             col = mix(col,vec3(.34,.79,.81),smoothstep(.88,.90,shore));
             col = mix(col,vec3(.81,.97,1.),smoothstep(.937,.951,shore + .018*curl));
+            // Short horizontal breaks ripple through the reflected shapes.
+            vec2 screen = .5 + .5 * clip.xy / clip.w;
+            float band = sin(phase * 35. + curl + .7 * roll);
+            float wobble = sin(phase * 16. + seconds * 1.5 + 2. * curl + p.x * 83.);
+            vec2 drift = vec2(.009 * band + .005 * wobble, .0036 * wobble + .002 * curl);
+            drift *= clamp(13. / clip.w, .22, 1.);
+            vec3 mirror = texture2D(reflections, screen + drift).rgb;
+            float glaze = (.77 + .23 * band) * (1. - .2 * rapids) * (1. - smoothstep(38.,58.,clip.w));
+            col = mix(col, vec3(.008,.075,.145), .55 * glaze * mirror.r);
+            col = mix(col, vec3(.63,.89,.97), .41 * glaze * mirror.g);
+            col = mix(col, vec3(.12,.084,.078), .55 * glaze * mirror.b);
             float marks = ink.b * (.45 + .14*roll + .19*rapids);
             col = mix(col,vec3(.83,.99,1.),marks);
             gl_FragColor = vec4(col,1.);
@@ -898,6 +1016,7 @@
       for (let i = 0; i < 3; i++) buildBreaker(sc);
       bankMat = U.mat(0xffffff, { vertexColors: true, roughness: 1 });
       boat = buildBoat(); sc.add(boat);
+      riverReflections(sc);
       puffs = k3.Puffs(sc, 90, 0xf4fbff, 0.95);
       buildRings();
     }
