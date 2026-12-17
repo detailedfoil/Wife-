@@ -40,8 +40,8 @@
   }
   /* What is in the water, by band: obstacles per 12 m stretch, the kinds and how likely each is, and fish per stretch. */
   const STUFF = [
-    { obs: 0.22, kinds: { ice: 1 }, fish: 0.6 },
-    { obs: 0.5, kinds: { rock: 0.6, ice: 0.4 }, fish: 0.55 },
+    { obs: 1.0, kinds: { ice: 0.6, rock: 0.4 }, fish: 0.6 },     // owner 17 Dec: the lake is no longer empty
+    { obs: 1.0, kinds: { rock: 0.6, ice: 0.4 }, fish: 0.55 },
     { obs: 1.3, kinds: { log: 0.35, rock: 0.4, ice: 0.25 }, fish: 0.6 },
     { obs: 1.4, kinds: { rock: 0.8, log: 0.2 }, fish: 0.5 },
     { obs: 1.3, kinds: { rock: 0.45, log: 0.3, ice: 0.25 }, fish: 0.55 },
@@ -78,7 +78,7 @@
       const out = { obs: [], fish: [], wave: null, careful: false };
       segs.set(i, out);
       const y0 = i * SEG, yMid = y0 + SEG / 2;
-      if (y0 < 48) return out;                       // a quiet start
+      if (y0 < 24) return out;                       // a short quiet start
       const rng = mulberry((Math.imul(seed, 31) + Math.imul(i, 2654435761)) >>> 0), b = bandAt(yMid), st = STUFF[b];
       out.careful = b >= 2 && i % 13 === 7 && rng() < 0.7;     // now and then a tight stretch to steer through with care
       const carefulRun = out.careful || (b >= 2 && i % 13 === 8 && seg(i - 1).careful);
@@ -127,7 +127,7 @@
      Water drag works on the speed through the water (the current moves the water), and is far stronger sideways than forward
      (the keel), which is what makes the canoe carve round a turn instead of skidding. */
   const C = {
-    STEP: 1 / 60, COOL: 0.15, RECOVER: 0.55, POWER: 0.28, THRUST: 1.38, LONE: 0.85, SYNC: 1.35, TURN: 1.3, SIDE: 1.3, WIN: 0.13,
+    STEP: 1 / 60, COOL: 0.15, RECOVER: 0.55, POWER: 0.28, THRUST: 1.38, LONE: 0.85, SYNC: 1.35, TURN: 1.6, SIDE: 1.3, WIN: 0.13,
     KF: 0.42, KQ: 0.0175, KL: 3.2, KW: 2.3, HALF: 1.4, BEAM: 0.42,
   };
   function make(seed, opts) {
@@ -136,7 +136,7 @@
       C, river: River((seed >>> 0) || 1), t: 0, x: 0, y: 4, vx: 0, vy: 0, h: 0, w: 0, startY: 4,
       last: [-9, -9], strokes: [], win: opts.win || C.WIN,
       streak: 0, best: 0, pairs: 0, count: 0, dist: 0, boost: 0, bankT: 0, events: [],
-      lives: opts.lives || 1, imm: 0, fish: 0, over: false, careful: -1, ghost: !!opts.ghost,
+      lives: opts.lives || 3, imm: 0, fish: 0, over: false, careful: -1, ghost: !!opts.ghost,
     };
     s.prev = { x: s.x, y: s.y, h: s.h };
     return s;
@@ -695,9 +695,9 @@
         net.mateEl = hud.querySelector('.cn-mate');
       } else hud.innerHTML = [0, 1].map((p) => '<div class="cn-pad ' + (p ? 'r' : 'l') + '">' + PADDLE_SVG + '<b>' + tr(p ? 'Right paddle' : 'Left paddle') + '</b>' + (desk ? '<small>' + (p ? 'D / →' : 'A / ←') + '</small>' : '') + '</div>').join('');
       streakEl = document.createElement('div'); streakEl.className = 'cn-streak'; streakEl.setAttribute('role', 'status');
-      livesEl = null;                              // one crash ends the trip, so there are no hearts to show
+      livesEl = document.createElement('div'); livesEl.className = 'cn-lives';   // three lives again (owner 17 Dec)
       const gh = document.getElementById('gamehud');
-      gh.appendChild(hud); gh.appendChild(streakEl); gh.classList.add('cn-on');
+      gh.appendChild(hud); gh.appendChild(streakEl); gh.appendChild(livesEl); gh.classList.add('cn-on');
       padEls = Array.from(hud.querySelectorAll('.cn-pad'));
     }
     function flash(pad, sync) {
@@ -1023,7 +1023,8 @@
           if (tut.left && !tut.right && sim.t - sim.last[0] > 0.9) K.beat('right');
           if (tut.left && tut.right && !tut.both && sim.t - Math.max(sim.last[0], sim.last[1]) > 0.8) { tut.both = true; K.beat('both'); }
           const b = sim.river.band(sim.y);
-          if (b !== band) { band = b; if (BAND_SAY[b]) { K.big(tr(BAND_SAY[b]), 1.6); A.play('word'); } if (b === 2) K.beat('rocks'); }
+          if (b !== band) { band = b; if (BAND_SAY[b]) { K.big(tr(BAND_SAY[b]), 1.6); A.play('word'); } }
+          if (sim.y > 18) K.beat('rocks');   // obstacles start in the lake now (owner 17 Dec)
           score();
         } else acc = 0;
         draw(dt);

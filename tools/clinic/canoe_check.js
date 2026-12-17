@@ -55,6 +55,7 @@ const paddle = (p, secs, pads, period = 550) => p.evaluate(([secs, pads, period]
   check('outside a room no pick card: the canoe starts at once', !acts.length || !await a.evaluate(() => !document.getElementById('modal').hidden && /Seal Canoe|Melo/.test(document.getElementById('modalCard').textContent)), acts.join(' | '));
   await shot(a, 'canoe_pick');
   check('the game starts', await until(a, () => PN.Games.active === 'canoe', 6000));
+  await a.waitForTimeout(600); await shot(a, 'canoe_lake');   // the lake with its obstacles, before the test clears them
   // the handling checks below paddle blind, so clear the first 300 m of obstacles (the river shape stays)
   await a.evaluate(() => { const s = PN.Games.ext.canoe.peek(); for (let i = 0; i < 25; i++) s.river.seg(i).obs.length = 0; });
   await a.waitForTimeout(500);
@@ -100,7 +101,7 @@ const paddle = (p, secs, pads, period = 550) => p.evaluate(([secs, pads, period]
   await a.waitForTimeout(3000);
   const d1 = await sim(a);
   check('with no paddling the canoe keeps drifting downstream', d1.y > d0.y + 1, (d1.y - d0.y).toFixed(1) + ' m in 3 s');
-  check('no hearts on screen (one crash ends the trip)', await a.evaluate(() => !document.querySelector('.cn-lives') && PN.Games.ext.canoe.peek().lives === 1));
+  check('3 hearts on screen (owner 17 Dec)', await a.evaluate(() => document.querySelectorAll('.cn-lives i.on').length === 3 && PN.Games.ext.canoe.peek().lives === 3));
   // jump ahead to the stretch with logs, rocks and ice (a test shortcut), then paddle blind until the first crash
   await a.evaluate(() => { const s = PN.Games.ext.canoe.peek(), y = 330; s.y = s.prev.y = y; s.x = s.prev.x = s.river.safe(y); s.h = s.prev.h = 0; s.vx = 0; s.vy = 4; });
   await a.waitForTimeout(1500);
@@ -111,11 +112,11 @@ const paddle = (p, secs, pads, period = 550) => p.evaluate(([secs, pads, period]
   for (let i = 0; i < 90; i++) {
     await paddle(a, 1, [0, 1]);
     const st = await a.evaluate(() => { const s = PN.Games.ext.canoe.peek(); return { lives: s.lives, over: s.over, imm: s.imm }; });
-    if (!lostShot && st.over) { lostShot = true; await shot(a, 'canoe_hit'); }
+    if (!lostShot && st.lives < 3) { lostShot = true; await shot(a, 'canoe_hit'); }
     if (st.over) break;
   }
   const end = await sim(a);
-  check('the first crash into an obstacle ends the trip', await a.evaluate(() => PN.Games.ext.canoe.peek().over), 'at ' + Math.round(end.dist) + ' m');
+  check('crashing into obstacles 3 times ends the trip', await a.evaluate(() => PN.Games.ext.canoe.peek().over), 'at ' + Math.round(end.dist) + ' m');
   check('the result card shows the canoe lines', await until(a, () => !!document.querySelector('#modalCard .cn-result'), 8000));
   await a.waitForTimeout(700);
   const res = await a.evaluate(() => document.querySelector('#modalCard').innerText);

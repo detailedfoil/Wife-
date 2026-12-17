@@ -95,7 +95,7 @@
     'Steer carefully!': 'Ohjaa varovasti!',
     'Big wave!': 'Iso aalto!',
     'Fish! Each one you paddle over is worth 10 points. Fish are the only way to score.': 'Kala! Jokainen kala, jonka yli melot, on 10 pisteen arvoinen. Pisteitä saa vain kaloista.',
-    'Logs, rocks and ice ahead! One crash and the trip is over, so steer round them.': 'Tukkeja, kiviä ja jäälauttoja edessä! Yksi kolari ja matka loppuu, joten ohjaa niiden ohi.',
+    'Logs, rocks and ice ahead! You have 3 lives, so steer round them.': 'Tukkeja, kiviä ja jäälauttoja edessä! Sinulla on 3 elämää, joten ohjaa niiden ohi.',
     'Ouch!': 'Auts!',
     '{0} had to go. You can finish the ice cream on your own.': '{0} joutui lähtemään. Voit tehdä jäätelön loppuun yksin.',
     'label|Friend': 'Kaveri',
