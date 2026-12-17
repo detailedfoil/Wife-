@@ -343,7 +343,7 @@
       if (!view) build();
       tut = K.tutoring(); tier = 0; played = 0; cans = HEARTS; score = 0; firstMove = false; sawClean = false; rows = null;
       if (!gauge) { gauge = document.createElement('span'); gauge.className = 'zb-gauge'; gauge.setAttribute('aria-hidden', 'true'); gaugeFill = document.createElement('i'); gauge.appendChild(gaugeFill); }
-      document.getElementById('gTimeWrap').appendChild(gauge);
+      document.querySelector('#gamehud .g-top').appendChild(gauge);   // its own full-width row under the top pills, so it can't be missed (owner, 17 Dec)
       document.getElementById('gamehud').classList.add('zb-on');
       opening = view.start();
       box.hidden = false; begin(false); K.score(0, true); K.hint('');
