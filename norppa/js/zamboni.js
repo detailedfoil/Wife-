@@ -4,14 +4,15 @@
    Drag from the machine to drive it one square at a time. Every square it drives onto uses one fuel, clean or not, so going over
    the same ice twice wastes fuel. Every rink can be cleaned in one go without driving over any square twice (tools/zamboni/levels.cjs
    finds that route before a rink is kept, and tools/clinic/zamboni_check.cjs checks it again), and the tank holds only a little more
-   than that route needs. Clean every square to pass; the fuel left over is the score. Run the tank dry (or tap Retry) and a jerry can is lost; nothing else costs one.
+   than that route needs. Clean every square to pass: a point for the rink and one for every drop of fuel left. The run is endless. Run the tank dry (or tap Retry) and a jerry can is lost; nothing else costs one.
    Pay (data.js): a good player saves about 18 fuel over the eight rinks in about four minutes. */
 (function (PN) {
   'use strict';
 
   /* ================= the rules ================= */
-  /* How much spare fuel a rink gets on top of the best route: a little more on the big rinks. Mum Mode gets three more. */
-  const spare = (rough, mum) => 1 + Math.round(rough / 14) + (mum ? 3 : 0);
+  /* How much spare fuel rink k (0 = the first) gets on top of the best route. The run is endless (owner, 17 Dec), and the spare shrinks as it goes:
+     4 on rinks 1-3, 3 on 4-6, 2 on 7-9, 1 on 10-12, and none from rink 13 on, where only a perfect route will do. Mum Mode gets three more. */
+  const spare = (k, mum) => Math.max(0, 4 - Math.floor(Math.max(0, k) / 3)) + (mum ? 3 : 0);
   const HEARTS = 3;
 
   /* Read a rink from its rows. */
@@ -88,10 +89,10 @@
   }
 
   /* One try at a rink: the machine, the fuel, and what is clean. */
-  function run(rows, mum) {
+  function run(rows, mum, k) {
     const r = parse(rows), n = r.w * r.h, clean = new Uint8Array(n);
     clean[r.start] = 1;
-    const st = { r, at: r.start, clean, rough: r.rough, fuel: r.rough + spare(r.rough, mum), tank: 0, route: [r.start], state: 'drive' };
+    const st = { r, at: r.start, clean, rough: r.rough, fuel: r.rough + spare(k || 0, mum), tank: 0, route: [r.start], state: 'drive' };
     st.tank = st.fuel;
     /* Drive onto a square next to the machine. Returns false if it cannot go there. */
     st.drive = function (j) {
@@ -107,8 +108,8 @@
   }
 
   /* The rinks, smallest first. Made and checked by tools/zamboni/levels.cjs (node tools/zamboni/levels.cjs > out), which keeps only
-     rinks it can find a perfect route for. Since 17 Dec they are only a fallback for make(), below. A run plays one rink from each tier in turn (a random one of the tier's eight or ten), eight rinks in all,
-     and is over when the last one is smooth or the jerry cans run out. The first run also starts with a small practice rink. */
+     rinks it can find a perfect route for. Since 17 Dec they are only a fallback for make(), below. A run is endless: rinks grow through the eight sizes, then stay at the biggest
+     while the spare fuel shrinks to none, and it is over when the jerry cans run out. The first run also starts with a small practice rink. */
   const TUTORIAL = ['....', '.#..', '...S'];
   const TIERS = /*LEVELS*/[["...#/..../..../..../S.#.","..../.#../..../..../.#.S","..../...#/.#../..../S...",".#../..../..#./..../.S..","...#/..../..../..../#.S.","..../.#../..../..../.S.#","...#/..../..../...#/S...","..../..../##../..../..S."],
     ["..#.#/...../...../..#../S....","#.#../...../...../..#../....S",".#.../.#.../....#/...../.S...","...../#..../#.#../...../.S...","...../...../.#..#/...../S.#..","..#.#/...../.#.../...../..S..","...../...../..##./...../..S.#",".#..#/...../#..../...../...S."],
@@ -178,7 +179,7 @@
     return list[Math.floor(rnd() * list.length)].split('/');
   }
 
-  PN.Zamboni = { V: 2, HEARTS, spare, parse, next, solve, count, make, run, TUTORIAL, TIERS, SHAPES };
+  PN.Zamboni = { V: 3, HEARTS, spare, parse, next, solve, count, make, run, TUTORIAL, TIERS, SHAPES };
 
   /* ================= the board ================= */
   if (typeof document === 'undefined' || !PN.Games || !PN.Games.kit || !PN.Games.kit3d) return;
@@ -270,7 +271,7 @@
     K.time(st.fuel); paintGauge();
     if (!firstMove) { firstMove = true; K.beat('fuel'); }
     if (st.state === 'done') {
-      score += st.fuel; K.score(score);
+      score += 1 + st.fuel; K.score(score);   // a point for the rink, and one for every drop of fuel left
       mode = 'won'; wait = 1.1; played++;
       A.play('award'); K.big(st.fuel ? tr('Clean! +{0}', st.fuel) : tr('Clean!'), 1);
     } else if (st.state === 'empty') lose(tr('Out of fuel!'));
@@ -288,11 +289,11 @@
     if (again !== true) {
       if (tut && !played) rows = TUTORIAL;
       else {
-        if (again !== 'swap') tier++;   // so tier is now the number of this rink, 1 to 8 (after a lost try a new rink of the same size comes)
-        rows = make(tier - 1);
+        if (again !== 'swap') tier++;   // so tier is now the number of this rink, 1, 2, 3... (after a lost try a new rink of the same size comes)
+        rows = make(tier - 1);   // the size stops growing at the last of SHAPES (7 x 9); after that only the spare fuel shrinks
       }
     }
-    st = run(rows, G.mumMode); mode = 'drive'; lay = null; drag = false; sol = null; note('');
+    st = run(rows, G.mumMode, rows === TUTORIAL ? 0 : tier - 1); mode = 'drive'; lay = null; drag = false; sol = null; note('');
     face = -Math.PI / 2;
     K.time(st.fuel); paintGauge(); paintBar(); layout();
     const p = spot(st.at); mx = p.x; my = p.y;
@@ -302,7 +303,7 @@
     let h = '';
     for (let i = 0; i < HEARTS; i++) h += '<i class="zb-can' + (i >= cans ? ' lost' : '') + '">' + CAN + '</i>';
     cansEl.innerHTML = h;
-    levelEl.textContent = rows === TUTORIAL ? tr('Practice rink') : tr('Rink {0} of {1}', tier, TIERS.length);
+    levelEl.textContent = rows === TUTORIAL ? tr('Practice rink') : tr('Rink {0} · spare fuel {1}', tier, st ? st.tank - st.r.rough : spare(tier - 1, G.mumMode));
     retryEl.textContent = tr('Retry');
     retryEl.setAttribute('aria-label', tr('Start this rink again (costs a jerry can)'));
   }
@@ -385,7 +386,7 @@
   }
 
   const game = {
-    label: 'Fuel saved', label2: 'Fuel', nocount: true, hint: '',
+    label: 'Points', label2: 'Fuel', nocount: true, hint: '',
     view: () => view,
     peek: () => ({ mode, cans, score, tier, played, rows, at: st && st.at, fuel: st && st.fuel, rough: st && st.rough, route: st && st.route.slice(), lay }),
     drive: (j) => step(j),
@@ -422,8 +423,7 @@
         wait -= dt;
         if (wait <= 0) {
           if (mode === 'won' && !sawClean) { sawClean = true; if (K.beat('clean')) { draw(); return; } }
-          if (mode === 'won' && rows !== TUTORIAL && tier >= TIERS.length) { mode = 'over'; K.result(score); K.over(tr('Every rink is smooth!')); }
-          else begin(mode === 'lost');
+          begin(mode === 'lost');
         }
       }
       draw();
@@ -434,7 +434,7 @@
     zamboni: {
       start: { do: 'tap', target: '#zbBoard canvas', demo: 'swipe', at: 'top', lines: ['Put your finger on the Zamboni and drag to drive it.', 'Drive over every rough square to make the ice smooth.'] },
       fuel: { do: 'tap', at: 'top', lines: ['Every square you drive onto uses one fuel, even ice that is already smooth.', 'There is only a little spare, so plan a route that never goes over the same square twice. Tap anywhere to go on.'] },
-      clean: { do: 'tap', at: 'top', lines: ['All smooth! The fuel left over is your score.', 'Run the tank dry, or tap Retry, and you lose a jerry can. Three jerry cans, then the run is over. Tap anywhere to go on.'] },
+      clean: { do: 'tap', at: 'top', lines: ['All smooth! Each rink is worth a point, plus one for every drop of fuel left over.', 'The rinks never stop, but the spare fuel shrinks. Run the tank dry, or tap Retry, and you lose a jerry can. Three jerry cans, then the run is over. Tap anywhere to go on.'] },
       lost: { do: 'tap', at: 'top', lines: ['Out of fuel! The green line shows a route that works. A new rink of the same size comes next.', 'Tap anywhere to go on.'] },
     },
   });

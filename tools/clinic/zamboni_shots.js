@@ -40,8 +40,10 @@ require('fs').mkdirSync(require('path').dirname(OUT), { recursive: true });
     await page.mouse.click(5, H / 2); await page.waitForTimeout(600); await shot('7_new_rink');
   } else {
     // clean a few rinks perfectly, then show one half way
-    for (let r = 0; r < 4; r++) { const path = await route(); await drive(path, 0, path.length - 1); await page.waitForTimeout(1400); }
-    const path = await route(); await drive(path, 0, Math.floor(path.length / 2)); await shot('rink5_half');
+    // the run is endless: clean RINKS rinks perfectly (straight through the game, quicker than dragging), then drive half of the next one by finger
+    const n = +(process.env.RINKS || 13);
+    for (let r = 0; r < n; r++) { await page.evaluate(() => { const Z = PN.Zamboni, e = PN.Games.ext.zamboni; Z.solve(Z.parse(e.peek().rows), null).path.slice(1).forEach((j) => e.drive(j)); }); await page.waitForTimeout(1400); }
+    const path = await route(); await drive(path, 0, Math.floor(path.length / 2)); await shot('rink' + (n + 1) + '_half');
     console.log(JSON.stringify(await pk(), (k, v) => (k === 'route' || k === 'lay' ? undefined : v)));
   }
   console.log('score', await page.evaluate(() => document.getElementById('gScore').textContent));
