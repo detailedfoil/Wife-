@@ -462,7 +462,7 @@
       float path=min(length(vec2(q.x-clamp(q.x,-.5*has(bits,1.),.5*has(bits,2.)),q.y)),
                      length(vec2(q.x,q.y-clamp(q.y,-.5*has(bits,4.),.5*has(bits,8.)))));
       float width=mix(.020,.092,replay);
-      float route=step(.5,bits);
+      float route=step(.5,bits)*wet;
       c=mix(c,vec3(.02,.28,.36),route*band(path,width+.014)*(.23+.46*replay));
       c=mix(c,mix(vec3(.88,1.,1.),vec3(.20,1.,.39),replay),route*band(path,width)*(.59+.41*replay));
       float outline=roundedBox(q,vec2(.44),.10);
@@ -483,7 +483,7 @@
     })));
     plane.rotation.x=-PI/2;
     const obstacles=[];
-    let last=null, length=0, status='', since=[], indices=[], active=false;
+    let last=null, length=0, status='', firstVisit=[], indices=[], active=false;
     function reset(lay,r,where) {
       plane.scale.set(lay.cols,lay.nrows,1); plane.position.set(lay.cols/2,0,lay.nrows/2);
       uniforms.size.value.set(lay.cols,lay.nrows);
@@ -499,30 +499,20 @@
       }
       last=null;
     }
-    function update(st,mode,x,z,time,low) {
+    function update(st,mode,x,z,time,low,progress) {
       uniforms.truck.value.set(x,z); uniforms.time.value=time;
       uniforms.quality.value=low?0:1; uniforms.replay.value=mode==='replay'?1:0;
       if(st!==last || st.route.length!==length || mode!==status) {
-        if(st!==last){ since=[]; length=0; }
+        if(st!==last){ firstVisit=[]; length=0; }
         data.fill(0);
         for(let i=0;i<indices.length;i++) {
           const j=indices[i]*4;
           data[j]=!st.r.open[i]?128:st.clean[i]?255:0;
         }
-        for(const {offset,edges} of obstacles){
-          let sides=0, remaining=0;
-          for(const {cell,bit} of edges){
-            if(st.clean[cell]) sides|=bit;
-            else remaining++;
-          }
-          // Walls and neighbouring obstacles never require a pass. A fully
-          // enclosed square has no accessible edge, so finish it with the rink.
-          data[offset]=!remaining && (edges.length || !st.rough) ? 15 : sides;
-        }
         if(mode==='drive') for(const i of PN.Zamboni.next(st.r,st.at)) data[indices[i]*4+2]=255;
         for(let k=0;k<st.route.length;k++){
           const n=indices[st.route[k]];
-          if(since[n]==null) since[n]=k && last===st ? time : time-1;
+          if(firstVisit[n]==null) firstVisit[n]=k;
           if(!k) continue;
           const prev=indices[st.route[k-1]], d=n-prev;
           if(!(data[n*4+1]&240)) data[n*4+1]|=d===1?16:d===-1?32:d===9?48:64;
@@ -533,9 +523,21 @@
       }
       if(active) {
         active=false;
-        for(const n of indices) if(since[n]!=null) {
-          const k=clamp((time-since[n])*5.7+.05);
+        // A swipe can queue several squares in one frame. Only the square
+        // currently being traversed can be partly swept. Revisits stay clean.
+        for(const n of indices) if(firstVisit[n]!=null) {
+          const k=clamp(1+progress-firstVisit[n]);
           data[n*4+3]=Math.round(255*k); if(k<1) active=true;
+        }
+        for(const {offset,edges} of obstacles){
+          let sides=0, remaining=0;
+          for(const {cell,bit} of edges){
+            if(data[indices[cell]*4+3]===255) sides|=bit;
+            else remaining++;
+          }
+          // Walls and neighbouring obstacles never require a pass. A fully
+          // enclosed square has no accessible edge, so finish it with the rink.
+          data[offset]=!remaining && (edges.length || !st.rough) ? 15 : sides;
         }
         tiles.needsUpdate=true;
       }
@@ -653,7 +655,7 @@
       modeBefore=mode;
       truck.animate(dt,time,delta,Math.sin(diff),open*introSide(l,p));
       fit(l,p,yaw,open);
-      ice.update(st,mode,p.x,p.z,time,low);
+      ice.update(st,mode,p.x,p.z,time,low,progress);
       chips(p.x,p.z,yaw,dt,reduced?0:delta/Math.max(.001,dt),low);
       return open>0;
     }
