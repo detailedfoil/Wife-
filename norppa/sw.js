@@ -1,9 +1,9 @@
 /* Pikku Norppa: lets the game open with no signal.
    Online, the newest files are always fetched; the copy kept here is only the fallback. */
-const CACHE = 'pikku-norppa-v396-claude-hop';
+const CACHE = 'pikku-norppa-v397-claude-sort';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/style.css', 'css/blackjack-table.css', 'css/clinic.css', 'vendor/three.min.js', 'vendor/norppa-renderer-r160.js',
-  'js/data.js', 'js/lang.js', 'js/theme.js', 'js/install.js', 'js/appearance.js', 'js/clinic.js', 'js/sim.js', 'js/sweep.js', 'js/coffee.js', 'js/astro.js', 'js/audio.js', 'js/props.js', 'js/seal.js', 'js/fx.js', 'js/world.js', 'js/ui.js', 'js/games.js', 'art/typing-saimaa.webp', 'art/sauna-pull.webp', 'art/sauna-loyly.webp', 'js/typing-art.js', 'js/arcade.js', 'js/canoe.js', 'js/fishnet.js', 'js/zamboni-3d.js', 'js/zamboni.js', 'js/claude-kit.js', 'js/hop.js', 'js/pill.js', 'js/track.js', 'js/online.js', 'js/board.js', 'js/main.js',
+  'js/data.js', 'js/lang.js', 'js/theme.js', 'js/install.js', 'js/appearance.js', 'js/clinic.js', 'js/sim.js', 'js/sweep.js', 'js/coffee.js', 'js/astro.js', 'js/audio.js', 'js/props.js', 'js/seal.js', 'js/fx.js', 'js/world.js', 'js/ui.js', 'js/games.js', 'art/typing-saimaa.webp', 'art/sauna-pull.webp', 'art/sauna-loyly.webp', 'js/typing-art.js', 'js/arcade.js', 'js/canoe.js', 'js/fishnet.js', 'js/zamboni-3d.js', 'js/zamboni.js', 'js/claude-kit.js', 'js/hop.js', 'js/sort.js', 'js/pill.js', 'js/track.js', 'js/online.js', 'js/board.js', 'js/main.js',
   'fonts/dynapuff-600.woff2', 'fonts/nunito-600.woff2', 'fonts/nunito-800.woff2',
   'icons/favicon.svg', 'icons/icon-192.png', 'icons/apple-touch-icon.png',
 ];
