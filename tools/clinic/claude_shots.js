@@ -44,6 +44,28 @@ require('fs').mkdirSync(require('path').dirname(OUT), { recursive: true });
     for (let k = 0; k < 6; k++) await hop(k === 3 ? 0.3 : 0, k === 4 ? '5_later' : null);
     console.log(JSON.stringify(await pk()));
   }
+  if (GAME === 'sort') {
+    if (MODE === 'tut') await shot('3_start_card');
+    /* Swipe the fish in hand: to its crate, or (wrong) the opposite way. */
+    async function swipe(wrong, snap) {
+      let s = null;
+      for (let i = 0; i < 80; i++) { s = await pk(); if (s && s.item && s.mode === 'play') break; await page.waitForTimeout(25); }
+      if (!s || !s.item) return;
+      let d = s.home === 'any' ? 'up' : s.home; if (wrong) d = d === 'left' ? 'right' : 'left';
+      const v = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] }[d], m = s.lay.mid;
+      await page.mouse.move(m.x, m.y); await page.mouse.down();
+      for (let k = 1; k <= 4; k++) { await page.mouse.move(m.x + v[0] * 14 * k, m.y + v[1] * 14 * k); if (snap && k === 2) await shot(snap); }
+      await page.mouse.up(); await page.waitForTimeout(260);
+      const c = await card(); if (c) { console.log('card:', c.slice(0, 90)); await shot('card_' + c.slice(0, 12).replace(/\W+/g, '_')); await page.mouse.click(10, H / 2); await page.waitForTimeout(300); }
+    }
+    await swipe(false, '4_swiping');
+    for (let k = 0; k < 6; k++) await swipe(false);
+    await page.waitForTimeout(120); await shot('5_swap');
+    for (let k = 0; k < 3; k++) await swipe(false);
+    await swipe(true); await page.waitForTimeout(60); await shot('6_mistake');
+    for (let k = 0; k < 16; k++) await swipe(false, k === 12 ? '7_later' : null);
+    console.log(JSON.stringify(Object.assign(await pk(), { lay: undefined })));
+  }
   console.log('score', await page.evaluate(() => document.getElementById('gScore').textContent));
   const errs = errors.filter((e) => !/TUNNEL|supabase|Failed to load resource|open-meteo/i.test(e));
   console.log(errs.length ? 'page errors: ' + errs.join(' | ') : 'no page errors');
