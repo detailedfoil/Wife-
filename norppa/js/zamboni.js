@@ -4,7 +4,7 @@
    Drag from the machine to drive it one square at a time. Every square it drives onto uses one fuel, clean or not, so going over
    the same ice twice wastes fuel. Every rink can be cleaned in one go without driving over any square twice (tools/zamboni/levels.cjs
    finds that route before a rink is kept, and tools/clinic/zamboni_check.cjs checks it again), and the tank holds only a little more
-   than that route needs. Clean every square to pass; the fuel left over is the score. Run out (or retry) and a heart is lost.
+   than that route needs. Clean every square to pass; the fuel left over is the score. Run the tank dry (or tap Retry) and a jerry can is lost; nothing else costs one.
    Pay (data.js): a good player saves about 18 fuel over the eight rinks in about four minutes. */
 (function (PN) {
   'use strict';
@@ -89,7 +89,7 @@
       st.at = j; st.fuel--; st.route.push(j);
       if (!clean[j]) { clean[j] = 1; st.rough--; }
       if (!st.rough) st.state = 'done';
-      else if (st.fuel < st.rough) st.state = 'empty';   // not enough fuel left for the ice still rough, so it is over already
+      else if (!st.fuel) st.state = 'empty';   // only an empty tank ends a try (owner, 17 Dec): the player can see the gauge and drive on to the last drop
       return true;
     };
     st.left = () => (st.state === 'done' ? st.fuel : 0);
@@ -98,7 +98,7 @@
 
   /* The rinks, smallest first. Made and checked by tools/zamboni/levels.cjs (node tools/zamboni/levels.cjs > out), which keeps only
      rinks it can find a perfect route for. A run plays one rink from each tier in turn (a random one of the tier's eight or ten), eight rinks in all,
-     and is over when the last one is smooth or the hearts run out. The first run also starts with a small practice rink. */
+     and is over when the last one is smooth or the jerry cans run out. The first run also starts with a small practice rink. */
   const TUTORIAL = ['....', '.#..', '...S'];
   const TIERS = /*LEVELS*/[["...#/..../..../..../S.#.","..../.#../..../..../.#.S","..../...#/.#../..../S...",".#../..../..#./..../.S..","...#/..../..../..../#.S.","..../.#../..../..../.S.#","...#/..../..../...#/S...","..../..../##../..../..S."],
     ["..#.#/...../...../..#../S....","#.#../...../...../..#../....S",".#.../.#.../....#/...../.S...","...../#..../#.#../...../.S...","...../...../.#..#/...../S.#..","..#.#/...../.#.../...../..S..","...../...../..##./...../..S.#",".#..#/...../#..../...../...S."],
@@ -114,19 +114,30 @@
   /* ================= the board ================= */
   if (typeof document === 'undefined' || !PN.Games || !PN.Games.kit || !PN.Games.kit3d) return;
   const G = PN.Games, K = G.kit, A = PN.Audio, tr = PN.L, Z = PN.Zamboni;
-  let view = null, box = null, cv = null, cx = null, bar = null, heartsEl = null, levelEl = null, retryEl = null;
-  let st = null, tier = 0, played = 0, hearts = HEARTS, score = 0, mode = 'idle', wait = 0, rows = null, tut = false;
+  let view = null, box = null, cv = null, cx = null, bar = null, cansEl = null, levelEl = null, retryEl = null;
+  let st = null, tier = 0, played = 0, cans = HEARTS, score = 0, mode = 'idle', wait = 0, rows = null, tut = false;
   let lay = null, drag = false, mx = 0, my = 0, face = 0, clock = 0, firstMove = false, sawClean = false;
+  /* A jerry can: a life. */
+  const CAN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2.5h6.5l1.6 2H18a2 2 0 0 1 2 2V20a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7.8L7 4.5z" fill="currentColor" stroke="#4a1f1a" stroke-width="1.2" stroke-linejoin="round"/>'
+    + '<path d="M8.5 4.5h4" stroke="#4a1f1a" stroke-width="1.6" stroke-linecap="round"/><path d="M7.5 10.5l9 8m0-8l-9 8" stroke="rgba(0,0,0,.28)" stroke-width="1.6"/><rect x="16" y="1.5" width="3" height="3.5" rx=".8" fill="#f3d36b" stroke="#4a1f1a" stroke-width=".9"/></svg>';
+  let gauge = null, gaugeFill = null;
+  /* The fuel gauge beside the number at the top: full is the tank at the start of the rink. */
+  function paintGauge() {
+    if (!gaugeFill || !st) return;
+    const k = Math.max(0, st.fuel / st.tank);
+    gaugeFill.style.width = (k * 100) + '%';
+    gaugeFill.style.background = st.fuel < st.rough ? '#e2503a' : st.fuel === st.rough ? '#f0a43c' : '#4cc27a';   // red: not enough left to finish; amber: no spare left
+  }
   const SMOOTH = '#cfeeff', ROUGH = '#e9eef3', LINE = 'rgba(255,255,255,.95)';
 
   function build() {
     view = G.kit3d.stage('#9fcbe4', '#eef5f8', { ground: 0xcfe0ea, hemi: 2.0, key: 1.35 });
     view.camera.position.set(0, 2, 8); view.camera.lookAt(0, 0, 0);
     box = document.createElement('div'); box.className = 'zb'; box.id = 'zbBoard'; box.hidden = true;
-    box.innerHTML = '<canvas></canvas><div class="zb-bar"><span class="zb-hearts"></span><span class="zb-level"></span><button type="button" class="zb-retry"></button></div>';
+    box.innerHTML = '<canvas></canvas><div class="zb-bar"><span class="zb-cans"></span><span class="zb-level"></span><button type="button" class="zb-retry"></button></div>';
     document.getElementById('gamehud').appendChild(box);
     cv = box.querySelector('canvas'); cx = cv.getContext('2d');
-    bar = box.querySelector('.zb-bar'); heartsEl = box.querySelector('.zb-hearts'); levelEl = box.querySelector('.zb-level'); retryEl = box.querySelector('.zb-retry');
+    bar = box.querySelector('.zb-bar'); cansEl = box.querySelector('.zb-cans'); levelEl = box.querySelector('.zb-level'); retryEl = box.querySelector('.zb-retry');
     retryEl.addEventListener('click', () => { if (mode === 'drive' && st && st.route.length > 1) { A.play('tap'); lose(tr('Try again!')); } });
     cv.addEventListener('pointerdown', (e) => { drag = true; try { cv.setPointerCapture(e.pointerId); } catch (er) { /* fine without it */ } toward(e.clientX, e.clientY, true); });
     cv.addEventListener('pointermove', (e) => { if (drag) toward(e.clientX, e.clientY, false); });
@@ -169,8 +180,8 @@
     const w = st.r.w, ax = st.at % w, ay = (st.at - ax) / w, bx = j % w, by = (j - bx) / w;
     if (ax !== bx && ay !== by) {   // off the line: take the bigger step only if the finger is clearly past the next square that way
       if (tap) return;
-      const dx = bx - ax, dy = by - ay;
-      if (Math.abs(dx) > Math.abs(dy)) step(st.at + Math.sign(dx)); else step(st.at + Math.sign(dy) * w);
+      const dx = bx - ax, dy = by - ay;   // a corner cut on a quick drag (a diagonal square) does nothing, so a turn never drives the wrong way
+      if (Math.abs(dx) >= Math.abs(dy) + 1) step(st.at + Math.sign(dx)); else if (Math.abs(dy) >= Math.abs(dx) + 1) step(st.at + Math.sign(dy) * w);
       return;
     }
     const d = ax === bx ? Math.sign(by - ay) * w : Math.sign(bx - ax);
@@ -182,7 +193,7 @@
     const w = st.r.w, dx = (j % w) - (from % w), dy = Math.floor(j / w) - Math.floor(from / w);
     face = lay && lay.side ? Math.atan2(dx, dy) : Math.atan2(dy, dx);
     A.play(st.clean[j] && st.route.indexOf(j) < st.route.length - 1 ? 'tick' : 'tap', 0.6);
-    K.time(st.fuel);
+    K.time(st.fuel); paintGauge();
     if (!firstMove) { firstMove = true; K.beat('fuel'); }
     if (st.state === 'done') {
       score += st.fuel; K.score(score);
@@ -192,9 +203,9 @@
     return true;
   }
   function lose(text) {
-    hearts--; paintBar();
+    cans--; paintBar();
     A.play('nope'); K.big(text, 1);
-    if (hearts <= 0) { mode = 'over'; K.result(score); K.over(tr('Out of hearts')); return; }
+    if (cans <= 0) { mode = 'over'; K.result(score); K.over(tr('Out of jerry cans')); return; }
     mode = 'lost'; wait = 0.9;
     K.beat('lost');
   }
@@ -209,16 +220,16 @@
     }
     st = run(rows, G.mumMode); mode = 'drive'; lay = null; drag = false;
     face = -Math.PI / 2;
-    K.time(st.fuel); paintBar(); layout();
+    K.time(st.fuel); paintGauge(); paintBar(); layout();
     const p = spot(st.at); mx = p.x; my = p.y;
   }
   function paintBar() {
     let h = '';
-    for (let i = 0; i < HEARTS; i++) h += PN.UI.ic('heartfull').replace('class="ic"', 'class="ic' + (i >= hearts ? ' lost' : '') + '"');
-    heartsEl.innerHTML = h;
+    for (let i = 0; i < HEARTS; i++) h += '<i class="zb-can' + (i >= cans ? ' lost' : '') + '">' + CAN + '</i>';
+    cansEl.innerHTML = h;
     levelEl.textContent = rows === TUTORIAL ? tr('Practice rink') : tr('Rink {0} of {1}', tier, TIERS.length);
     retryEl.textContent = tr('Retry');
-    retryEl.setAttribute('aria-label', tr('Start this rink again (costs a heart)'));
+    retryEl.setAttribute('aria-label', tr('Start this rink again (costs a jerry can)'));
   }
 
   /* ---------- drawing ---------- */
@@ -292,16 +303,18 @@
   const game = {
     label: 'Fuel saved', label2: 'Fuel', nocount: true, hint: '',
     view: () => view,
-    peek: () => ({ mode, hearts, score, tier, played, rows, at: st && st.at, fuel: st && st.fuel, rough: st && st.rough, route: st && st.route.slice(), lay }),
+    peek: () => ({ mode, cans, score, tier, played, rows, at: st && st.at, fuel: st && st.fuel, rough: st && st.rough, route: st && st.route.slice(), lay }),
     drive: (j) => step(j),
     screenOf(i) { const p = spot(i), rc = cv.getBoundingClientRect(); return { x: rc.left + p.x + lay.t / 2, y: rc.top + p.y + lay.t / 2 }; },
     tutSpot(key) { if (key !== 'start' || !st) return null; const s = game.screenOf(st.at); return { spot: s }; },
     start() {
       if (!view) build();
-      tut = K.tutoring(); tier = 0; played = 0; hearts = HEARTS; score = 0; firstMove = false; sawClean = false; rows = null;
+      tut = K.tutoring(); tier = 0; played = 0; cans = HEARTS; score = 0; firstMove = false; sawClean = false; rows = null;
+      if (!gauge) { gauge = document.createElement('span'); gauge.className = 'zb-gauge'; gauge.setAttribute('aria-hidden', 'true'); gaugeFill = document.createElement('i'); gauge.appendChild(gaugeFill); }
+      document.getElementById('gTimeWrap').appendChild(gauge);
       box.hidden = false; begin(false); K.score(0, true); K.hint('');
     },
-    stop() { if (box) box.hidden = true; mode = 'idle'; drag = false; },
+    stop() { if (gauge) gauge.remove(); if (box) box.hidden = true; mode = 'idle'; drag = false; },
     go() { K.hint(''); },
     pointer() {},
     key(k) {
@@ -336,7 +349,7 @@
     zamboni: {
       start: { do: 'tap', target: '#zbBoard canvas', demo: 'swipe', at: 'top', lines: ['Put your finger on the Zamboni and drag to drive it.', 'Drive over every rough square to make the ice smooth.'] },
       fuel: { do: 'tap', at: 'top', lines: ['Every square you drive onto uses one fuel, even ice that is already smooth.', 'There is only a little spare, so plan a route that never goes over the same square twice. Tap anywhere to go on.'] },
-      clean: { do: 'tap', at: 'top', lines: ['All smooth! The fuel left over is your score.', 'Run out of fuel, or tap Retry, and you lose a heart. Three hearts, then the run is over. Tap anywhere to go on.'] },
+      clean: { do: 'tap', at: 'top', lines: ['All smooth! The fuel left over is your score.', 'Run the tank dry, or tap Retry, and you lose a jerry can. Three jerry cans, then the run is over. Tap anywhere to go on.'] },
       lost: { do: 'tap', at: 'top', lines: ['Out of fuel! The same rink comes back, so try a different route.', 'Tap anywhere to go on.'] },
     },
   });

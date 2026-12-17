@@ -34,7 +34,7 @@ require('fs').mkdirSync(require('path').dirname(OUT), { recursive: true });
     await page.mouse.click(5, H / 2); await page.waitForTimeout(600); await shot('4_rink1');
     // waste fuel going back and forth to see the out-of-fuel card
     const s = await pk(); const a = s.at; path = await route();
-    for (let k = 0; k < 12 && (await pk()).mode === 'drive'; k++) { const p = await at(k % 2 ? a : path[1]); await page.mouse.click(p.x, p.y); await page.waitForTimeout(60); }
+    for (let k = 0; k < 60 && (await pk()).mode === 'drive'; k++) { const p = await at(k % 2 ? a : path[1]); await page.mouse.click(p.x, p.y); await page.waitForTimeout(60); }
     await page.waitForTimeout(1300); await shot('5_out_of_fuel');
   } else {
     // clean a few rinks perfectly, then show one half way
