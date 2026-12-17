@@ -1396,6 +1396,24 @@
     seal.halt();
     PN.Games.start(id);
   };
+  /* Claude games (developer mode, 17 Dec 2026): the Play tab shows them as one row; this pop-up picks which one to play. */
+  G.claudeGames = async function () {
+    if (!state.dev || blocked() || bedBusy || PN.Games.active) return;
+    const ids = (PN.CLAUDE_GAMES || []).filter((id) => PN.GAMES[id] && PN.Games.ext[id]);
+    if (!ids.length) return;
+    const card = (id) => { const gm = PN.GAMES[id], best = state.counters[gm.best];
+      return '<button class="cg-pick" data-v="' + id + '"><span class="ic-wrap ' + gm.tint + '">' + UI.ic(gm.icon) + '</span><span class="txt"><b>' + tr(gm.title) + '</b><span>' + tr(gm.text, UI.esc(state.name)) + '</span>' + (best ? '<small>' + tr('best {0}', best) + '</small>' : '') + '</span></button>'; };
+    const v = await UI.modal({ title: tr('Claude games'), html: '<div class="cg-picks">' + ids.map(card).join('') + '</div>',
+      actions: [{ label: tr('Cancel'), value: null, cls: 'ghost' }],
+      onOpen(c, done) {
+        const openedAt = performance.now();
+        c.querySelectorAll('.cg-pick').forEach((b) => b.addEventListener('click', () => {
+          if (performance.now() - openedAt < UI.modalDelay) return;
+          A.play('tap'); done(b.dataset.v);
+        }));
+      } });
+    if (v && ids.indexOf(v) >= 0) G.startGame(v);
+  };
   /* A co-op game with no friend in the room yet: play online (make or join a room, then the host taps the game again) or pass one phone. */
   async function coopPick(id) {
     if (PN.GAMES[id].dev && !state.dev) return;
