@@ -85,7 +85,7 @@ const paddle = (p, secs, pads, period = 550) => p.evaluate(([secs, pads, period]
   const after = await sim(a);
   check('keys A and D together paddle in sync', after.pairs - before.pairs >= 10, (after.pairs - before.pairs) + ' pairs');
   check('the canoe moves downstream at a good speed', after.dist - before.dist > 50 && after.v > 7, Math.round(after.dist - before.dist) + ' m, ' + after.v.toFixed(1) + ' m/s');
-  check('the sync streak shows', await a.evaluate(() => document.querySelector('.cn-streak.on') !== null));
+  check('no sync streak label (owner 17 Dec)', await a.evaluate(() => document.querySelector('.cn-streak.on') === null));
   const hud = await a.evaluate(() => ({ score: +document.getElementById('gScore').textContent, m: +document.getElementById('gTime').textContent }));
   check('score counts fish only, metres on screen', hud.score === (await a.evaluate(() => PN.Games.ext.canoe.peek().fish)) * 10 && hud.m > 20, JSON.stringify(hud));
   // steering: the right paddle alone turns left
@@ -119,7 +119,7 @@ const paddle = (p, secs, pads, period = 550) => p.evaluate(([secs, pads, period]
   check('the result card shows the canoe lines', await until(a, () => !!document.querySelector('#modalCard .cn-result'), 8000));
   await a.waitForTimeout(700);
   const res = await a.evaluate(() => document.querySelector('#modalCard').innerText);
-  check('the result lists distance, sync and streak', /Distance|Matka/.test(res) && /sync|tahdissa/i.test(res), res.replace(/\s+/g, ' ').slice(0, 160));
+  check('the result lists distance and fish, nothing about sync', /Distance|Matka/.test(res) && !/sync|tahdissa/i.test(res), res.replace(/\s+/g, ' ').slice(0, 160));
   await shot(a, 'canoe_result');
   for (let i = 0; i < 5; i++) { await a.evaluate(() => { const bs = document.querySelectorAll('#modalCard button'); if (bs.length && !document.getElementById('modal').hidden) bs[bs.length - 1].click(); }); await a.waitForTimeout(450); }
 

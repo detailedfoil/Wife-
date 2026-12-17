@@ -127,7 +127,7 @@
      Water drag works on the speed through the water (the current moves the water), and is far stronger sideways than forward
      (the keel), which is what makes the canoe carve round a turn instead of skidding. */
   const C = {
-    STEP: 1 / 60, COOL: 0.15, RECOVER: 0.55, POWER: 0.28, THRUST: 1.24, LONE: 0.85, SYNC: 1.35, TURN: 1.3, SIDE: 1.3, WIN: 0.13,
+    STEP: 1 / 60, COOL: 0.15, RECOVER: 0.55, POWER: 0.28, THRUST: 1.38, LONE: 0.85, SYNC: 1.35, TURN: 1.3, SIDE: 1.3, WIN: 0.13,
     KF: 0.42, KQ: 0.0175, KL: 3.2, KW: 2.3, HALF: 1.4, BEAM: 0.42,
   };
   function make(seed, opts) {
@@ -701,9 +701,8 @@
       padEls = Array.from(hud.querySelectorAll('.cn-pad'));
     }
     function flash(pad, sync) {
-      const el = net && !net.solo ? (pad === net.pad ? padEls[0] : null) : padEls[pad]; if (!el) { if (sync) padEls.forEach((e) => { e.classList.remove('sync'); void e.offsetWidth; e.classList.add('sync'); }); return; }
+      const el = net && !net.solo ? (pad === net.pad ? padEls[0] : null) : padEls[pad]; if (!el) return;
       el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit');
-      if (sync) padEls.forEach((e) => { e.classList.remove('sync'); void e.offsetWidth; e.classList.add('sync'); });
     }
     function paintStreak() {
       if (!streakEl) return;
@@ -812,16 +811,7 @@
     function onEvents() {
       sim.events.forEach((e) => {
         if (e.type === 'stroke') rollV += (e.pad === 0 ? -1 : 1) * 0.55 * e.eff;
-        else if (e.type === 'sync') {
-                    ring(sim.x, -sim.y, 1.0, 3.4, 0.7, 0.75, 0xffd36b);
-          pitch -= 0.035;
-          if (e.streak === 1) K.beat('sync');
-          if (e.streak % 5 === 0) {
-            K.big(tr('In sync ×{0}!', e.streak)); A.play('chirp');
-            seals.forEach((s) => s && s.gesture('happy', true));
-          } else A.play('sparkle', 0.25);
-          paintStreak();
-        } else if (e.type === 'break') paintStreak();
+        // owner 17 Dec: no ring, sound, big text or streak label for strokes in sync
         else if (e.type === 'bank') {
           A.play('thud', clamp(e.hard / 3, 0.3, 0.8));
           seals.forEach((s) => s && s.gesture('surprise', true));
