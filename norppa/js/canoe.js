@@ -113,7 +113,7 @@
     }
     return {
       cx, hw, safe, seg, SEG,
-      cur: (y) => blend(Math.max(0, y), 'cur') + RUSH(y),
+      cur: (y) => { y = Math.max(300, y); return blend(y, 'cur') + RUSH(y); },   // owner 17 Dec: the river starts at the speed it has at 300 m
       curBand: (y) => blend(Math.max(0, y), 'cur'),  // the band's own current, without the build-up (for the look of the water)
       band: (y) => bandAt(Math.max(0, y)),
       dir(y) { const d = at(xs, y + 1) - at(xs, y - 1), n = Math.hypot(d, 2); return [d / n, 2 / n]; },   // downstream, as [x, y]
@@ -127,8 +127,8 @@
      Water drag works on the speed through the water (the current moves the water), and is far stronger sideways than forward
      (the keel), which is what makes the canoe carve round a turn instead of skidding. */
   const C = {
-    STEP: 1 / 60, COOL: 0.15, RECOVER: 0.55, POWER: 0.28, THRUST: 1.38, LONE: 0.85, SYNC: 1.35, TURN: 1.6, SIDE: 1.3, WIN: 0.13,
-    KF: 0.42, KQ: 0.0175, KL: 3.2, KW: 2.3, HALF: 1.4, BEAM: 0.42,
+    STEP: 1 / 60, COOL: 0.15, RECOVER: 0.55, POWER: 0.28, THRUST: 1.38, LONE: 0.85, SYNC: 1.35, TURN: 1.6, SIDE: 2.6, WIN: 0.13,
+    KF: 0.42, KQ: 0.0175, KL: 3.2, CARVE: 8, KW: 2.3, HALF: 1.4, BEAM: 0.42,
   };
   function make(seed, opts) {
     opts = opts || {};
@@ -205,7 +205,14 @@
     if (s.h > PI) s.h -= 2 * PI; else if (s.h < -PI) s.h += 2 * PI;
     fx = Math.sin(s.h); fy = Math.cos(s.h);
     const cur = R.cur(s.y), ux = d[0] * cur, uy = d[1] * cur;
-    const rx = s.vx - ux, ry = s.vy - uy;
+    let rx = s.vx - ux, ry = s.vy - uy;
+    { // owner 17 Dec: the keel carves, so speed through the water swings round to where the bow points (a turn moves the canoe across, not just spins it)
+      const sp = Math.hypot(rx, ry);
+      if (sp > 0.05) {
+        let a = Math.atan2(rx, ry), e = Math.atan2(Math.sin(s.h - a), Math.cos(s.h - a));
+        if (Math.abs(e) < 1.4 && Math.abs(rel) < 1.1) { a += e * Math.min(1, C.CARVE * dt); rx = Math.sin(a) * sp; ry = Math.cos(a) * sp; s.vx = ux + rx; s.vy = uy + ry; }
+      }
+    }
     const rf = rx * fx + ry * fy, rl = rx * fy - ry * fx;              // through the water: forward, and sideways (to the right)
     const af = C.KF * rf + C.KQ * rf * Math.abs(rf), al = C.KL * rl;
     s.vx -= (fx * af + fy * al) * dt; s.vy -= (fy * af - fx * al) * dt;
@@ -884,7 +891,7 @@
       rollV += (-28 * roll - 4.5 * rollV) * dt; roll += rollV * dt;
       pitch = U.damp(pitch, 0, 3, dt);
       // water in the boat: dry while she sails, and it floods in when she crashes (and she settles lower)
-      const lost = sim.over ? 3 : 0, want = [-0.3, -0.12, -0.06, -0.02][lost];
+      const lost = sim.over ? 3 : Math.max(0, Math.min(3, 3 - sim.lives)), want = [-0.3, -0.09, 0.04, 0.08][lost];   // owner 17 Dec: one hit half full, two almost full, three sinks
       const B = bilge.userData;
       B.y = U.damp(B.y, want, 2.5, dt);
       bilge.visible = B.y > -0.255;
@@ -902,7 +909,7 @@
         v1.set(side * bw(u) * 0.7, B.y + 0.02, u * LEN / 2); bilge.parent.localToWorld(v1);
         puffs.emit(v1.x, v1.y, v1.z, 2 + lost, 0.7, 0.035, 0.35, 5);
       }
-      sink = U.damp(sink, sim.over ? 0.12 : lost * 0.035, 2, dt);
+      sink = U.damp(sink, sim.over ? 0.75 : lost * 0.04, sim.over ? 3 : 2, dt);   // the third hit sends her under
       boat.position.set(x, 0.015 * Math.sin(clock * 2.1) - sink, -y);
       boat.rotation.set(pitch + 0.012 * Math.sin(clock * 1.7), PI - h, roll + 0.018 * Math.sin(clock * 1.3));
       shadow.position.x = x; shadow.position.z = -y; shadow.rotation.z = h;
