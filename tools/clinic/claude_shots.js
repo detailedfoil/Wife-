@@ -1,0 +1,51 @@
+// Claude games (developer mode) screenshots: the Play row, the pick-a-game pop-up, and a hands-on run of a game with its tutorial.
+// Serve the repo on 8123 first (python3 -m http.server 8123 --bind 127.0.0.1), then
+//   PLAYWRIGHT=playwright CHROME=/opt/pw-browsers/chromium node tools/clinic/claude_shots.js [WxH] [en|fi] [hop|sort|roundup] [tut|play] [left]
+// Screenshots go to $OUT (default /tmp/shots/claude).
+const { launch, enter } = require('../shore-layout/harness');
+const [W, H] = (process.argv[2] || '390x844').split('x').map(Number), LANG = process.argv[3] || 'en', GAME = process.argv[4] || 'hop', MODE = process.argv[5] || 'tut', LEFT = process.argv[6] === 'left';
+const OUT = (process.env.OUT || '/tmp/shots/claude') + '/' + GAME + '_' + W + 'x' + H + '_' + LANG + '_' + MODE + (LEFT ? '_left' : '') + '_';
+require('fs').mkdirSync(require('path').dirname(OUT), { recursive: true });
+(async () => {
+  const save = { stage: 2, xp: 5000, maxLevel: 16, lookChosen: 1, coins: 3000, handAsked: 1, dev: true, tut: 99,
+    settings: { sound: false, music: false, instrument: 'original', sky: 'day', haptics: false, lang: LANG, hand: LEFT ? 'left' : 'right' } };
+  const { browser, page, errors } = await launch({ width: W, height: H, save, query: '?pr=1', init: () => { try { const d = new Date(); localStorage.setItem('pikkunorppa.fbask', d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate()); } catch (e) {} } });
+  await enter(page);
+  await page.evaluate((a) => { const k = 'pikkunorppa.tut.' + a.game; if (a.mode === 'play') localStorage.setItem(k, '1'); else localStorage.removeItem(k); }, { mode: MODE, game: GAME });
+  const shot = async (name) => { await page.waitForTimeout(250); await page.screenshot({ path: OUT + name + '.png' }); console.log('shot', name); };
+  const pk = () => page.evaluate((id) => PN.Games.ext[id].peek(), GAME);
+  const card = () => page.evaluate(() => { const c = document.querySelector('.g-tut'); return c && !c.hidden ? c.textContent : ''; });
+  if (MODE === 'tut') {
+    await page.evaluate(() => PN.UI.openSheet('play')); await page.waitForTimeout(700);
+    await page.evaluate(() => { const r = document.querySelector('[data-do="claudegames"]'); if (r) r.scrollIntoView({ block: 'center' }); });
+    await shot('1_play_row');
+    await page.click('[data-do="claudegames"]'); await page.waitForTimeout(900); await shot('2_picker');
+    await page.click('.cg-pick[data-v="' + GAME + '"]');
+  } else await page.evaluate((id) => { PN.UI.closeSheet && PN.UI.closeSheet(); PN.Game.startGame(id); }, GAME);
+  await page.waitForTimeout(3200);
+  const cx = W * 0.6, cy = H * 0.5;
+  if (GAME === 'hop') {
+    if (MODE === 'tut') await shot('3_start_card');
+    /* Hold until the ring is over the middle of the next floe (aim: 0 = middle; a number = that far from it), then let go. */
+    async function hop(aim, snap) {
+      await page.mouse.move(cx, cy); await page.mouse.down();
+      for (let i = 0; i < 400; i++) {
+        const s = await pk();
+        if (s.mode === 'charge' && s.landing != null && Math.abs(s.landing - (s.next.x + aim)) < 0.09) break;
+        if (snap && i === 6) await shot(snap);
+        await page.waitForTimeout(8);
+      }
+      await page.mouse.up(); await page.waitForTimeout(900);
+      const c = await card(); if (c) { console.log('card:', c.slice(0, 90)); await shot('card_' + c.slice(0, 12).replace(/\W+/g, '_')); await page.mouse.click(10, H / 2); await page.waitForTimeout(300); }
+    }
+    await hop(0, '4_aiming');
+    await hop(0); await hop(0.2); await hop(3);   // a splash
+    await page.waitForTimeout(1800);
+    for (let k = 0; k < 6; k++) await hop(k === 3 ? 0.3 : 0, k === 4 ? '5_later' : null);
+    console.log(JSON.stringify(await pk()));
+  }
+  console.log('score', await page.evaluate(() => document.getElementById('gScore').textContent));
+  const errs = errors.filter((e) => !/TUNNEL|supabase|Failed to load resource|open-meteo/i.test(e));
+  console.log(errs.length ? 'page errors: ' + errs.join(' | ') : 'no page errors');
+  await browser.close();
+})();

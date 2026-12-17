@@ -1,7 +1,7 @@
 /* Pikku Norppa stats: the plain-text report (the same one the stats page copies), shared by the page and the daily snapshot script. */
 (function (root) {
   'use strict';
-  var DEV_NAMES = { zamboni: 'Zamboni Run', fishnet: 'Fish Net Frenzy' };
+  var DEV_NAMES = { zamboni: 'Zamboni Run', fishnet: 'Fish Net Frenzy', hop: 'Floe Hop (Claude game)' };
   var NAMES = { ball: 'Nose Ball', shuffle: 'Seal Seat Shuffle', catch: 'Fish Rain', swim: 'Swimmy Seal', stack: 'Ice Cream Stack', puff: 'Puffer Sweeper', toss: 'Snowball Toss', piano: 'Kantele Tiles', type: 'Typing Seal', coffee: 'Coffee Memory', curl: 'Curling Seal', sled: 'Sled Run', bj: 'Blackjack', sauna: 'Sauna (Löyly)', canoe: 'Seal Canoe', stackco: 'Ice Cream Stack Co-op' };
   /* A developer's test plays of an unreleased game come in as 'dev-<id>' (track.js): listed apart, never balanced. */
   var isDev = function (id) { return /^dev-/.test(String(id)); };

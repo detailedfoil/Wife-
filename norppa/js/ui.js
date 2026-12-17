@@ -402,7 +402,10 @@
         if (!S.gameOwned(st, id)) return row({ icon: 'lock', tint: gm.tint, title: tr(gm.title), text, act: 'unlock', id, cls: st.coins >= S.price(st, gm.price) ? '' : ' off', side: tr('Unlock {0}', gm.price) + (st.dev ? ' · ' + tr('Free') : '') });
         return row({ icon: gm.icon, tint: gm.tint, title: tr(gm.title), text, act: 'game', id, cls: off(can), side: can.ok ? (moods.games[id] ? mood(id) : '') + (best ? '<small>' + tr('best {0}', gm.low ? PN.mmss(best) : best) + '</small>' : '') : why(can) });
       };
-      const shown = PN.GAME_ORDER.filter((id) => !(PN.GAMES[id].dev && !st.dev) && (id !== 'stackco' || inRoom));
+      const shown = PN.GAME_ORDER.filter((id) => !(PN.GAMES[id].dev && !st.dev) && (id !== 'stackco' || inRoom) && !PN.GAMES[id].claude);
+      // Claude games (developer mode, 17 Dec 2026): one row that opens a pop-up to pick one of them (main.js G.claudeGames)
+      const claudeIds = st.dev ? (PN.CLAUDE_GAMES || []).filter((id) => PN.GAMES[id] && PN.Games.ext[id]) : [];
+      if (claudeIds.length) h += row({ icon: 'star', tint: 'leaf', title: tr('Claude games'), text: tr('New games made by Claude. Pick one to play.'), act: 'claudegames', cls: off(can), side: can.ok ? '<small>' + tr('{0} games', claudeIds.length) + '</small>' : why(can) });
       const inLobby = !!(PN.Online && PN.Online.friend);
       if (!inLobby) h += shown.map(gameRow).join('') + '</div>';   // on your own, co-op games sit in the list with the rest
       else {                                                       // in a lobby with a friend the list splits: co-op games, and the games you can race
@@ -620,6 +623,7 @@
     else if (act === 'goto') UI.openSheet(id);
     else if (act === 'borrow') game.borrow();
     else if (act === 'game') game.startGame(id);
+    else if (act === 'claudegames') game.claudeGames();
     else if (act === 'unlock') game.unlockGame(id);
     else if (act === 'relock') game.relockGame(id);
     else if (act === 'skip') game.skipGame(id);
