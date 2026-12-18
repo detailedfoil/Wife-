@@ -559,8 +559,44 @@
   function showDecor() {
     Object.keys(decor).forEach((id) => {
       const d = decor[id];
-      d.g.visible = !(staged && d.front) && !(d.onLake && !d.float && env.ice < 0.35);
+      d.g.visible = id === peekId || (!(staged && d.front) && !(d.onLake && !d.float && env.ice < 0.35));
     });
+  }
+  /* Trying something out from the shop (player feedback 18 Dec: the shore zoomed out and nothing looked different).
+     The camera goes to the new thing, a ring pulses round it and an arrow bobs over it, and it shows even when
+     the season would hide it. W.peekDecor(null) puts it all back. */
+  let peekId = null, peekMark = null;
+  const peekBox = new T.Box3();
+  W.peekHidden = (id) => { const d = decor[id]; return !!(d && d.onLake && !d.float && env.ice < 0.35); };
+  W.peekDecor = function (id) {
+    peekId = id && decor[id] ? id : null;
+    showDecor();
+    if (!peekId) { cam.peek = null; if (peekMark) peekMark.visible = false; return; }
+    const d = decor[peekId];
+    d.g.updateMatrixWorld(true);
+    peekBox.setFromObject(d.g);
+    const c = W.decorAt(peekId, new T.Vector3()), sz = peekBox.getSize(new T.Vector3());   // the spot, not the box middle: some things have wide bits (lights, snow mounds)
+    const r = U.clamp(Math.hypot(sz.x, sz.z) / 2, 0.35, 1.4), h = U.clamp(peekBox.max.y - Math.max(peekBox.min.y, c.y - 0.3), 0.3, 3.5);
+    cam.peek = { x: c.x, y: c.y + h * 0.5, z: c.z, r: Math.max(r, h * 0.55) };
+    if (!peekMark) {
+      const gold = new T.MeshBasicMaterial({ color: 0xffc83d, transparent: true, opacity: 0.9, depthTest: false });
+      peekMark = new T.Group(); peekMark.renderOrder = 20;
+      const ring = new T.Mesh(new T.RingGeometry(0.86, 1, 48), gold.clone()); ring.material.depthTest = true; ring.material.depthWrite = false; ring.rotation.x = -Math.PI / 2; ring.renderOrder = 20;
+      const arrow = new T.Mesh(new T.ConeGeometry(0.22, 0.42, 20), gold); arrow.rotation.x = Math.PI; arrow.renderOrder = 20;
+      peekMark.add(ring, arrow); peekMark.userData = { ring, arrow };
+      W.scene.add(peekMark);
+    }
+    peekMark.position.set(c.x, c.y + 0.04, c.z);
+    peekMark.userData.top = h + 0.3;
+    peekMark.visible = true;
+  };
+  function animPeek(t) {
+    if (!peekMark || !peekMark.visible) return;
+    const u = peekMark.userData, k = 0.5 + 0.5 * Math.sin(t * 5), r0 = Math.min(1.4, cam.peek ? cam.peek.r : 1);
+    u.ring.material.opacity = 0.45 + 0.5 * k;
+    u.ring.scale.setScalar(r0 * (1 + 0.12 * k) + 0.15);
+    u.arrow.position.y = u.top + 0.18 * k;
+    const s = Math.max(1, (cam.cDist || 8) / 9); u.arrow.scale.setScalar(s);
   }
   W.lampOverride = null;                 // null follows the daylight; true or false once the player taps the lantern
 
@@ -706,6 +742,14 @@
       cam.ty = Math.min(portrait ? 5.0 : 2.7, cam.dist * 0.6 * Math.tan(W.camera.fov * RAD / 2));
     } else if (cam.mode === 'intro') {
       cam.az = 0.3; cam.el = 0.2; cam.dist = 15; cam.tx = -0.6; cam.ty = 2.2; cam.tz = -1;
+    } else if (cam.peek) {
+      // look at the thing being tried, a little from above (so things in front do not hide it), placed in the top part of the screen above the buy card
+      const pk = cam.peek;
+      cam.az = U.clamp(cam.userAz, -0.6, 0.6); cam.el = portrait ? 0.5 : 0.4;
+      cam.dist = U.clamp(3.4 + pk.r * 3.2, 4.8, 14) * (portrait ? 1.15 : 1);
+      cam.tx = pk.x + (portrait ? 0 : Math.tan(W.camera.fov * RAD / 2) * cam.dist * W.aspect * 0.22); cam.tz = pk.z;   // landscape: the card is on the right, so the thing sits left of centre
+      cam.ty = pk.y - Math.tan(W.camera.fov * RAD / 2) * cam.dist * (portrait ? 0.1 : 0.06);
+      animPeek(performance.now() / 1000);
     } else {
       const base = (5.0 + 3.6 * cam.size) * (portrait ? 1 : 0.95);
       const key = Object.keys(decor).filter((id) => decor[id].g.visible).join() + '|' + W.aspect.toFixed(3) + '|' + cam.size.toFixed(2);

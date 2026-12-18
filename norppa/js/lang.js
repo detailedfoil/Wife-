@@ -1090,6 +1090,7 @@
     'Choose seal': 'Valitse hylje',
     'Buy for {0} coins': 'Osta {0} kolikolla',
     'This is how it looks on the shore.': 'Tältä se näyttää rannalla.',
+    'It stands on the lake ice, so it only shows while the lake is frozen.': 'Se seisoo järven jäällä, joten se näkyy vain, kun järvi on jäässä.',
     'This is how it looks on the shore. {0} would be tidied away to make room.': 'Tältä se näyttää rannalla. {0} siivottaisiin pois tieltä.',
     'This is how it looks on {0}.': 'Sovituksessa: {0}.',
     'Not enough coins': 'Kolikot eivät riitä',
