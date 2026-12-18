@@ -1558,7 +1558,7 @@
       else if (target != null) dressCosmeticTarget(target);
       else seal.setWear(it.slot, state.wearing[it.slot]);
     };
-    if (it.kind === 'decor') { W.setDecor(trial.placed); W.decorAt(id, v1); v1.y += 0.6; FX.sparkle(v1, 12); }
+    if (it.kind === 'decor') { W.setDecor(trial.placed); W.peekDecor(id); W.decorAt(id, v1); v1.y += 0.6; FX.sparkle(v1, 12); }
     else if (who) {
       who.setWear(it.slot, id); FX.sparkle(who === seal ? head() : who.g.position, 8);
       peekZoom = W.cam.zoom; W.cam.zoom = 0;   // close in on whoever is trying it on (clamped to the nearest the camera goes)
@@ -1568,13 +1568,14 @@
     if (!peekEl) { peekEl = document.createElement('div'); peekEl.className = 'buy-peek'; document.body.appendChild(peekEl); }
     const cost = it.price != null ? S.price(state, it.price) : 0, short = !state.dev && state.coins < cost;
     peekEl.innerHTML = '<img src="' + PN.Thumbs.get(id) + '" alt=""><div class="bp-txt"><b>' + UI.esc(PN.isFi() ? it.fi : it.en || it.fi) + '</b><span>'
-      + (it.kind === 'decor' ? tr(r.away ? 'This is how it looks on the shore. {0} would be tidied away to make room.' : 'This is how it looks on the shore.', UI.esc(r.away ? PN.items[r.away].fi : '')) : tr('This is how it looks on {0}.', UI.esc(target == null ? state.name : typeof target === 'string' && /^family:\d+$/.test(target) ? (state.family[Number(target.slice(7))] || {}).name || '' : (state.pups.find((p) => p.id === target) || {}).name || '')))
+      + (it.kind === 'decor' ? tr(r.away ? 'This is how it looks on the shore. {0} would be tidied away to make room.' : 'This is how it looks on the shore.', UI.esc(r.away ? (PN.isFi() ? PN.items[r.away].fi : PN.items[r.away].en || PN.items[r.away].fi) : '')) + (W.peekHidden(id) ? ' ' + tr('It stands on the lake ice, so it only shows while the lake is frozen.') : '') : tr('This is how it looks on {0}.', UI.esc(target == null ? state.name : typeof target === 'string' && /^family:\d+$/.test(target) ? (state.family[Number(target.slice(7))] || {}).name || '' : (state.pups.find((p) => p.id === target) || {}).name || '')))
       + '</span></div><div class="bp-btns"><button class="btn small ghost" data-v="0">' + tr('Cancel') + '</button><button class="btn small" data-v="1"' + (short ? ' disabled' : '') + '>' + (short ? tr('Not enough coins') : tr('Buy for {0} coins', state.dev ? it.price : cost) + (state.dev ? ' · ' + tr('Free') : '')) + '</button></div>';
     peekEl.hidden = false;
     peekEl.onclick = (e) => {
       const b = e.target.closest('button'); if (!b || b.disabled) return;
       peekEl.hidden = true; peekEl.onclick = null; UI.showHud(true);
       peekWho = null; if (peekZoom != null) { W.cam.zoom = peekZoom; peekZoom = null; }
+      W.peekDecor(null);
       undo();
       if (b.dataset.v === '1') G.buy(id, target, true); else A.play('tap');
       if (sheet) UI.openSheet(sheet, tab);
